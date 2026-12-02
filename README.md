@@ -40,7 +40,7 @@ El menú está en español e inglés. Puedes cambiar las teclas de P2, ponerle s
 ## Lo que sigue
 
 - **Logros del mod.** Ya hay una pestaña de **Logros** en el menú del juego. Ahí puedes ver los de Steam y, por ahora, la pestaña de The Second Shadow está vacía. Estoy preparando los del mod y uno en específico va a desbloquear un final adicional.
-- **Modo en línea.** Por ahora solo aparece como «En desarrollo» en **F6 → 1 → 2**. [Cómo va a funcionar](docs/EN-LINEA.md).
+- **Modo en línea.** Por ahora solo aparece como «En desarrollo» en **F6 → 1 → 2**. [Cómo va a funcionar](docs/EN-LINEA.md). Mientras tanto ya puedes [jugar a distancia con Remote Play Together](docs/JUGAR-A-DISTANCIA.md).
 - **Correcciones.** Tengo anotados los fallos que conozco, incluidos los que pueden frenar el progreso. [Lista de pendientes](docs/PENDIENTES.md).
 
 ## Descargar e instalar

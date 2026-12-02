@@ -37,6 +37,10 @@ The menu is in English and Spanish (**F6 → 4 → 6 · Language**). You can reb
 
 - **Mod achievements.** There is already an **Achievements** tab in the game menu. The Steam tab shows your Steam achievements; The Second Shadow tab is being filled in, and one achievement unlocks an extra ending.
 - **Online mode.** Shown as "In development" in **F6 → 1 → 2**. [How it will work](docs/EN-LINEA.md) (Spanish).
+
+## Play with a friend online (Remote Play Together)
+
+Little Nightmares II has no Remote Play Together on Steam, but you can start it through a free Steam app that does (for example RetroArch): put `"<game folder>\Helios\Binaries\Win64\Little Nightmares II.exe" %command%` in that app's **Launch Options**, launch the app from Steam, then invite your friend with **Shift + Tab → Remote Play Together**. Only the host needs the game and the mod. Press **F7** to add P2 and give your friend's controller to P2 in **F6 → 7**. Not yet tested in game. [Full guide](docs/JUGAR-A-DISTANCIA.md) (Spanish).
 - **Fixes.** Known bugs, including ones that can block progress, are listed in [the bug list](docs/PENDIENTES.md).
 
 ## Download and install
