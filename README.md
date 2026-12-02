@@ -1,5 +1,7 @@
 # The Second Shadow
 
+[Read in English](README.en.md)
+
 Soy **TheDalex** y este es mi mod para jugar **Little Nightmares II en cooperativo local**. La idea es que puedas sentarte con alguien en el mismo PC y jugar juntos. Pueden ir con dos Monos o hacer que el segundo jugador controle a Six, que es como yo te recomiendo probarlo.
 
 **v0.8.0 Alpha · Windows x64 · Edición original de Steam · MIT**
