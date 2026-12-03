@@ -4,7 +4,7 @@
 
 I'm **TheDalex**, and this is my mod for playing **Little Nightmares II in local co-op**. Two people sit at the same PC and play the campaign together, either as two Monos or with the second player controlling **Six**, which is how I recommend playing it.
 
-**v0.8.0 Alpha · Windows x64 · original Steam edition · MIT**
+**v0.8.1 Alpha · Windows x64 · original Steam edition · MIT**
 
 This is still an alpha. I have tested the full Wilderness chapter in co-op, the start of the School with a bully head for each player, keyboard and gamepad controls, and that settings are saved. The rest of the campaign is still being tested. [Known bugs](docs/PENDIENTES.md) (Spanish).
 
@@ -14,12 +14,12 @@ If this is your first time with the mod, start here. One player is Mono and the 
 
 It is also the mode that works best right now. The game already accounts for Six in its puzzles and cutscenes, so there is less to adapt than with two Monos.
 
-To turn it on, open **F6 → 4 → 5** from the game's main menu, then load or start a save.
+To turn it on, open **Multiplayer → 4 → 5** from the game's main menu, then load or start a save.
 
 ## What you can do together
 
 - **Offer a hand.** Press **F1** (P1), **F2** (P2) or **LB** on a gamepad once. If your partner is hanging from a ledge or falling in front of you within reach, you grab them and pull them up automatically. Press again to lower your hand.
-- **Boost your partner.** Turn it on in **F6 → 4 → 3**. Press **F3** (P1) or **F4** (P2) to crouch. Your partner walks up in front, presses grab and gets launched upwards.
+- **Boost your partner.** Turn it on in **Multiplayer → 4 → 3**. Press **F3** (P1) or **F4** (P2) to crouch. Your partner walks up in front, presses grab and gets launched upwards.
 - **Call your partner.** Shout to call them. A notice appears and, if they are off screen, an arrow points to them. **F9** and **F10** teleport one player to the other with a TV effect.
 - **Shared checkpoints.** If one player dies, both go back to the last checkpoint and P2 respawns with their settings. Optional *dangerous separation* distorts the screen if you drift too far apart and can cost you the checkpoint.
 
@@ -31,33 +31,30 @@ You can play on a shared keyboard, keyboard + gamepad, or two gamepads. The came
 
 Several story moments were also changed so P2 takes part: arriving through the TV in the Wilderness intro, sitting and waking up at checkpoints, Six's table, shooting the Hunter, the raft, the Pale City TVs, the music box and the final bridge. In the Hospital P2 has their own flashlight, and in the Pale City their own remote.
 
-The menu is in English and Spanish (**F6 → 4 → 6 · Language**). You can rebind P2's keys, give P2 hats when playing with two Monos, and your settings are kept between sessions.
+The menu is in English and Spanish (**Multiplayer → 4 → 6 · Language**). You can rebind P2's keys, give P2 hats when playing with two Monos, and your settings are kept between sessions.
 
 ## Coming next
 
-- **Mod achievements.** There is already an **Achievements** tab in the game menu. The Steam tab shows your Steam achievements; The Second Shadow tab is being filled in, and one achievement unlocks an extra ending.
-- **Online mode.** Shown as "In development" in **F6 → 1 → 2**. [How it will work](docs/EN-LINEA.md) (Spanish).
+- **Mod achievements.** Coming in v0.9, and one of them unlocks an extra ending.
+- **Online mode.** Shown as "In development" in **Multiplayer → 1 → 2**. [How it will work](docs/EN-LINEA.md) (Spanish).
 
 ## Play with a friend online (Remote Play Together)
 
-Little Nightmares II has no Remote Play Together on Steam, but you can start it through a free Steam app that does (for example RetroArch): put `"<game folder>\Helios\Binaries\Win64\Little Nightmares II.exe" %command%` in that app's **Launch Options**, launch the app from Steam, then invite your friend with **Shift + Tab → Remote Play Together**. Only the host needs the game and the mod. Press **F7** to add P2 and give your friend's controller to P2 in **F6 → 7**. Not yet tested in game. [Full guide](docs/JUGAR-A-DISTANCIA.md) (Spanish).
+Little Nightmares II has no Remote Play Together on Steam, but you can start it through a free Steam app that does (for example RetroArch): put `"<game folder>\Helios\Binaries\Win64\Little Nightmares II.exe" %command%` in that app's **Launch Options**, launch the app from Steam, then invite your friend with **Shift + Tab → Remote Play Together**. Only the host needs the game and the mod. Press **F7** to add P2 and give your friend's controller to P2 in **Multiplayer → 7**. Not yet tested in game. [Full guide](docs/JUGAR-A-DISTANCIA.md) (Spanish).
 - **Fixes.** Known bugs, including ones that can block progress, are listed in [the bug list](docs/PENDIENTES.md).
 
 ## Download and install
 
-You need the **original Steam edition of Little Nightmares II** and the matching **UE4SS** build. The game and UE4SS are downloaded separately. Only the original Steam edition has been verified so far; the Enhanced Edition and others are still untested. [Exact compatibility](docs/compatibilidad.json).
+You need the **original Steam edition of Little Nightmares II**. UE4SS is already inside the ZIP, so there is nothing else to download. Only the original Steam edition has been verified so far; the Enhanced Edition and others are still untested. [Exact compatibility](docs/compatibilidad.json).
 
-From the release assets, download **`The-Second-Shadow-v0.8.0-alpha.zip`** (not the automatic *Source code* ZIP). [Download v0.8.0 Alpha](https://github.com/TheDeniol1/The-Second-Shadow/releases/tag/v0.8.0-alpha).
+From the release assets, download **`The-Second-Shadow-v0.8.1-alpha.zip`** (not the automatic *Source code* ZIP). [Releases](https://github.com/TheDeniol1/The-Second-Shadow/releases).
 
-1. Download UE4SS exactly as [zDEV-UE4SS_v3.0.1-1161-g6eb3d9bc.zip](https://github.com/UE4SS-RE/RE-UE4SS/releases/download/experimental/zDEV-UE4SS_v3.0.1-1161-g6eb3d9bc.zip). Do not extract it.
-2. Extract the mod ZIP into its own folder, open PowerShell there and run, with your own paths:
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\Instalar.ps1 -GameDirectory "D:\Games\Little Nightmares II" -RuntimeZip "D:\Downloads\zDEV-UE4SS_v3.0.1-1161-g6eb3d9bc.zip"
-   ```
-   The installer checks the game version and the UE4SS ZIP before copying anything, and stops if it finds an existing UE4SS install so it does not overwrite it. The full guide, including updating an existing install, is in [INSTALACION.md](docs/INSTALACION.md) (Spanish).
-3. In game, press **F7** to add P2 and **F6** to open the menu. For both players to start from the intro, add P2 before starting a new game.
+1. Close the game. In Steam, right-click **Little Nightmares II → Manage → Browse local files**.
+2. Open the ZIP and drag the **Helios** folder into that window. If Windows asks, choose **Replace**.
+3. Start the game. The main menu and the pause menu now have a **Multiplayer** button with everything: add P2, camera, controllers, keys and Play as Six. **Esc** or **B** take you back to the game menu.
+4. For both players to start from the intro, add P2 before starting a new game. **F7** also adds or removes P2 at any time.
 
-All keys and options are in the [controls guide](docs/CONTROLES.md) (Spanish).
+Updating works the same way and keeps your settings. All keys and options are in the [controls guide](docs/CONTROLES.md) (Spanish).
 
 ### Default P2 keyboard controls
 
@@ -74,7 +71,7 @@ All keys and options are in the [controls guide](docs/CONTROLES.md) (Spanish).
 | Boost partner | **F4** |
 | Offer a hand | **F2** |
 
-On a gamepad P2 uses: left stick move, **A** jump, **RT** grab, **LT** crouch, **X** run, **Y** use/throw, **B** flashlight/remote, **LB** offer a hand, **D-pad up** call. Gamepads exposed as Xbox controllers through Steam Input are supported. Assign gamepads in **F6 → 7**.
+On a gamepad P2 uses: left stick move, **A** jump, **RT** grab, **LT** crouch, **X** run, **Y** use/throw, **B** flashlight/remote, **LB** offer a hand, **D-pad up** call. Gamepads exposed as Xbox controllers through Steam Input are supported. Assign gamepads in **Multiplayer → 7**.
 
 ## Reporting a bug
 

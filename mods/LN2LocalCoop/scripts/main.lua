@@ -133,7 +133,9 @@ end
 local camera=Camera.new(native.api,live,log)
 local savedPreferences=''
 if preferences then
- local f=io.open(preferences,'r')
+ -- El ZIP no trae preferences.ini para no pisar tus ajustes al actualizar:
+ -- la primera vez se usan los valores de preferences-default.ini.
+ local f=io.open(preferences,'r') or io.open(root..'preferences-default.ini','r')
  if f then local data=f:read('*a'); f:close()
   local n=tonumber(data:match('preset=(%d+)')); if n and Input.presets[n] then state.preset=n end
   state.showStatus=data:match('showStatus=(%d)')~='0'
@@ -179,14 +181,24 @@ end
 local hats=Hats.new(live,same,state.appearance,log)
 state.hats=hats
 state.playAsSix=state.appearance.six=='1'
--- Pestaña Logros en el menú del propio juego (Steam solo lectura + logros del mod).
+-- Botón Multijugador en el menú principal y de pausa del juego: abre el menú del
+-- cooperativo (antes F6). Los logros del mod quedan desactivados en esta versión.
+-- F6 solo se activa para pruebas con dev.f6=1 en preferences.ini.
+local devF6=('\n'..savedPreferences..'\n'):match('\ndev%.f6=1\r?\n')~=nil
+local toggleMenu
 local okAchievements,errAchievements=pcall(function()
  require('game_menu').install({state=state,log=log,live=live,root=root,p1=p1,focused=function()return native:foreground()end,
+  achievements=false,
+  multiplayer={
+   open=function()if not state.menu then toggleMenu()end end,
+   close=function()if state.menu then toggleMenu()end end,
+   isOpen=function()return state.menu==true end,
+   capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)end},
   keyDown=function(key)local code=RescueInput.code(key)return code and native.api and native.api.key_down and native.api.key_down(code)or false end,
   playing=function()local pc=p1();local pawn=pc and pc.Pawn
    return live(pawn) and pawn:GetFullName():find('BP_PlayerPawn_C',1,true)~=nil and not UE.GetGameplayStatics():IsGamePaused(pc)end})
 end)
-if not okAchievements then log('Logros no disponibles: '..tostring(errAchievements)) end
+if not okAchievements then log('Botón Multijugador no disponible: '..tostring(errAchievements)) end
 local sixAppearance=SixAppearance.new(live,same,log)
 local hoist=Hoist.new({live=live,same=same,log=log,math=UE.GetKismetMathLibrary})
 local function actionKey(name)
@@ -227,6 +239,7 @@ local function save()
   f:write('rescue.air='..(state.airRescue and '1' or '0')..'\n')
   f:write('rescue.jump='..(state.jumpAssist and '1' or '0')..'\n')
   f:write('events.redirect='..(state.eventRedirect and '1' or '0')..'\n')
+  if devF6 then f:write('dev.f6=1\n') end
   local appearanceKeys={}
   for key,value in pairs(state.appearance)do
    if type(key)=='string'and key:match('^[%w_]+$')and type(value)=='string'and not value:find('[\r\n]')then appearanceKeys[#appearanceKeys+1]=key end
@@ -631,10 +644,11 @@ local function assignGamepad(owner)
   save()
  end
 end
-bind(Key.F6,'F6',function()
+toggleMenu=function()
  state.menu=not state.menu;state.menuPage='home';controls.capture=nil;tpControls.capture=nil
  driver:stop(); log(state.menu and 'Menu abierto' or 'Menu cerrado')
-end)
+end
+if devF6 then bind(Key.F6,'F6',toggleMenu) end
 bind(Key.F7,'F7',function()if not state.menu or homeMenu() or playMenu() or state.menuPage=='gamepad' then toggle()end end)
 bind(Key.ONE,'One',function()
  if homeMenu() then state.menuPage='play';driver:stop()
@@ -716,7 +730,7 @@ bind(Key.SIX,'Six',function()
  end
 end)
 local function menuClick(action,config,pc)
- if action=='close'then keys.F6()
+ if action=='close'then toggleMenu()
  elseif action=='back'then
   controls.capture,tpControls.capture=nil,nil
   state.menuPage='home'
@@ -1223,4 +1237,4 @@ LoopInGameThreadWithDelay(16,safe(function()
  status(rescuing and 'Ayuda de la mano: pulsa F1 / F2 o LB para retirarla' or (waitingForBoarding and 'P2: acércate a la balsa')
   or (native.api and 'Cooperativo activado' or 'Jugador 2 activo; algunas acciones no están disponibles'))
 end))
-log(Menu.name..' · '..Menu.version..' | F6 menú | F7 activar cooperativo')
+log(Menu.name..' · '..Menu.version..' | Multijugador en el menú del juego'..(devF6 and ' (F6 de pruebas activo)' or '')..' | F7 activar cooperativo')

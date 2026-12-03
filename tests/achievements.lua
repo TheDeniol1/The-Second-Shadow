@@ -156,5 +156,47 @@ disk['R/logro_eco.png']=true
 assert(GameMenu.iconPath('R/','mod',{unlocked=true,id='eco'},has)=='R/logro_eco.png','unlocked custom rows pick logro_<id>.png automatically')
 assert(GameMenu.iconPath('R/','mod',{unlocked=false,id='eco'},has)=='R/logro_propio.png','locked custom rows always show the shared locked icon')
 assert(rows[1].icon==nil or type(rows[1].icon)=='string','registry rows carry the optional icon field')
+-- Multijugador: botón propio, abre y cierra el menú del cooperativo.
+local mpOpen,mpCapture=false,false
+local mpState={language='es'}
+local mpPressed
+local mp=GameMenu.new({state=mpState,live=live,log=function()end,registry=registry(),achievements=false,
+ keyDown=function(k) return k==mpPressed end,
+ multiplayer={open=function() mpOpen=true end,close=function() mpOpen=false end,
+  isOpen=function() return mpOpen end,capturing=function() return mpCapture end}})
+assert(#mp.entries==1 and mp.entries[1].action=='multiplayer','without achievements only Multiplayer is added')
+assert(mp.entries[1].anchor('WDG_PauseMenu_C')=='ButtonSettings','Multiplayer sits right before Settings')
+assert(mp:t('multiplayer')=='Multijugador','Spanish Multiplayer label')
+mpState.language='en'
+assert(mp:t('multiplayer')=='Multiplayer','English Multiplayer label')
+local both=GameMenu.new({state=mpState,live=live,log=function()end,registry=registry(),multiplayer={}})
+assert(#both.entries==2 and both.entries[2].action=='open','achievements can still be added after Multiplayer')
+local pcStub={IsInputKeyDown=function() return false end,GetWorld=function() return {} end}
+mp.buildShield=function(self) self.shield={widget={},holder={SetKeyboardFocus=function()end}} return self.shield end
+mp.widgetManager=function() return nil end
+mp.queued='multiplayer'
+mp:tick(pcStub,.05)
+assert(mpOpen and mp.multi,'a click on Multiplayer opens the co-op menu')
+mp.multi.checked=true mp.multi.overlay=true
+mpCapture=true mpPressed='Escape'
+mp:tick(pcStub,.05)
+local t1=os.clock() while os.clock()-t1<.25 do end
+mp:tick(pcStub,.05)
+assert(mpOpen,'Esc while assigning a key does not close the menu')
+mpCapture=false mpPressed=nil
+mp:tick(pcStub,.05)
+mpPressed='Escape'
+mp:tick(pcStub,.05)
+mpPressed=nil
+local t2=os.clock() while os.clock()-t2<.25 do end
+mp:tick(pcStub,.05)
+assert(not mpOpen and not mp.multi,'Esc returns to the game menu and closes the co-op menu')
+mp.queued='multiplayer'
+mp:tick(pcStub,.05)
+assert(mpOpen and mp.multi,'Multiplayer opens again')
+mpOpen=false
+mp:tick(pcStub,.05)
+assert(mp.multi==nil,'closing the co-op menu from inside removes the Multiplayer screen')
 remove(tmp)
 print('PASS: custom achievements, Steam read-only rows, game menu button insertion and screen open/close.')
+print('PASS: Multiplayer button in the game menu opens and closes the co-op menu.')

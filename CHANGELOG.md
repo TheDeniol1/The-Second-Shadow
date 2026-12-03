@@ -1,3 +1,26 @@
+# v0.8.1 Alpha
+
+Parche sobre la v0.8.0 Alpha pública para que el mod sea más fácil de instalar y se sienta parte del juego. No trae las novedades de la v0.9, que siguen en preparación.
+
+## Instalar solo descomprimiendo
+
+- El ZIP ya trae **UE4SS**. Ya no hay que descargarlo aparte ni usar PowerShell.
+- En Steam, **Administrar → Ver archivos locales**, arrastra la carpeta **Helios** del ZIP y listo. Para actualizar se hace igual.
+- El ZIP no trae `preferences.ini`, así que tus ajustes se conservan al actualizar. La primera vez se usan los valores de `preferences-default.ini`.
+
+## Botón Multijugador en el menú del juego
+
+- **F6 desaparece.** Todo su menú está ahora en el botón **Multijugador** del menú principal y del menú de pausa, justo antes de Ajustes.
+- **Esc** o **B** regresan al menú del juego; **Retroceso** vuelve atrás dentro del menú. Mientras asignas una tecla, Esc solo cancela la asignación.
+- El indicador de estado ya no muestra «[F6]».
+- Para pruebas, `dev.f6=1` en `preferences.ini` vuelve a activar la tecla F6.
+
+## Otros cambios
+
+- El botón **Logros** se retira hasta la v0.9, cuando llegarán los logros propios del mod.
+- Nueva guía para [jugar a distancia con Remote Play Together](docs/JUGAR-A-DISTANCIA.md).
+- README en inglés.
+
 # v0.8.0 Alpha
 
 Esta versión lleva el cooperativo más allá del Bosque y te recomiendo jugarla con **Jugar como Six**: P2 controla a la Six de la historia, con sus escenas y su ropa originales, y es la forma más fiel y estable de jugar el mod. Revisa los [fallos pendientes](docs/PENDIENTES.md) antes de empezar.

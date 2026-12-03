@@ -25,8 +25,8 @@ Sirve cualquier app gratuita de Steam con Remote Play Together. Por ejemplo, Ret
    ```
 4. Inicia la app lanzadora desde Steam. En lugar de la app se abre Little Nightmares II con el mod.
 5. Abre la interfaz de Steam con **Shift + Tab**, ve a tus amigos y elige **Remote Play Together** con tu amigo. Cuando acepte, ya ve tu partida.
-6. Pulsa **F7** para activar a P2.
-7. Elige los controles en **F6 → 7**:
+6. Pulsa **F7** (o **Multijugador → 1 → 1**) para activar a P2.
+7. Elige los controles en **Multijugador → 7**:
    - Si tú juegas con teclado y tu amigo con mando: **2 · Mando para P2**.
    - Si los dos usan mando: **3 · Dos mandos**. Conecta tu mando antes de que entre tu amigo para que el tuyo sea el primero.
    - Si tu amigo usa teclado, usa las teclas de P2 (**I J K L**, etc.). En la ventana de Remote Play Together tienes que permitirle usar el teclado.
@@ -35,7 +35,7 @@ Cuando termines, borra el texto de **Opciones de lanzamiento** para que la app l
 
 ## Si algo falla
 
-- **Tu amigo no puede mover a P2:** en Remote Play Together, comprueba que su mando o su teclado tengan permiso. Luego vuelve a elegir el modo en **F6 → 7**.
-- **Los dos mueven al mismo personaje:** en **F6 → 7** asigna el mando de tu amigo a P2.
+- **Tu amigo no puede mover a P2:** en Remote Play Together, comprueba que su mando o su teclado tengan permiso. Luego vuelve a elegir el modo en **Multijugador → 7**.
+- **Los dos mueven al mismo personaje:** en **Multijugador → 7** asigna el mando de tu amigo a P2.
 - **Se ve lento o con cortes:** baja la resolución del juego. En Steam → Configuración → Remote Play puedes ajustar la calidad de la transmisión.
 - Los mandos de PlayStation funcionan si Steam Input los presenta como mando de Xbox, que es lo normal con Remote Play Together.

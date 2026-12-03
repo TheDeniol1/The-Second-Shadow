@@ -1,47 +1,33 @@
-# Instalación — v0.8.0 Alpha
+# Instalación — v0.8.1 Alpha
 
-Aquí te explico cómo instalar el mod en Little Nightmares II **original de Steam, para Windows x64**. Necesitas tener el juego instalado y Steam abierto. Descarga el mod y UE4SS por separado; el juego no viene incluido.
+Aquí te explico cómo instalar el mod en Little Nightmares II **original de Steam, para Windows x64**. UE4SS ya viene dentro del ZIP, así que solo tienes que descomprimir.
 
 Esta versión está preparada para la edición original. Todavía no he comprobado Enhanced Edition ni otras ediciones.
 
-## 1. Descargar UE4SS compatible
-
-Descarga [zDEV-UE4SS_v3.0.1-1161-g6eb3d9bc.zip](https://github.com/UE4SS-RE/RE-UE4SS/releases/download/experimental/zDEV-UE4SS_v3.0.1-1161-g6eb3d9bc.zip) desde el proyecto oficial. Usa exactamente ese archivo, no la última versión ni el ZIP sin el prefijo zDEV.
-
-SHA-256 del ZIP: `580a244bc30352cfd0d0019c4c63726c2bddd5bb04ef91f985df237aa81b06e9`.
-
-El enlace corresponde a la versión con la que preparé el mod. Si quieres comprobar la descarga, compara su SHA-256 con el valor de arriba; el instalador también lo revisa automáticamente. El registro de UE4SS puede mostrar v3.0.1 Beta #0 / Git SHA 5418fa4e aunque el ZIP se llame 1161/g6eb3d9bc. Esa diferencia de nombre es normal en este paquete.
-
-## 2. Instalar si todavía no tienes mods
+## Instalar o actualizar
 
 1. Cierra Little Nightmares II.
-2. Extrae el ZIP de The Second Shadow en una carpeta aparte. Conserva juntos Instalar.ps1, configuracion, licenses y Helios.
-3. Abre PowerShell en esa carpeta y ejecuta el comando siguiente, sustituyendo las dos rutas por las tuyas. GameDirectory es la raíz que contiene Helios y Engine. RuntimeZip es el ZIP de UE4SS descargado, sin extraer.
+2. Baja **`The-Second-Shadow-v0.8.1-alpha.zip`** de los archivos adjuntos de la [release](https://github.com/TheDeniol1/The-Second-Shadow/releases), no el ZIP **Source code**.
+3. En Steam, haz clic derecho en **Little Nightmares II → Administrar → Ver archivos locales**. Se abre la carpeta del juego, la que tiene **Engine** y **Helios**.
+4. Abre el ZIP y arrastra la carpeta **Helios** a esa ventana. Si Windows pregunta, elige **Reemplazar los archivos en el destino**.
+5. Abre el juego desde Steam como siempre.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Instalar.ps1 -GameDirectory "D:\Juegos\Little Nightmares II" -RuntimeZip "D:\Descargas\zDEV-UE4SS_v3.0.1-1161-g6eb3d9bc.zip"
-```
+El ZIP no trae `preferences.ini`, así que al actualizar se conservan tus ajustes. La primera vez el mod usa los valores de `preferences-default.ini`: Eventos de P2 y agarre en el aire activados, impulso de compañero desactivado.
 
-El instalador comprueba la versión del juego y el ZIP de UE4SS antes de copiar los archivos. Si detecta UE4SS, un cargador o una carpeta Mods anterior, se detiene para evitar reemplazar tu instalación. En ese caso, consulta el apartado de instalaciones existentes más abajo.
+## Empezar
 
-Al instalar desde cero empiezas con los Eventos de P2 y el agarre en el aire activados, y con el impulso de compañero desactivado. Puedes cambiarlos en F6 → 4. Tus cambios se guardan en preferences.ini. El paquete no incluye partidas guardadas.
+En el menú principal y en el de pausa aparece el botón **Multijugador**. Ahí está todo lo que antes estaba en F6. Para la introducción conjunta, activa a P2 (**Multijugador → 1 → 1** o **F7**) antes de comenzar una partida nueva. Si quieres jugar como Six, que es lo que te recomiendo, actívalo en **Multijugador → 4 → 5** desde el menú principal, antes de cargar la partida. Consulta la [guía de controles](CONTROLES.md).
 
-## 3. Empezar
+## Si ya tienes otros mods
 
-Abre la edición original. **F7** invita o retira a P2; **F6** abre el menú. Para la introducción conjunta, activa P2 antes de comenzar una partida nueva. Si quieres jugar como Six, que es lo que te recomiendo, actívalo en **F6 → 4 → 5** desde el menú principal, antes de cargar la partida. Consulta CONTROLES.md en el ZIP o la guía de controles del repositorio.
+El ZIP trae su propio UE4SS y su propia lista de mods (`ue4ss/Mods/mods.txt`), con solo LN2LocalCoop activado. Antes de instalar, quita otros mods de cooperativo o de pantalla dividida que estén en `Helios\Binaries\Win64`, por ejemplo otro `dwmapi.dll`, un `xinput1_3.dll` o la carpeta `ue4ss` de otro mod. Si usabas SplitScreenMod, déjalo desactivado: The Second Shadow tiene su propia pantalla dividida.
 
-En partida confirmé el Bosque completo en cooperativo, el comienzo de la Escuela, el uso de teclado y mando y que los ajustes se conservan al reiniciar. El resto de la campaña sigue en pruebas; los fallos conocidos están en PENDIENTES.md.
-
-## Instalaciones existentes y actualizaciones
-
-Si vienes de la v0.7.0 Alpha: con el juego cerrado, guarda una copia de LN2LocalCoop y de su preferences.ini, borra la carpeta scripts antigua, copia la nueva y vuelve a poner tu preferences.ini dentro. La DLL ln2_native_21.dll ya no se usa; ahora es ln2_native_29.dll. Tu preferences.ini sirve tal cual; para activar los Eventos de P2 usa F6 → 4 → 4. Confirma que UE4SS.dll tenga SHA-256 `f176dc36fd2bc7b8211dde6ba54ade6f66da5c8f3a79e3017a85b45c215e8242`. Copia solo el contenido de Helios del ZIP sobre la raíz del juego; no copies configuracion sobre tus ajustes sin revisarlos. Activa LN2LocalCoop : 1 y desactiva SplitScreenMod : 0 en ue4ss/Mods/mods.txt. Reinicia el juego para cargar cambios.
-
-La configuración de referencia se encuentra en configuracion/UE4SS-settings.ini. Para el mismo comportamiento, revisa EnableHotReloadSystem=0, EnableAutoReloadingLuaMods=0, UseCache=0 y bUseUObjectArrayCache=false. Los valores de consola solo controlan su presentación.
+Si vienes de la v0.8.0 o de la v0.7.0 instalada con `Instalar.ps1`, basta con arrastrar la carpeta Helios encima. Tu `preferences.ini` se queda como está.
 
 ## Diagnóstico
 
-Revisa Helios/Binaries/Win64/ue4ss/UE4SS.log buscando LN2LocalCoop y Adaptador nativo cargado. Si me reportas un fallo, dime el capítulo, checkpoint, controles y cámara que usabas, junto con los pasos para repetirlo. Elimina rutas personales del registro antes de compartirlo.
+Revisa `Helios\Binaries\Win64\ue4ss\UE4SS.log` buscando LN2LocalCoop, «Adaptador nativo cargado» y «Menú del juego». Si me reportas un fallo, dime el capítulo, checkpoint, controles y cámara que usabas, junto con los pasos para repetirlo. Elimina rutas personales del registro antes de compartirlo.
 
 ## Desinstalar
 
-Con el juego cerrado, cambia LN2LocalCoop : 1 a LN2LocalCoop : 0 en mods.txt. Si añadiste un enabled.txt dentro de LN2LocalCoop, retíralo también. Puedes guardar preferences.ini y retirar únicamente la carpeta LN2LocalCoop. No elimines un runtime compartido con otros mods.
+Con el juego cerrado, borra `dwmapi.dll` y la carpeta `ue4ss` de `Helios\Binaries\Win64`. Si tienes otros mods de UE4SS, borra solo `ue4ss\Mods\LN2LocalCoop` y quita su línea de `mods.txt`.

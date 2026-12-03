@@ -1,7 +1,8 @@
 local M={}
 local languages={en={
  ["Retroceso  volver"]="Backspace  back",
- ["F6  cerrar"]="F6  close",
+ ["Esc  cerrar"]="Esc  close",
+ ["Multijugador"]="Multiplayer",
  ["Modalidad de juego"]="Game mode",
  ["Cooperativo activo. Pulsa 1 para retirar al jugador 2."]="Co-op is active. Press 1 to remove Player 2.",
  ["Pulsa 1 para invitar al jugador 2."]="Press 1 to invite Player 2.",

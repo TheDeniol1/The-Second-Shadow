@@ -18,7 +18,7 @@ Si ya tienes SplitScreenMod instalado, déjalo desactivado cuando uses The Secon
 
 ## Dependencias y herramientas
 
-- [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS): plataforma que permite ejecutar el mod y biblioteca UEHelpers. Licencia MIT. El runtime se obtiene por separado.
+- [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS): plataforma que permite ejecutar el mod y biblioteca UEHelpers. Licencia MIT. El ZIP para jugar incluye el runtime de UE4SS (`dwmapi.dll`, `UE4SS.dll` y sus archivos de firmas y plantillas) sin cambios, con su [aviso de licencia](licenses/UE4SS-MIT.txt).
 - [Fengari](https://github.com/fengari-lua/fengari): pruebas automatizadas de Lua. Copyright de Benoit Giannangeli, Daurnimator y Lua.org/PUC-Rio, según el [aviso MIT original](licenses/Fengari-MIT.txt). Dependencia de desarrollo; no forma parte del ZIP para jugar.
 - [Tiny C Compiler](https://bellard.org/tcc/): herramienta de compilación del adaptador nativo. No se distribuye el compilador en este proyecto.
 
