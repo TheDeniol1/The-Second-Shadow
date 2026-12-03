@@ -99,6 +99,8 @@ function M.draw(hud,w,h,state,preset,font)
  local function target(action,y,height)
   if hud.MenuTarget then hud:MenuTarget(action,cx-330*u,y,660*u,height) end
  end
+ -- Pantalla de sombreros del propio juego encima: aquí no se dibuja nada.
+ if state.menuPage=='hatsGame' then return end
  rect(shade,0,0,w,h)
  local page=state.menuPage or 'home'
  local title=tr(titles[page] or 'Multijugador')

@@ -22,6 +22,7 @@ local Teleport=require('coop_teleport')
 local TPNative=require('tp_native')
 local Gamepad=require('coop_gamepad')
 local Hats=require('coop_hats')
+local HatsMenu=require('hats_menu')
 local SixAppearance=require('six_appearance')
 local SixControl=require('six_control')
 local Hoist=require('six_hoist')
@@ -181,6 +182,8 @@ for key,value in ('\n'..savedPreferences):gmatch('\nappearance%.([%w_]+)=([^\r\n
 end
 local hats=Hats.new(live,same,state.appearance,log)
 state.hats=hats
+-- Pantalla de sombreros del propio juego para P2; si no se puede abrir se usa la lista.
+local hatsMenu=HatsMenu.new({live=live,log=log})
 state.playAsSix=state.appearance.six=='1'
 -- Botón Multijugador en el menú principal y de pausa del juego: abre el menú del
 -- cooperativo (antes F6). Los logros del mod quedan desactivados en esta versión.
@@ -195,12 +198,13 @@ local okAchievements,errAchievements=pcall(function()
    close=function()if state.menu then toggleMenu()end end,
    isOpen=function()return state.menu==true end,
    back=function()
-    if not state.menu or state.menuPage=='home' then return false end
+    if not state.menu or state.menuPage=='home' or state.menuPage=='hatsGame' then return false end
     controls.capture=nil;if tpControls then tpControls.capture=nil end
     state.menuPage=state.menuPage=='online' and 'play' or 'home'
     return true
    end,
-   capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)end},
+   capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)end,
+   busy=function()return state.menu==true and state.menuPage=='hatsGame'end},
   keyDown=function(key)local code=RescueInput.code(key)return code and native.api and native.api.key_down and native.api.key_down(code)or false end,
   playing=function()local pc=p1();local pawn=pc and pc.Pawn
    return live(pawn) and pawn:GetFullName():find('BP_PlayerPawn_C',1,true)~=nil and not UE.GetGameplayStatics():IsGamePaused(pc)end})
@@ -682,8 +686,12 @@ end)
 bind(Key.THREE,'Three',function()
  local pc=p1()
  if homeMenu() and pc and not state.playAsSix then
-  state.menuPage='hats'
-  hats:open(function(key) return menuDown(pc,key) end)
+  if hatsMenu:open(pc,hats:selected()) then
+   state.menuPage='hatsGame'
+  else
+   state.menuPage='hats'
+   hats:open(function(key) return menuDown(pc,key) end)
+  end
   driver:stop()
  elseif cameraMenu() then selectCamera(3)
  elseif extrasMenu() then state.jumpAssist=not state.jumpAssist;save()
@@ -933,7 +941,8 @@ LoopInGameThreadWithDelay(16,safe(function()
  end
  if pc then
   for name,fn in pairs(keys) do
-   local pressed=((state.menu or name=='F6') and menuDown or down)(pc,name)
+   -- Con la pantalla de sombreros del juego abierta, las teclas son del juego.
+   local pressed=state.menuPage=='hatsGame' and state.menu and false or ((state.menu or name=='F6') and menuDown or down)(pc,name)
    if pressed and not held[name] then trigger(name,fn) end; held[name]=pressed
   end
   local page=state.menuPage
@@ -984,6 +993,21 @@ LoopInGameThreadWithDelay(16,safe(function()
   end
   if state.menu and state.menuPage=='online' and fg
    and online:menuTick(function(key)return menuDown(pc,key)end)=='back' then state.menuPage='play' end
+  if state.menu and state.menuPage=='hatsGame' then
+   local result=hatsMenu:tick()
+   if result~=nil then
+    if result then
+     hats.preferences.hat=result
+     log('Sombrero P2 guardado: '..result)
+     if live(driver.pawn) then hats:sync(driver.pc,driver.pawn,pc) end
+     save()
+    end
+    state.menuPage='home'
+   end
+  elseif not state.menu and hatsMenu:active() then
+   -- Menú cerrado con la pantalla abierta: se devuelve a P1 su sombrero.
+   hatsMenu:restore();hatsMenu.session=nil
+  end
   if state.menu and state.menuPage=='hats' and fg then
    local result=hats:tick(function(key) return menuKey(pc,key) end)
    if result=='back' then state.menuPage='home'

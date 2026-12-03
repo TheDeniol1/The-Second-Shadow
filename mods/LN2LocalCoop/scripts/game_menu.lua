@@ -806,6 +806,19 @@ function M:tickMultiplayer(pc)
  local m,mp=self.multi,self.o.multiplayer
  -- Cerrado desde dentro (botón de cerrar, muerte, error): se quita la pantalla.
  if not mp.isOpen() then self:closeMultiplayer() return end
+ -- Otra pantalla del juego encima (sombreros de P2): se deja al juego.
+ if mp.busy and mp.busy() then
+  m.wasBusy=true
+  local okPad,padBack=pcall(function() return pc:IsInputKeyDown({KeyName=FName('Gamepad_FaceButton_Right')}) end)
+  self.keys.mpBack=(self.o.keyDown and self.o.keyDown('Escape')) or (okPad and padBack) or false
+  m.backAt=nil
+  return
+ end
+ if m.wasBusy then
+  m.wasBusy=nil
+  m.handledAt=os.clock()
+  pcall(function() self.shield.holder:SetKeyboardFocus() end)
+ end
  if m.failed then
  elseif not m.checked and os.clock()-m.openedAt>.35 then
   m.checked=true
