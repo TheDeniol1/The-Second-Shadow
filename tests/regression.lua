@@ -482,6 +482,18 @@ check(not spawn:update(replacement,true,false,false,80),'reload before the first
 replacement.alive=false;spawn:observe(replacement);replacement.alive=true
 spawn:update(replacement,true,false,false,81);plan=nil
 check(spawn:update(replacement,true,false,false,81.4),'death observed by the outer loop releases a reused primary pawn')
+-- Co-op left on, back to the main menu, then New Game: the intro is queued again.
+do
+check(not spawn.early,'mid-game spawn consumed the pre-game flag')
+local seenEarly
+sApi.plan=function(_,early)seenEarly=early;return plan end
+check(spawn:rearm() and not spawn:rearm(),'main menu re-arms the introduction once')
+plan={sleep='introIdle',wake='introWake',intro=true};primaryFinished=false
+local newGame=pawn(true)
+spawn:update(newGame,true,false,false,90);spawn:update(newGame,true,false,false,90.4)
+check(seenEarly==true and spawn.phase=='intro_wait' and hidden,'new game after the main menu waits for P1 introduction')
+spawn:disable();check(not spawn:rearm(),'rearm does nothing while co-op is off')
+end
 local SpawnNative=require('spawn_native')
 local nativeMode=5
 StaticFindObject=function()return {valid=true,GetHeliosGameState=function()return nativeMode end}end

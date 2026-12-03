@@ -1259,6 +1259,9 @@ LoopInGameThreadWithDelay(16,safe(function()
   ledgeRescue:reset()
   sixControl:restore()
   spawn:update(nil,false,false,false,0)
+  if pc and spawnNative:gameState(pc)==4 and spawn:rearm() then
+   log('Menú principal con cooperativo activo: P2 esperará la introducción de la próxima partida')
+  end
   driver:remove(); status('Esperando una partida'); return
  end
  spawn:observe(pc.Pawn)

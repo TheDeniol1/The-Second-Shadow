@@ -156,8 +156,12 @@ function N:posePlan(first,early)
     local sleepAsset,wakeAsset=find(idle),find(wake)
     if c.live(sleepAsset)and c.live(wakeAsset)then
      c.log('Reaparicion P2 a partir de la pose nativa de P1')
+     -- From P1's current pose (i==2) use where P1 lies now: in a new game the
+     -- intro moves P1 from the nightmare hallway to the TV after it was born.
+     local now=i==2
      return {sleep=sleepAsset,wake=wakeAsset,intro=early and not not side,
-      immediate=false,location=self.origin,rotation=self.rotation}
+      immediate=false,location=now and first:K2_GetActorLocation() or self.origin,
+      rotation=now and first:K2_GetActorRotation() or self.rotation}
     end
    end
   end
@@ -208,7 +212,14 @@ function N:plan(first,early,now)
  if pose then self.cachedPlan=pose;return pose end
  -- An actor whose spawn data is absent may intentionally start standing. If
  -- the checkpoint actor itself is not loaded yet, wait rather than guessing.
- if now-self.searchSince<3 then self.cachedPlan={defer=true};return self.cachedPlan end
+ -- A new game spends a while in the nightmare hallway and the TV intro before
+ -- P1 lies down in the Wilderness: wait for that pose instead of giving up.
+ local limit=3
+ if early then
+  local okN,full=pcall(function() return first:GetFullName() end)
+  if okN and type(full)=='string' and full:find('/Game/Levels/Wilderness/',1,true) then limit=90 end
+ end
+ if now-self.searchSince<limit then self.cachedPlan={defer=true};return self.cachedPlan end
  -- A standing spawn may have no matching actor. Never leave controls locked
  -- indefinitely once the native primary and its components are stable.
  c.log('Checkpoint sin actor cercano; P2 conserva la aparicion normal')

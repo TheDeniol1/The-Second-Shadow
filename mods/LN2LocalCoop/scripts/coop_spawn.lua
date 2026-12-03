@@ -5,6 +5,13 @@ function S:enable(early)
  self.enabled=true;self.early=early;self.replay=early
  self.phase='waiting';self.stableAt=nil;self.primary=nil;self.pending=nil
 end
+-- Back at the main menu with co-op still on: the next game may be a new one,
+-- so its intro must be handled as if co-op had been turned on from the menu.
+function S:rearm()
+ if not self.enabled or self.early then return false end
+ self.early=true;self.replay=true
+ return true
+end
 function S:disable()
  if self.enabled then self.api.cancel()end
  self.enabled=false;self.phase='off';self.primary=nil;self.pending=nil;self.plan=nil
