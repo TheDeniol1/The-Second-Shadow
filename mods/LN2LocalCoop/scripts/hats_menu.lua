@@ -51,7 +51,16 @@ function HatsMenu:class()
   for _,path in ipairs(CLASS_PATHS)do
    pcall(function()
     found=StaticFindObject(path)
-    if not self.live(found) then pcall(LoadAsset,(path:gsub('%.[^.]+$',''))) found=StaticFindObject(path) end
+    if not self.live(found) and LoadAsset then
+     -- LoadAsset acepta según la versión la ruta del paquete, la del asset o la de la clase.
+     local package=path:gsub('%.[^.]+$','')
+     local asset=package..'.'..package:match('[^/]+$')
+     for _,try in ipairs({path,asset,package})do
+      pcall(LoadAsset,try)
+      found=StaticFindObject(path)
+      if self.live(found) then break end
+     end
+    end
    end)
    if self.live(found) then break end
   end
