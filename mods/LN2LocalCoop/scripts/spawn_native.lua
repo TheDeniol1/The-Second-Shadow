@@ -241,8 +241,17 @@ function N:introSpot(plan)
  end
  local origin=plan.location
  local from={X=origin.X,Y=origin.Y,Z=origin.Z+4}
- local ok,at=pcall(c.landing,first,pawn,origin,function(spot)return c.clear(pawn,first,from,spot)end,lanes,pawn.CharacterMovement)
- if ok then return at end
+ -- Suelo buscado con el movimiento de P1, como en la aparición normal: el de P2
+ -- está detenido mientras espera oculto.
+ local ok,at=pcall(c.landing,first,pawn,origin,function(spot)return c.clear(pawn,first,from,spot)end,lanes)
+ if ok and at then return at end
+ if not ok then c.log('Introducción: búsqueda de suelo falló: '..tostring(at)) end
+ -- Sin suelo verificado: al lado, a la misma altura que P1, si la cápsula cabe.
+ for _,lane in ipairs(lanes)do
+  local spot={X=origin.X+lane[1],Y=origin.Y+lane[2],Z=origin.Z}
+  local okC,free=pcall(c.clear,pawn,first,from,spot)
+  if okC and free then return spot end
+ end
 end
 function N:placeIntro(plan)
  local c=self.c;local pawn=c.driver.pawn
