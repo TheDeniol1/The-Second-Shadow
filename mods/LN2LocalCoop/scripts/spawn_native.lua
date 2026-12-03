@@ -145,7 +145,11 @@ function N:joinHidden(pawn,hidden)
   pcall(function() pawn:SetActorHiddenInGame(true);pawn:SetActorEnableCollision(false) end)
  elseif self.joinHiddenPawn then
   local p=self.joinHiddenPawn;self.joinHiddenPawn=nil
-  if c.live(p) then pcall(function() p:SetActorHiddenInGame(false);p:SetActorEnableCollision(true) end) end
+  if c.live(p) then
+   pcall(function() p:SetActorHiddenInGame(false);p:SetActorEnableCollision(true) end)
+   -- Aparece con el efecto de TV del TP, no de golpe (solo si llegó a esperar).
+   if pawn and c.introEffect then pcall(function() c.introEffect(p,p:K2_GetActorLocation()) end) end
+  end
  end
 end
 function N:born(first)

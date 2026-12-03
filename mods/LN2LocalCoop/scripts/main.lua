@@ -177,6 +177,9 @@ local online=Online.new({root=root,log=log,version=Menu.version,
 state.online=Online.enabled and online or nil
 p2Input=function(pc)return online:remoteInput() or localP2Input(pc)end
 state.tp.effects=savedPreferences:match('tp%.effects=(%d)')~='0'
+-- El cooperativo viene encendido y el mod recuerda si lo dejaste apagado.
+state.coopWanted=savedPreferences:match('coop%.enabled=(%d)')~='0'
+local autoCoop=state.coopWanted
 for key,value in ('\n'..savedPreferences):gmatch('\nappearance%.([%w_]+)=([^\r\n]*)')do
  state.appearance[key]=value
 end
@@ -251,6 +254,7 @@ local function save()
   f:write('rescue.air='..(state.airRescue and '1' or '0')..'\n')
   f:write('rescue.jump='..(state.jumpAssist and '1' or '0')..'\n')
   f:write('events.redirect='..(state.eventRedirect and '1' or '0')..'\n')
+  f:write('coop.enabled='..(state.coopWanted==false and '0' or '1')..'\n')
   if devF6 then f:write('dev.f6=1\n') end
   local appearanceKeys={}
   for key,value in pairs(state.appearance)do
@@ -565,6 +569,7 @@ local function retireDarkSix(pc,lastHit)
  disable(sixFinaleStatus)
 end
 local function toggle()
+ autoCoop=false -- una elección del jugador manda sobre el encendido automático
  local pc=p1()
  local playing=spawnNative:playingGame(pc)
  local soloFinale,lastHit=spawnNative:sixFinale(pc,playing)
@@ -572,8 +577,8 @@ local function toggle()
   if state.enabled then retireDarkSix(pc,lastHit) else status(sixFinaleStatus) end
   return
  end
- if state.enabled then disable() else
-  state.enabled=true
+ if state.enabled then disable();state.coopWanted=false;save() else
+  state.enabled=true;state.coopWanted=true;save()
   local early=not playing or not(pc and live(pc.Pawn)and pc.Pawn:GetFullName():find('BP_PlayerPawn_C',1,true))
   spawn:enable(early);status('Esperando una partida')
   if state.tp.effects then pcall(function()tpNative:prepareEffects()end)end
@@ -907,6 +912,10 @@ end
 local requestCountdown=0
 LoopInGameThreadWithDelay(16,safe(function()
  local pc=p1()
+ if autoCoop and pc then
+  autoCoop=false
+  if not state.enabled then toggle();log('Cooperativo encendido al iniciar (preferencia guardada)') end
+ end
  local now=pc and UE.GetGameplayStatics():GetRealTimeSeconds(pc)or os.clock()
  local fg=native:foreground()
  online:update()

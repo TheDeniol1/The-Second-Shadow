@@ -16,7 +16,7 @@ El ZIP no trae `preferences.ini`, así que al actualizar se conservan tus ajuste
 
 ## Empezar
 
-En el menú principal y en el de pausa aparece el botón **Multijugador**. Ahí está todo lo que antes estaba en F6. Para la introducción conjunta, activa a P2 (**Multijugador → 1 → 1** o **F7**) antes de comenzar una partida nueva. Si quieres jugar como Six, que es lo que te recomiendo, actívalo en **Multijugador → 4 → 5** desde el menú principal, antes de cargar la partida. Consulta la [guía de controles](CONTROLES.md).
+En el menú principal y en el de pausa aparece el botón **Multijugador**. Ahí está todo lo que antes estaba en F6. El cooperativo ya viene encendido, así que P2 sale contigo desde la introducción de una partida nueva. Si quieres jugar solo, apágalo en **Multijugador → 1 → 1** (o con **F7**); el mod recuerda tu elección. Si quieres jugar como Six, que es lo que te recomiendo, actívalo en **Multijugador → 4 → 5** desde el menú principal, antes de cargar la partida. Consulta la [guía de controles](CONTROLES.md).
 
 ## Si ya tienes otros mods
 

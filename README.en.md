@@ -40,7 +40,7 @@ The menu is in English and Spanish (**Multiplayer → 4 → 6 · Language**). Yo
 
 ## Play with a friend online (Remote Play Together)
 
-Little Nightmares II has no Remote Play Together on Steam, but you can start it through a free Steam app that does (for example RetroArch): put `"<game folder>\Helios\Binaries\Win64\Little Nightmares II.exe" %command%` in that app's **Launch Options**, launch the app from Steam, then invite your friend with **Shift + Tab → Remote Play Together**. Only the host needs the game and the mod. Press **F7** to add P2 and give your friend's controller to P2 in **Multiplayer → 7**. Not yet tested in game. [Full guide](docs/JUGAR-A-DISTANCIA.md) (Spanish).
+Little Nightmares II has no Remote Play Together on Steam, but you can start it through a free Steam app that does (for example RetroArch): put `"<game folder>\Helios\Binaries\Win64\Little Nightmares II.exe" %command%` in that app's **Launch Options**, launch the app from Steam, then invite your friend with **Shift + Tab → Remote Play Together**. Only the host needs the game and the mod. Co-op is on by default; give your friend's controller to P2 in **Multiplayer → 7**. Not yet tested in game. [Full guide](docs/JUGAR-A-DISTANCIA.md) (Spanish).
 - **Fixes.** Known bugs, including ones that can block progress, are listed in [the bug list](docs/PENDIENTES.md).
 
 ## Download and install
@@ -52,7 +52,7 @@ From the release assets, download **`The-Second-Shadow-v0.8.1-alpha.zip`** (not 
 1. Close the game. In Steam, right-click **Little Nightmares II → Manage → Browse local files**.
 2. Open the ZIP and drag the **Helios** folder into that window. If Windows asks, choose **Replace**.
 3. Start the game. The main menu and the pause menu now have a **Multiplayer** button with everything: add P2, camera, controllers, keys and Play as Six. **Esc** or **B** take you back to the game menu.
-4. For both players to start from the intro, add P2 before starting a new game. **F7** also adds or removes P2 at any time.
+4. Co-op is on by default, so both players start from the intro of a new game. Turn it off in **Multiplayer** or with **F7**; the mod remembers your choice.
 
 Updating works the same way and keeps your settings. All keys and options are in the [controls guide](docs/CONTROLES.md) (Spanish).
 

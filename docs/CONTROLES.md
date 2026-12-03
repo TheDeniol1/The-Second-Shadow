@@ -4,7 +4,7 @@ Aquí tienes las teclas y opciones que puedes usar en **The Second Shadow**. Al 
 
 ## Empezar a jugar
 
-Todo el mod está en el botón **Multijugador** del menú principal y del menú de pausa del juego. Se ve y se maneja como los menús del juego: **flechas** o **cruceta** para moverte, **Enter** o **A** para confirmar, y también con el mouse. Los números siguen funcionando como atajos. **Esc**, **B** o **Retroceso** vuelven un nivel; desde la primera página regresas al menú del juego. **F7** activa o retira a P2 en cualquier momento. El cooperativo empieza desactivado. Para que P2 también salga de la televisión en la introducción, actívalo con **F7** antes de empezar una partida nueva.
+Todo el mod está en el botón **Multijugador** del menú principal y del menú de pausa del juego. Se ve y se maneja como los menús del juego: **flechas** o **cruceta** para moverte, **Enter** o **A** para confirmar, y también con el mouse. Los números siguen funcionando como atajos. **Esc**, **B** o **Retroceso** vuelven un nivel; desde la primera página regresas al menú del juego. **F7** activa o retira a P2 en cualquier momento. El cooperativo viene **encendido**: P2 aparece en cuanto empiezas o cargas una partida. Puedes apagarlo en **Multijugador → Jugar → Local** (o con **F7**), y el mod recuerda si lo dejaste encendido o apagado.
 
 P1 usa los controles habituales del juego. P2 tiene estas asignaciones de teclado por defecto.
 

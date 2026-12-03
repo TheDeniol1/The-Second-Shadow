@@ -52,7 +52,7 @@ En los archivos adjuntos de la release, baja **`The-Second-Shadow-v0.8.1-alpha.z
 1. Cierra el juego. En Steam, haz clic derecho en **Little Nightmares II → Administrar → Ver archivos locales**.
 2. Abre el ZIP y arrastra la carpeta **Helios** a esa ventana. Si Windows pregunta, elige **Reemplazar**.
 3. Abre el juego. En el menú principal o en el de pausa vas a ver el botón **Multijugador**. Ahí está todo: invitar a P2, cámara, mandos, teclas y Jugar como Six.
-4. Si quieres que los dos salgan desde la intro, activa a P2 antes de empezar una partida nueva. También puedes activarlo o retirarlo con **F7**.
+4. El cooperativo viene encendido, así que los dos salen desde la intro de una partida nueva. Puedes apagarlo en **Multijugador** o con **F7**, y el mod recuerda tu elección.
 
 Para actualizar haces lo mismo y tus ajustes se conservan. [Guía de instalación](docs/INSTALACION.md). Antes de jugar, échale un ojo a las [limitaciones de la alpha](docs/LIMITACIONES.md) y a los [fallos pendientes](docs/PENDIENTES.md). Si quieres ver todas las teclas y opciones, están en la [guía de controles](docs/CONTROLES.md).
 
