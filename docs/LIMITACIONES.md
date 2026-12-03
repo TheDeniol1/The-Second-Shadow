@@ -16,8 +16,6 @@ Puedes jugar en el mismo PC con teclado compartido, con un mando y un teclado, o
 
 El modo en línea aparece en el menú como «En desarrollo» y todavía no se puede usar. Te cuento [cómo va a funcionar](EN-LINEA.md). Mientras tanto puedes [jugar a distancia con Remote Play Together](JUGAR-A-DISTANCIA.md).
 
-El menú **Multijugador** se maneja con teclado o mouse; con el mando solo puedes salir con **B**.
-
 El mod está preparado para la edición original de Steam. Enhanced Edition queda fuera del soporte actual.
 
 Si encuentras un problema, [cuéntamelo en un issue](https://github.com/TheDeniol1/The-Second-Shadow/issues). Incluye dónde ocurrió, qué hacía cada jugador y cómo puedo repetirlo.

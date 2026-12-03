@@ -272,6 +272,21 @@ assert(view.menuPage=='gamepad' and view.gamepad.owner==3 and saved:find('pad.ow
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
 loop()
 assert(view.gamepad.owner==3,'two-controller assignment survives a fresh instance')
+-- Game-style navigation: arrows / D-pad move, Enter / A confirm, Back returns one level.
+if view.menu then keys.F6() end
+keys.F6();loop()
+assert(view.menu and view.menuPage=='home' and view.menuCursor==1,'Multiplayer opens on the first option')
+pressed={Down=true};loop();pressed={};loop()
+assert(view.menuCursor==2,'Down moves to the next option')
+pressed={Gamepad_FaceButton_Bottom=true};loop();pressed={};loop()
+assert(view.menuPage=='camera' and view.menuCursor==1,'A confirms the selected option and opens its page')
+pressed={Gamepad_DPad_Up=true};loop();pressed={};loop()
+assert(view.menuCursor==5,'Up wraps to the last option')
+assert(menuOptions.multiplayer.back(),'Back is handled on a sub-page');loop()
+assert(view.menuPage=='home' and view.menuCursor==2,'Back returns to the option it came from')
+assert(not menuOptions.multiplayer.back(),'Back on the first page lets the game menu close it')
+mouseChoice='back';loop()
+assert(not view.menu,'the Back prompt on the first page closes the menu')
 -- Testers can turn the F6 key back on, and saving keeps the flag.
 local devKeys=keys
 keys={}
@@ -295,4 +310,5 @@ print('PASS: F6 pause ownership and mouse navigation.')
 print('PASS: F6 accepts presses after a world change and clock reset.')
 print('PASS: Extras language selection by keyboard and mouse, including persistence.')
 print('PASS: Six selection only at the main menu, disabled hats, and persistence.')
+print('PASS: game-style menu navigation with arrows, D-pad, Enter, A and Back.')
 print('PASS: public builds open the menu from the game menu Multiplayer button; F6 only with dev.f6=1.')
