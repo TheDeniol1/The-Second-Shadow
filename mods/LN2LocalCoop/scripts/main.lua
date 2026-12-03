@@ -13,6 +13,7 @@ local Spawn=require('coop_spawn')
 local SpawnNative=require('spawn_native')
 local UI=require('coop_ui')
 local Menu=require('coop_menu')
+local UISound=require('ui_sound')
 local MenuSession=require('menu_session')
 local NativeInput=require('native_input')
 local Bindings=require('coop_bindings')
@@ -736,6 +737,7 @@ bind(Key.SIX,'Six',function()
  end
 end)
 local navHeld,lastMenuPage,homeCursor={},nil,1
+local uiSound,soundState=UISound.new(live,log),{}
 -- El mando también recorre las listas (sombreros, teclas, teletransporte).
 local padAlias={Up={'Gamepad_DPad_Up','Gamepad_LeftStick_Up'},Down={'Gamepad_DPad_Down','Gamepad_LeftStick_Down'},
  Enter={'Gamepad_FaceButton_Bottom'}}
@@ -987,7 +989,22 @@ LoopInGameThreadWithDelay(16,safe(function()
    if result=='back' then state.menuPage='home'
    elseif result=='apply' and hats:choose(driver.pc,driver.pawn,pc) then save() end
   end
-  if state.menu and state.menuPage==page and choice then menuClick(choice,config,pc) end
+  -- Sonidos del menú del juego: al pasar el mouse por otra opción o moverse con
+  -- flechas / cruceta, y al confirmar.
+  local sPage=state.menu and state.menuPage or nil
+  local sSel=sPage and table.concat({tostring(state.menuCursor),tostring(hats.cursor),tostring(controls.selected),
+   tostring(tpControls and tpControls.selected)},'|')
+  if sPage and sPage==soundState.page and fg then
+   local hover=state.menuHover
+   if (hover and hover~=soundState.hover) or (not hover and not soundState.hover and sSel~=soundState.sel) then
+    uiSound:play('focus',pc)
+   end
+  end
+  soundState={page=sPage,hover=state.menuHover,sel=sSel}
+  if state.menu and state.menuPage==page and choice then
+   if choice~='close' then uiSound:play('click',pc) end
+   menuClick(choice,config,pc)
+  end
  end
  teleport:poll(function(key)return pc and down(pc,key)end,tpControls.bindings,state.enabled and not state.menu and fg)
  requestCountdown=requestCountdown-1

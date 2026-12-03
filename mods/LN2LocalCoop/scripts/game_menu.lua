@@ -398,6 +398,20 @@ end
 function M:watchMenus()
  pcall(NotifyOnNewObject,'/Script/Helios.HeliosMenuWidget',function(o)
   local cls=className(o)
+  -- Registro de los menús del juego que se abren (una vez por clase), para
+  -- poder reutilizarlos, por ejemplo la pantalla de sombreros.
+  self.seenClasses=self.seenClasses or {}
+  if cls and not self.seenClasses[cls] then
+   self.seenClasses[cls]=true
+   local full=''
+   pcall(function() full=o:GetFullName() end)
+   if not full:find('Default__',1,true) then self.log('Menú del juego visto: '..cls..' | '..full) end
+  end
+  if cls and not HOSTS[cls] and self.seenClasses[cls]==true then
+   self.seenClasses[cls]='dumped'
+   self.probe=self.probe or {}
+   self.probe[#self.probe+1]={menu=o,cls=cls,at=os.clock()}
+  end
   if not (cls and HOSTS[cls]) then return end
   local name=''
   pcall(function() name=o:GetFullName() end)
@@ -885,8 +899,36 @@ function M:act(action,pc)
  end
 end
 
+-- Vuelca el árbol de widgets de un menú del juego al registro (solo diagnóstico).
+function M:dumpTree(menu,cls)
+ local lines={}
+ local function walk(w,depth)
+  if not self.live(w) or depth>8 or #lines>200 then return end
+  local name,wc='?','?'
+  pcall(function() name=w:GetFName():ToString() end)
+  wc=className(w) or '?'
+  local text=''
+  pcall(function() text=' "'..w:GetText():ToString()..'"' end)
+  lines[#lines+1]=string.rep('  ',depth)..wc..' '..name..text
+  local okC,count=pcall(function() return w:GetChildrenCount() end)
+  if okC and count then for i=0,count-1 do walk(w:GetChildAt(i),depth+1) end end
+  local okContent,content=pcall(function() return w:GetContent() end)
+  if okContent and self.live(content) then walk(content,depth+1) end
+ end
+ pcall(function() walk(menu.WidgetTree.RootWidget,0) end)
+ self.log('Árbol de '..cls..':\n'..table.concat(lines,'\n'))
+end
+
 function M:tick(pc,dt)
  local state=self.state
+ if self.probe then
+  local keep={}
+  for _,p in ipairs(self.probe)do
+   if self.live(p.menu) and shown(p.menu) and os.clock()-p.at>1 then pcall(self.dumpTree,self,p.menu,p.cls)
+   elseif self.live(p.menu) and os.clock()-p.at<30 then keep[#keep+1]=p end
+  end
+  self.probe=#keep>0 and keep or nil
+ end
  -- Menús nuevos pendientes de recibir el botón (respaldo si el hook OnSetupMenu no llega).
  if self.pending then
   local keep={}
