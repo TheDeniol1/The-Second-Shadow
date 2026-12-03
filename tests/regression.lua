@@ -494,6 +494,22 @@ spawn:update(newGame,true,false,false,90);spawn:update(newGame,true,false,false,
 check(seenEarly==true and spawn.phase=='intro_wait' and hidden,'new game after the main menu waits for P1 introduction')
 spawn:disable();check(not spawn:rearm(),'rearm does nothing while co-op is off')
 end
+-- New game intro: P2 lands to the camera's left of P1 with the TV effect.
+do
+local SN=require('spawn_native')
+local moved,fx
+local p2i={valid=true,CharacterMovement={},K2_SetActorLocationAndRotation=function(_,at)moved=at end}
+local p1i={valid=true}
+local cam={valid=true,GetCameraRotation=function()return {Yaw=0}end}
+local pci={valid=true,Pawn=p1i,PlayerCameraManager=cam}
+local lanesSeen
+local sn=SN.new({live=live,same=function(a,b)return a==b end,driver={pawn=p2i},p1=function()return pci end,log=function()end,
+ clear=function()return true end,
+ landing=function(_,_,origin,_,lanes)lanesSeen=lanes;return {X=origin.X+lanes[1][1],Y=origin.Y+lanes[1][2],Z=origin.Z}end,
+ introEffect=function(_,at)fx=at end})
+sn:placeIntro({location={X=0,Y=0,Z=0},rotation={Yaw=0}})
+check(moved and math.abs(moved.X)<1e-6 and moved.Y<-100 and fx==moved,'intro places P2 to the left of P1 with the TV effect')
+end
 local SpawnNative=require('spawn_native')
 local nativeMode=5
 StaticFindObject=function()return {valid=true,GetHeliosGameState=function()return nativeMode end}end

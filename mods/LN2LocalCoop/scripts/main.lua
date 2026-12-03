@@ -401,6 +401,8 @@ spawnNative=SpawnNative.new({live=live,same=same,world=world,driver=driver,p1=p1
  clock=function(pc)return UE.GetGameplayStatics():GetTimeSeconds(pc)end,
  landing=function(...)return finalBridge:destination(...)end,clear=function(...)return tpNative:clear(...)end,
  restartLocal=restartLocalPawn,
+ -- Efecto de TV del TP al aparecer P2 en la introducción de una partida nueva.
+ introEffect=function(pawn,at)tpNative:effects(pawn,at,at,UE.GetGameplayStatics():GetRealTimeSeconds(pawn),true)end,
  storySix=function(pawn)
   if not state.playAsSix then return false end
   local story=sixAppearance:storyPawn(pawn)

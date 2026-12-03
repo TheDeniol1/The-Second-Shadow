@@ -225,6 +225,33 @@ function N:plan(first,early,now)
  c.log('Checkpoint sin actor cercano; P2 conserva la aparicion normal')
  self.cachedPlan=nil;return nil
 end
+-- Partida nueva: P2 aparece a la izquierda de P1 (vista de la cámara) y no
+-- encima, con el efecto de TV del teletransporte. Solo en esta introducción.
+function N:introSpot(plan)
+ local c=self.c;local pawn=c.driver.pawn;local pc=c.p1()
+ local first=pc and pc.Pawn
+ if not (c.live(first) and c.live(pawn) and c.live(pc.PlayerCameraManager) and c.landing) then return end
+ local yaw=math.rad(pc.PlayerCameraManager:GetCameraRotation().Yaw)
+ -- Izquierda de la pantalla = -derecha de la cámara; derecha = (-sen, cos).
+ local lx,ly=math.sin(yaw),-math.cos(yaw)
+ local fx,fy=math.cos(yaw),math.sin(yaw)
+ local lanes={}
+ for _,d in ipairs({{110,0},{150,0},{80,0},{110,40},{110,-40},{-110,0}})do
+  lanes[#lanes+1]={lx*d[1]+fx*d[2],ly*d[1]+fy*d[2]}
+ end
+ local origin=plan.location
+ local from={X=origin.X,Y=origin.Y,Z=origin.Z+4}
+ local ok,at=pcall(c.landing,first,pawn,origin,function(spot)return c.clear(pawn,first,from,spot)end,lanes,pawn.CharacterMovement)
+ if ok then return at end
+end
+function N:placeIntro(plan)
+ local c=self.c;local pawn=c.driver.pawn
+ local at=self:introSpot(plan)
+ pawn:K2_SetActorLocationAndRotation(at or plan.location,plan.rotation,false,{},true)
+ if at then c.log(string.format('Introducción: P2 aparece a la izquierda de P1 (%.0f, %.0f, %.0f)',at.X,at.Y,at.Z))
+ else c.log('Introducción: sin sitio libre a la izquierda; P2 aparece junto a P1') end
+ if c.introEffect then pcall(c.introEffect,pawn,at or plan.location) end
+end
 function N:hide(hidden)
  local c=self.c;local p=c.driver.pawn
  if not c.live(p)then return end
@@ -294,7 +321,7 @@ function N:api()
     and not c.same(ac.mCurrentAnimStateAsset,plan.wake)
   end,
   hide=function(hidden)self:hide(hidden)end,
-  placeIntro=function(plan)c.driver.pawn:K2_SetActorLocationAndRotation(plan.location,plan.rotation,false,{},true)end,
+  placeIntro=function(plan)self:placeIntro(plan)end,
   complete=function()self.owned=nil end,
   cancel=function()self:cancel()end}
 end

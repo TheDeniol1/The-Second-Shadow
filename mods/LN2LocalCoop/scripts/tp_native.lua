@@ -84,14 +84,15 @@ function N:prepareEffects()
  self.particles=asset('/Game/Environment/Effects/Particles/ThinmanEffects/P_Thinman_TeleportIn01.P_Thinman_TeleportIn01')
  self.sound=asset('/Game/Audio/Events/Objects/Electric/TVs/ChapterSelect/Play_TV_ChapterSelect_ChangeChannel.Play_TV_ChapterSelect_ChangeChannel')
 end
-function N:effects(p,origin,destination,now)
+function N:effects(p,origin,destination,now,force)
  local c=self.c
- if not c.state.tp.effects then return end
+ if not (force or c.state.tp.effects) then return end
  c.state.tp.flashUntil=now+0.2
+ if force then self.forcedFlash=now+0.2 end
  self:prepareEffects()
  local rotation={Pitch=0,Yaw=0,Roll=0}
  if c.live(self.particles)then
-  for _,at in ipairs({origin,destination})do
+  for _,at in ipairs(origin==destination and {destination} or {origin,destination})do
    local fx=c.UE.GetGameplayStatics():SpawnEmitterAtLocation(p,self.particles,at,rotation,{X=.35,Y=.35,Z=.35},true,0,true)
    if c.live(fx)then self.emitters[#self.emitters+1]={object=fx,untilTime=now+.7}end
   end
@@ -109,7 +110,7 @@ function N:update(now)
   elseif now>=entry.untilTime then pcall(function()entry.object:DeactivateSystem()end);table.remove(self.emitters,i)end
  end
  local tp=self.c.state.tp
- tp.flashFrame=tp.effects and now<(tp.flashUntil or 0)and math.floor(now*24)or nil
+ tp.flashFrame=(tp.effects or now<(self.forcedFlash or 0))and now<(tp.flashUntil or 0)and math.floor(now*24)or nil
 end
 function N:api()
  local self,c=self,self.c

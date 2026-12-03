@@ -20,7 +20,7 @@ Parche sobre la v0.8.0 Alpha pública para que el mod sea más fácil de instala
 
 ## Otros cambios
 
-- Corregido: al empezar una partida nueva con el cooperativo ya activo (por ejemplo, tras volver al menú principal), P2 aparecía lejos de P1. Ahora espera la introducción y despierta junto a P1.
+- Corregido: al empezar una partida nueva con el cooperativo ya activo (por ejemplo, tras volver al menú principal), P2 aparecía lejos de P1. Ahora espera la introducción y aparece a la izquierda de P1 con el efecto de TV del teletransporte.
 
 - El botón **Logros** se retira hasta la v0.9, cuando llegarán los logros propios del mod.
 - Nueva guía para [jugar a distancia con Remote Play Together](docs/JUGAR-A-DISTANCIA.md).
