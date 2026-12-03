@@ -406,6 +406,7 @@ function M:watchMenus()
    local full=''
    pcall(function() full=o:GetFullName() end)
    if not full:find('Default__',1,true) then self.log('Menú del juego visto: '..cls..' | '..full) end
+   if self.o.seen then pcall(self.o.seen,cls,full,o) end
   end
   if cls and not HOSTS[cls] and self.seenClasses[cls]==true then
    self.seenClasses[cls]='dumped'

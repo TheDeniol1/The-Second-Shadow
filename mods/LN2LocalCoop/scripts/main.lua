@@ -193,6 +193,7 @@ local toggleMenu
 local okAchievements,errAchievements=pcall(function()
  require('game_menu').install({state=state,log=log,live=live,root=root,p1=p1,focused=function()return native:foreground()end,
   achievements=false,
+  seen=function(cls,full,object)if cls=='WDG_MaskMenu_C' then hatsMenu:learn(full,object)end end,
   multiplayer={
    open=function()if not state.menu then toggleMenu()end end,
    close=function()if state.menu then toggleMenu()end end,

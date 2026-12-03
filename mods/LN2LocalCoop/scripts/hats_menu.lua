@@ -8,7 +8,13 @@ HatsMenu.__index=HatsMenu
 local CLASS_PATHS={
  '/Game/Blueprints/Widgets/Menues/WDG_MaskMenu.WDG_MaskMenu_C',
  '/Game/Blueprints/Widgets/Menues/Masks/WDG_MaskMenu.WDG_MaskMenu_C',
+ '/Game/Blueprints/Widgets/Menues/Mask/WDG_MaskMenu.WDG_MaskMenu_C',
+ '/Game/Blueprints/Widgets/Masks/WDG_MaskMenu.WDG_MaskMenu_C',
+ '/Game/Blueprints/Widgets/Mask/WDG_MaskMenu.WDG_MaskMenu_C',
  '/Game/Blueprints/Widgets/WDG_MaskMenu.WDG_MaskMenu_C',
+ '/Game/Blueprints/Masks/WDG_MaskMenu.WDG_MaskMenu_C',
+ '/Game/Blueprints/Masks/Widgets/WDG_MaskMenu.WDG_MaskMenu_C',
+ '/Game/Blueprints/Widgets/Menues/PauseMenu/WDG_MaskMenu.WDG_MaskMenu_C',
 }
 
 function HatsMenu.new(o)
@@ -41,6 +47,7 @@ function HatsMenu:class()
   if self.live(existing) then found=existing:GetClass() end
  end)
  if not self.live(found) then
+  if self.learned then table.insert(CLASS_PATHS,1,self.learned) self.learned=nil end
   for _,path in ipairs(CLASS_PATHS)do
    pcall(function()
     found=StaticFindObject(path)
@@ -49,11 +56,36 @@ function HatsMenu:class()
    if self.live(found) then break end
   end
  end
+ if not self.live(found) and ForEachUObject and (not self.scanned or os.clock()-self.scanned>20) then
+  -- Si el juego ya la cargó (por ejemplo desde el menú de pausa), se busca en memoria.
+  self.scanned=os.clock()
+  pcall(ForEachUObject,function(obj)
+   if found then return end
+   local okN,n=pcall(function() return obj:GetFName():ToString() end)
+   if okN and n=='WDG_MaskMenu_C' then
+    local okC,c=pcall(function() return obj:GetClass():GetFName():ToString() end)
+    if okC and c=='WidgetBlueprintGeneratedClass' then found=obj end
+   end
+  end)
+ end
  if self.live(found) then
   self.cls=found
   pcall(function() self.log('Sombreros del juego: clase '..found:GetFullName()) end)
  end
  return self.live(found) and found or nil
+end
+
+-- Ruta vista por el registro de menús del juego (game_menu), p. ej. al abrir los
+-- sombreros del juego desde la pausa.
+function HatsMenu:learn(fullName,object)
+ if object and not self.live(self.cls) then
+  pcall(function()
+   local c=object:GetClass()
+   if self.live(c) and c:GetFName():ToString()=='WDG_MaskMenu_C' then self.cls=c end
+  end)
+ end
+ local path=type(fullName)=='string' and fullName:match('(/Game/[^%s]+)%.WidgetArchetype')
+ if path then self.learned=path..'.WDG_MaskMenu_C';self.scanned=nil end
 end
 
 function HatsMenu:system()
