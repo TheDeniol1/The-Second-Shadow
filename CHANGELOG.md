@@ -14,6 +14,8 @@ Parche sobre la v0.8.0 Alpha pública para que el mod sea más fácil de instala
 - El menú tiene el aspecto de los menús del juego: título centrado y subrayado, opciones centradas que se iluminan al elegirlas, la descripción de la opción abajo y las indicaciones **Confirmar** y **Atrás** abajo a la derecha.
 - Se maneja con **flechas** o **cruceta** y **Enter** o **A**, además del mouse. **Esc**, **B** o **Retroceso** vuelven un nivel y, desde la primera página, al menú del juego. Mientras asignas una tecla, Esc solo cancela la asignación.
 - El indicador de estado ya no muestra «[F6]».
+- Al pasar el mouse por una opción o moverte con flechas o cruceta suena el mismo sonido que en los botones del juego, y al confirmar suena el clic del juego.
+- **Sombreros de P2** abre la pantalla de sombreros del propio juego, con su cuadrícula y sus sombreros desbloqueados (también los de mods de sombreros). Lo que elijas ahí es para P2, y P1 conserva su sombrero. Si esa pantalla no se puede abrir, se usa la lista de antes.
 - Para pruebas, `dev.f6=1` en `preferences.ini` vuelve a activar la tecla F6.
 
 ## Otros cambios

@@ -29,7 +29,7 @@ P1 ofrece la mano con **F1** e impulsa con **F3**.
 | --- | --- |
 | **1** | Elegir modalidad. **1 · Local** invita o retira a P2. **2 · En línea** aparece como «En desarrollo» y todavía no se puede usar. [Cómo va a funcionar](EN-LINEA.md). |
 | **2** | Elegir el modo de cámara. |
-| **3** | Elegir el sombrero de P2 con las flechas y **Enter**. Puede usar un sombrero desbloqueado, ir sin sombrero o seguir la elección de P1. |
+| **3** | Elegir el sombrero de P2 en la pantalla de sombreros del juego. Lo elegido es para P2 y P1 conserva el suyo. Si no cambias nada, P2 mantiene su elección (por defecto, seguir a P1). |
 | **4** | Abrir Extras. **1** indicador de estado, **2** agarre en el aire al ofrecer la mano, **3** impulso de compañero, **4** Eventos de P2, **5 · Jugar como Six** (solo desde el menú principal del juego) y **6 · Idioma**. |
 | **5** | Reasignar el teclado de P2. Selecciona la acción con las flechas, pulsa **Enter** y luego la tecla nueva. **Esc** cancela la captura. |
 | **6** | Reasignar las teclas de teletransporte y activar o desactivar el efecto de televisión. |

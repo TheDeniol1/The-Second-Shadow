@@ -13,6 +13,7 @@ local Spawn=require('coop_spawn')
 local SpawnNative=require('spawn_native')
 local UI=require('coop_ui')
 local Menu=require('coop_menu')
+local UISound=require('ui_sound')
 local MenuSession=require('menu_session')
 local NativeInput=require('native_input')
 local Bindings=require('coop_bindings')
@@ -21,6 +22,7 @@ local Teleport=require('coop_teleport')
 local TPNative=require('tp_native')
 local Gamepad=require('coop_gamepad')
 local Hats=require('coop_hats')
+local HatsMenu=require('hats_menu')
 local SixAppearance=require('six_appearance')
 local SixControl=require('six_control')
 local Hoist=require('six_hoist')
@@ -180,6 +182,8 @@ for key,value in ('\n'..savedPreferences):gmatch('\nappearance%.([%w_]+)=([^\r\n
 end
 local hats=Hats.new(live,same,state.appearance,log)
 state.hats=hats
+-- Pantalla de sombreros del propio juego para P2; si no se puede abrir se usa la lista.
+local hatsMenu=HatsMenu.new({live=live,log=log})
 state.playAsSix=state.appearance.six=='1'
 -- Botón Multijugador en el menú principal y de pausa del juego: abre el menú del
 -- cooperativo (antes F6). Los logros del mod quedan desactivados en esta versión.
@@ -189,17 +193,19 @@ local toggleMenu
 local okAchievements,errAchievements=pcall(function()
  require('game_menu').install({state=state,log=log,live=live,root=root,p1=p1,focused=function()return native:foreground()end,
   achievements=false,
+  seen=function(cls,full,object)if cls=='WDG_MaskMenu_C' then hatsMenu:learn(full,object)end end,
   multiplayer={
    open=function()if not state.menu then toggleMenu()end end,
    close=function()if state.menu then toggleMenu()end end,
    isOpen=function()return state.menu==true end,
    back=function()
-    if not state.menu or state.menuPage=='home' then return false end
+    if not state.menu or state.menuPage=='home' or state.menuPage=='hatsGame' then return false end
     controls.capture=nil;if tpControls then tpControls.capture=nil end
     state.menuPage=state.menuPage=='online' and 'play' or 'home'
     return true
    end,
-   capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)end},
+   capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)end,
+   busy=function()return state.menu==true and state.menuPage=='hatsGame'end},
   keyDown=function(key)local code=RescueInput.code(key)return code and native.api and native.api.key_down and native.api.key_down(code)or false end,
   playing=function()local pc=p1();local pawn=pc and pc.Pawn
    return live(pawn) and pawn:GetFullName():find('BP_PlayerPawn_C',1,true)~=nil and not UE.GetGameplayStatics():IsGamePaused(pc)end})
@@ -681,8 +687,12 @@ end)
 bind(Key.THREE,'Three',function()
  local pc=p1()
  if homeMenu() and pc and not state.playAsSix then
-  state.menuPage='hats'
-  hats:open(function(key) return menuDown(pc,key) end)
+  if hatsMenu:open(pc,hats:selected()) then
+   state.menuPage='hatsGame'
+  else
+   state.menuPage='hats'
+   hats:open(function(key) return menuDown(pc,key) end)
+  end
   driver:stop()
  elseif cameraMenu() then selectCamera(3)
  elseif extrasMenu() then state.jumpAssist=not state.jumpAssist;save()
@@ -736,6 +746,7 @@ bind(Key.SIX,'Six',function()
  end
 end)
 local navHeld,lastMenuPage,homeCursor={},nil,1
+local uiSound,soundState=UISound.new(live,log),{}
 -- El mando también recorre las listas (sombreros, teclas, teletransporte).
 local padAlias={Up={'Gamepad_DPad_Up','Gamepad_LeftStick_Up'},Down={'Gamepad_DPad_Down','Gamepad_LeftStick_Down'},
  Enter={'Gamepad_FaceButton_Bottom'}}
@@ -931,7 +942,8 @@ LoopInGameThreadWithDelay(16,safe(function()
  end
  if pc then
   for name,fn in pairs(keys) do
-   local pressed=((state.menu or name=='F6') and menuDown or down)(pc,name)
+   -- Con la pantalla de sombreros del juego abierta, las teclas son del juego.
+   local pressed=state.menuPage=='hatsGame' and state.menu and false or ((state.menu or name=='F6') and menuDown or down)(pc,name)
    if pressed and not held[name] then trigger(name,fn) end; held[name]=pressed
   end
   local page=state.menuPage
@@ -982,12 +994,42 @@ LoopInGameThreadWithDelay(16,safe(function()
   end
   if state.menu and state.menuPage=='online' and fg
    and online:menuTick(function(key)return menuDown(pc,key)end)=='back' then state.menuPage='play' end
+  if state.menu and state.menuPage=='hatsGame' then
+   local result=hatsMenu:tick()
+   if result~=nil then
+    if result then
+     hats.preferences.hat=result
+     log('Sombrero P2 guardado: '..result)
+     if live(driver.pawn) then hats:sync(driver.pc,driver.pawn,pc) end
+     save()
+    end
+    state.menuPage='home'
+   end
+  elseif not state.menu and hatsMenu:active() then
+   -- Menú cerrado con la pantalla abierta: se devuelve a P1 su sombrero.
+   hatsMenu:restore();hatsMenu.session=nil
+  end
   if state.menu and state.menuPage=='hats' and fg then
    local result=hats:tick(function(key) return menuKey(pc,key) end)
    if result=='back' then state.menuPage='home'
    elseif result=='apply' and hats:choose(driver.pc,driver.pawn,pc) then save() end
   end
-  if state.menu and state.menuPage==page and choice then menuClick(choice,config,pc) end
+  -- Sonidos del menú del juego: al pasar el mouse por otra opción o moverse con
+  -- flechas / cruceta, y al confirmar.
+  local sPage=state.menu and state.menuPage or nil
+  local sSel=sPage and table.concat({tostring(state.menuCursor),tostring(hats.cursor),tostring(controls.selected),
+   tostring(tpControls and tpControls.selected)},'|')
+  if sPage and sPage==soundState.page and fg then
+   local hover=state.menuHover
+   if (hover and hover~=soundState.hover) or (not hover and not soundState.hover and sSel~=soundState.sel) then
+    uiSound:play('focus',pc)
+   end
+  end
+  soundState={page=sPage,hover=state.menuHover,sel=sSel}
+  if state.menu and state.menuPage==page and choice then
+   if choice~='close' then uiSound:play('click',pc) end
+   menuClick(choice,config,pc)
+  end
  end
  teleport:poll(function(key)return pc and down(pc,key)end,tpControls.bindings,state.enabled and not state.menu and fg)
  requestCountdown=requestCountdown-1
