@@ -482,6 +482,34 @@ check(not spawn:update(replacement,true,false,false,80),'reload before the first
 replacement.alive=false;spawn:observe(replacement);replacement.alive=true
 spawn:update(replacement,true,false,false,81);plan=nil
 check(spawn:update(replacement,true,false,false,81.4),'death observed by the outer loop releases a reused primary pawn')
+-- Co-op left on, back to the main menu, then New Game: the intro is queued again.
+do
+check(not spawn.early,'mid-game spawn consumed the pre-game flag')
+local seenEarly
+sApi.plan=function(_,early)seenEarly=early;return plan end
+check(spawn:rearm() and not spawn:rearm(),'main menu re-arms the introduction once')
+plan={sleep='introIdle',wake='introWake',intro=true};primaryFinished=false
+local newGame=pawn(true)
+spawn:update(newGame,true,false,false,90);spawn:update(newGame,true,false,false,90.4)
+check(seenEarly==true and spawn.phase=='intro_wait' and hidden,'new game after the main menu waits for P1 introduction')
+spawn:disable();check(not spawn:rearm(),'rearm does nothing while co-op is off')
+end
+-- New game intro: P2 lands to the camera's left of P1 with the TV effect.
+do
+local SN=require('spawn_native')
+local moved,fx
+local p2i={valid=true,CharacterMovement={},K2_SetActorLocationAndRotation=function(_,at)moved=at end}
+local p1i={valid=true}
+local cam={valid=true,GetCameraRotation=function()return {Yaw=0}end}
+local pci={valid=true,Pawn=p1i,PlayerCameraManager=cam}
+local lanesSeen
+local sn=SN.new({live=live,same=function(a,b)return a==b end,driver={pawn=p2i},p1=function()return pci end,log=function()end,
+ clear=function()return true end,
+ landing=function(_,_,origin,_,lanes)lanesSeen=lanes;return {X=origin.X+lanes[1][1],Y=origin.Y+lanes[1][2],Z=origin.Z}end,
+ introEffect=function(_,at)fx=at end})
+sn:placeIntro({location={X=0,Y=0,Z=0},rotation={Yaw=0}})
+check(moved and math.abs(moved.X)<1e-6 and moved.Y<-100 and fx==moved,'intro places P2 to the left of P1 with the TV effect')
+end
 local SpawnNative=require('spawn_native')
 local nativeMode=5
 StaticFindObject=function()return {valid=true,GetHeliosGameState=function()return nativeMode end}end
@@ -583,6 +611,8 @@ do
    self.at=at;moves=moves+1;return true
   end
   p.IsAlive=function(self)return self.alive end
+  p.SetActorHiddenInGame=function(self,v)self.hiddenNow=v end
+  p.SetActorEnableCollision=function(self,v)self.collides=v end
   p.CapsuleComponent={valid=true,GetScaledCapsuleRadius=function()return 32 end}
   p.CharacterMovement={valid=true,K2_FindFloor=findFloor}
   return p
@@ -602,6 +632,7 @@ do
  end
  local join=instance()
  check(not join:prepareJoin(secondPC,second,firstPC) and moves==0,'an open offset without floor is rejected')
+ check(second.hiddenNow==true and second.collides==false,'P2 stays hidden while P1 looks for clear ground')
  support='left';clear=false;now=.3
  check(not join:prepareJoin(secondPC,second,firstPC) and moves==0,'a wall between players is also rejected')
  clear=true;canMove=false;now=.6
@@ -609,6 +640,7 @@ do
  canMove=true;now=.9
  check(not join:prepareJoin(secondPC,second,firstPC) and moves==1 and second.at.Y==-100,
   'search the other side of P1 when the preferred side has no floor')
+ check(second.hiddenNow==false and second.collides==true,'P2 shows up once it has a clear spot')
  now=1.05;check(not join:prepareJoin(secondPC,second,firstPC),'check the placed pawn before enabling input')
  now=1.2;check(join:prepareJoin(secondPC,second,firstPC) and moves==1,'a stable landing keeps its placement')
 

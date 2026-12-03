@@ -300,6 +300,19 @@ assert(view.menu,'same-world duplicate F6 presses are still filtered')
 keys.EIGHT();loop()
 assert(saved:find('dev.f6=1',1,true),'saving preferences keeps the F6 test flag')
 keys=devKeys
+-- Co-op is on by default and the mod remembers the player's choice.
+saved='coop.enabled=0\n'
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop();loop()
+assert(not view.enabled,'co-op stays off when the player left it off')
+saved='preset=1\n'
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop()
+assert(view.enabled,'co-op starts on by default')
+clock=clock+1;keys.F7();loop()
+assert(not view.enabled and saved:find('coop.enabled=0',1,true),'turning co-op off is remembered')
+clock=clock+1;keys.F7();loop()
+assert(view.enabled and saved:find('coop.enabled=1',1,true),'turning it back on is remembered')
 for _,line in ipairs(logs)do assert(not line:find('Error:',1,true),table.concat(logs,'\n'))end
 print('PASS: production entry point forwards native hook arguments and deduplicates reload notifications.')
 print('PASS: production TP menu capture, preference writer and restoration in a fresh mod instance.')
@@ -311,4 +324,5 @@ print('PASS: F6 accepts presses after a world change and clock reset.')
 print('PASS: Extras language selection by keyboard and mouse, including persistence.')
 print('PASS: Six selection only at the main menu, disabled hats, and persistence.')
 print('PASS: game-style menu navigation with arrows, D-pad, Enter, A and Back.')
+print('PASS: co-op on by default, remembered when turned off or on.')
 print('PASS: public builds open the menu from the game menu Multiplayer button; F6 only with dev.f6=1.')

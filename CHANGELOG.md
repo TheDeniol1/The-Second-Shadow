@@ -10,6 +10,7 @@ Parche sobre la v0.8.0 Alpha pública para que el mod sea más fácil de instala
 
 ## Botón Multijugador en el menú del juego
 
+- **El cooperativo viene encendido.** Se apaga o enciende en **Multijugador → Jugar → Local**, y el mod recuerda cómo lo dejaste.
 - **F6 desaparece.** Todo su menú está ahora en el botón **Multijugador** del menú principal y del menú de pausa, justo antes de Ajustes.
 - El menú tiene el aspecto de los menús del juego: título centrado y subrayado, opciones centradas que se iluminan al elegirlas, la descripción de la opción abajo y las indicaciones **Confirmar** y **Atrás** abajo a la derecha.
 - Se maneja con **flechas** o **cruceta** y **Enter** o **A**, además del mouse. **Esc**, **B** o **Retroceso** vuelven un nivel y, desde la primera página, al menú del juego. Mientras asignas una tecla, Esc solo cancela la asignación.
@@ -19,6 +20,9 @@ Parche sobre la v0.8.0 Alpha pública para que el mod sea más fácil de instala
 - Para pruebas, `dev.f6=1` en `preferences.ini` vuelve a activar la tecla F6.
 
 ## Otros cambios
+
+- Corregido: al empezar una partida nueva con el cooperativo ya activo (por ejemplo, tras volver al menú principal), P2 aparecía lejos de P1. Ahora espera la introducción y aparece a la izquierda de P1 con el efecto de TV del teletransporte.
+- Corregido: mientras P1 busca suelo libre para P2, P2 ya no aparece encima de P1 (ni con el modelo de Mono en Jugar como Six): queda oculto hasta tener sitio y aparece con el efecto de TV del teletransporte.
 
 - El botón **Logros** se retira hasta la v0.9, cuando llegarán los logros propios del mod.
 - Nueva guía para [jugar a distancia con Remote Play Together](docs/JUGAR-A-DISTANCIA.md).
