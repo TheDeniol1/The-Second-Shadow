@@ -120,6 +120,9 @@ function N:prepareJoin(pc,pawn,primary)
  local stays=not destination and pawn:IsAlive() and supportedPosition()
  if not (destination or stays) then
   if not attempt.reported then c.log('Aparicion de P2: esperando suelo libre cerca de P1');attempt.reported=true end
+  -- Mientras P1 busca sitio, P2 no se ve ni choca: no se solapa con P1 y no se
+  -- llega a ver el modelo de Mono antes de aplicar el aspecto de Six.
+  self:joinHidden(pawn,true)
   return false
  end
  if not pawn:IsAlive() then
@@ -129,9 +132,21 @@ function N:prepareJoin(pc,pawn,primary)
   return false
  end
  if not stays and pawn:K2_SetActorLocation(destination,false,{},true)==false then return false end
+ self:joinHidden(pawn,false)
  attempt.placed,attempt.placedAt=pawn,now
  c.log('Aparicion de P2: sitio libre junto a P1 verificado')
  return false
+end
+function N:joinHidden(pawn,hidden)
+ local c=self.c
+ if hidden then
+  if c.same(self.joinHiddenPawn,pawn) then return end
+  self.joinHiddenPawn=pawn
+  pcall(function() pawn:SetActorHiddenInGame(true);pawn:SetActorEnableCollision(false) end)
+ elseif self.joinHiddenPawn then
+  local p=self.joinHiddenPawn;self.joinHiddenPawn=nil
+  if c.live(p) then pcall(function() p:SetActorHiddenInGame(false);p:SetActorEnableCollision(true) end) end
+ end
 end
 function N:born(first)
  self.origin=first:K2_GetActorLocation();self.rotation=first:K2_GetActorRotation()
@@ -283,6 +298,7 @@ function N:cancel()
   self:hide(false)
   if self:ownsPose(p) then p.mAnimationOverrideComponent:StopAnimationSequenceOverride(true)end
  end
+ self:joinHidden(nil,false)
  self.owned=nil
  self.joinAttempt=nil
 end

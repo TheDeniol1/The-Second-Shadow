@@ -611,6 +611,8 @@ do
    self.at=at;moves=moves+1;return true
   end
   p.IsAlive=function(self)return self.alive end
+  p.SetActorHiddenInGame=function(self,v)self.hiddenNow=v end
+  p.SetActorEnableCollision=function(self,v)self.collides=v end
   p.CapsuleComponent={valid=true,GetScaledCapsuleRadius=function()return 32 end}
   p.CharacterMovement={valid=true,K2_FindFloor=findFloor}
   return p
@@ -630,6 +632,7 @@ do
  end
  local join=instance()
  check(not join:prepareJoin(secondPC,second,firstPC) and moves==0,'an open offset without floor is rejected')
+ check(second.hiddenNow==true and second.collides==false,'P2 stays hidden while P1 looks for clear ground')
  support='left';clear=false;now=.3
  check(not join:prepareJoin(secondPC,second,firstPC) and moves==0,'a wall between players is also rejected')
  clear=true;canMove=false;now=.6
@@ -637,6 +640,7 @@ do
  canMove=true;now=.9
  check(not join:prepareJoin(secondPC,second,firstPC) and moves==1 and second.at.Y==-100,
   'search the other side of P1 when the preferred side has no floor')
+ check(second.hiddenNow==false and second.collides==true,'P2 shows up once it has a clear spot')
  now=1.05;check(not join:prepareJoin(secondPC,second,firstPC),'check the placed pawn before enabling input')
  now=1.2;check(join:prepareJoin(secondPC,second,firstPC) and moves==1,'a stable landing keeps its placement')
 
