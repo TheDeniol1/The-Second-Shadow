@@ -191,6 +191,20 @@ mpPressed=nil
 local t2=os.clock() while os.clock()-t2<.25 do end
 mp:tick(pcStub,.05)
 assert(not mpOpen and not mp.multi,'Esc returns to the game menu and closes the co-op menu')
+local onSubpage=true
+mp.o.multiplayer.back=function() if onSubpage then onSubpage=false return true end return false end
+mp.queued='multiplayer'
+mp:tick(pcStub,.05)
+mp.multi.checked=true mp.multi.overlay=true
+mpPressed='Escape' mp:tick(pcStub,.05) mpPressed=nil
+local t3=os.clock() while os.clock()-t3<.25 do end
+mp:tick(pcStub,.05)
+assert(mpOpen and mp.multi and not onSubpage,'Esc on a sub-page goes back one level and keeps the menu open')
+mpPressed='Escape' mp:tick(pcStub,.05) mpPressed=nil
+local t4=os.clock() while os.clock()-t4<.25 do end
+mp:tick(pcStub,.05)
+assert(not mpOpen and not mp.multi,'Esc on the first page returns to the game menu')
+mp.o.multiplayer.back=nil
 mp.queued='multiplayer'
 mp:tick(pcStub,.05)
 assert(mpOpen and mp.multi,'Multiplayer opens again')

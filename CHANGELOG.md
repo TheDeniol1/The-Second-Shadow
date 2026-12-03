@@ -11,7 +11,8 @@ Parche sobre la v0.8.0 Alpha pública para que el mod sea más fácil de instala
 ## Botón Multijugador en el menú del juego
 
 - **F6 desaparece.** Todo su menú está ahora en el botón **Multijugador** del menú principal y del menú de pausa, justo antes de Ajustes.
-- **Esc** o **B** regresan al menú del juego; **Retroceso** vuelve atrás dentro del menú. Mientras asignas una tecla, Esc solo cancela la asignación.
+- El menú tiene el aspecto de los menús del juego: título centrado y subrayado, opciones centradas que se iluminan al elegirlas, la descripción de la opción abajo y las indicaciones **Confirmar** y **Atrás** abajo a la derecha.
+- Se maneja con **flechas** o **cruceta** y **Enter** o **A**, además del mouse. **Esc**, **B** o **Retroceso** vuelven un nivel y, desde la primera página, al menú del juego. Mientras asignas una tecla, Esc solo cancela la asignación.
 - El indicador de estado ya no muestra «[F6]».
 - Para pruebas, `dev.f6=1` en `preferences.ini` vuelve a activar la tecla F6.
 

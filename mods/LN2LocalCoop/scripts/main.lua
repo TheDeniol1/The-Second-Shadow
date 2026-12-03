@@ -193,6 +193,12 @@ local okAchievements,errAchievements=pcall(function()
    open=function()if not state.menu then toggleMenu()end end,
    close=function()if state.menu then toggleMenu()end end,
    isOpen=function()return state.menu==true end,
+   back=function()
+    if not state.menu or state.menuPage=='home' then return false end
+    controls.capture=nil;if tpControls then tpControls.capture=nil end
+    state.menuPage=state.menuPage=='online' and 'play' or 'home'
+    return true
+   end,
    capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)end},
   keyDown=function(key)local code=RescueInput.code(key)return code and native.api and native.api.key_down and native.api.key_down(code)or false end,
   playing=function()local pc=p1();local pawn=pc and pc.Pawn
@@ -729,11 +735,32 @@ bind(Key.SIX,'Six',function()
   driver:stop()
  end
 end)
+local navHeld,lastMenuPage,homeCursor={},nil,1
+-- El mando también recorre las listas (sombreros, teclas, teletransporte).
+local padAlias={Up={'Gamepad_DPad_Up','Gamepad_LeftStick_Up'},Down={'Gamepad_DPad_Down','Gamepad_LeftStick_Down'},
+ Enter={'Gamepad_FaceButton_Bottom'}}
+local function menuKey(pc,name,capturing)
+ if menuDown(pc,name) then return true end
+ if capturing then return false end
+ for _,alias in ipairs(padAlias[name] or {})do if menuDown(pc,alias) then return true end end
+ return false
+end
 local function menuClick(action,config,pc)
- if action=='close'then toggleMenu()
+ if action=='confirm' then
+  -- Botón «Confirmar» de las indicaciones: la fila elegida de la página.
+  if Menu.cursorPages[state.menuPage] then
+   local row=Menu.rows(state)[state.menuCursor or 1]
+   if row and not row.disabled then action=row.action else return end
+  elseif config and not config.capture then config:beginCapture(config.selected) return
+  elseif state.menuPage=='hats' then
+   if hats:choose(driver.pc,driver.pawn,pc) then save() end
+   return
+  else return end
+ end
+ if action=='close' or (action=='back' and state.menuPage=='home') then toggleMenu()
  elseif action=='back'then
   controls.capture,tpControls.capture=nil,nil
-  state.menuPage='home'
+  state.menuPage=state.menuPage=='online' and 'play' or 'home'
  elseif type(action)=='number'then
   if config and not config.capture then config:beginCapture(action)
   elseif state.menuPage=='hats' then
@@ -909,11 +936,43 @@ LoopInGameThreadWithDelay(16,safe(function()
   end
   local page=state.menuPage
   local choice=ui:menuPointer(pc,state,state.menu and menuDown(pc,'LeftMouseButton'),fg,native.api and native.api.menu_pointer)
+  if state.menu and page~=lastMenuPage then
+   -- Al volver a la primera página se recupera la opción de la que se salió.
+   if lastMenuPage=='home' then homeCursor=state.menuCursor end
+   state.menuCursor=page=='home' and homeCursor or 1
+   lastMenuPage=page
+  elseif not state.menu then lastMenuPage,homeCursor=nil,1 end
+  if state.menu and fg and Menu.cursorPages[page] then
+   -- Arriba / abajo y Enter (o cruceta / palanca y A), como en el menú del juego.
+   local rows=Menu.rows(state)
+   if state.menuHover then
+    for i,row in ipairs(rows)do if row.action==state.menuHover then state.menuCursor=i end end
+   end
+   local function edge(name,pressed)
+    local was=navHeld[name];navHeld[name]=pressed
+    return pressed and not was
+   end
+   local function any(...)for _,key in ipairs({...})do if menuDown(pc,key) then return true end end return false end
+   local cursor=math.max(1,math.min(state.menuCursor or 1,#rows))
+   local step=(edge('down',any('Down','Gamepad_DPad_Down','Gamepad_LeftStick_Down')) and 1 or 0)
+    -(edge('up',any('Up','Gamepad_DPad_Up','Gamepad_LeftStick_Up')) and 1 or 0)
+   if step~=0 then
+    for _=1,#rows do
+     cursor=(cursor-1+step)%#rows+1
+     if not rows[cursor].disabled then break end
+    end
+   end
+   state.menuCursor=cursor
+   if edge('confirm',any('Enter','Gamepad_FaceButton_Bottom')) and not choice then
+    local row=rows[cursor]
+    if row and not row.disabled then choice=row.action end
+   end
+  end
   local config=state.menuPage=='controls'and controls or state.menuPage=='teleport'and tpControls
   if state.menu and config and fg then
    local result=config:tick(function(name)
     if name=='LeftMouseButton' and (state.menuHover=='back' or state.menuHover=='close') then return false end
-    return menuDown(pc,name)
+    return menuKey(pc,name,config.capture~=nil)
    end)
    if result=='saved' then save()
    elseif result=='back' then state.menuPage='home' end
@@ -924,7 +983,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   if state.menu and state.menuPage=='online' and fg
    and online:menuTick(function(key)return menuDown(pc,key)end)=='back' then state.menuPage='play' end
   if state.menu and state.menuPage=='hats' and fg then
-   local result=hats:tick(function(key) return menuDown(pc,key) end)
+   local result=hats:tick(function(key) return menuKey(pc,key) end)
    if result=='back' then state.menuPage='home'
    elseif result=='apply' and hats:choose(driver.pc,driver.pawn,pc) then save() end
   end

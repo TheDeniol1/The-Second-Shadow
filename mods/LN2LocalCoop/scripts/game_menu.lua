@@ -750,16 +750,22 @@ function M:openMultiplayer(pc,host)
  if self.multi or not mp then return end
  local ok,err=pcall(function()
   if not (self.shield and self.live(self.shield.widget)) then self:buildShield(pc) end
-  local manager=self:widgetManager()
-  local pushed=false
-  if manager then pushed=pcall(function() manager:PushMenuWidget(self.shield.widget) end) end
-  self.multi={openedAt=os.clock(),pushed=pushed,host=host,world=pc:GetWorld()}
-  pcall(function() self.shield.holder:SetKeyboardFocus() end)
+  self.multi={host=host,world=pc:GetWorld()}
+  self:pushShield()
  end)
  if not ok then self.log('Multijugador: no se apiló la pantalla ('..tostring(err)..'), se abre igual') self.multi={openedAt=os.clock(),host=host,checked=true,failed=true} end
  self.keys.mpBack=true -- ignora la tecla que siga pulsada al abrir
  mp.open()
  self.log('Multijugador: menú abierto')
+end
+
+function M:pushShield()
+ local m=self.multi
+ local manager=self:widgetManager()
+ m.pushed=false
+ if manager then m.pushed=pcall(function() manager:PushMenuWidget(self.shield.widget) end) end
+ m.openedAt,m.checked,m.overlay=os.clock(),false,false
+ pcall(function() self.shield.holder:SetKeyboardFocus() end)
 end
 
 function M:closeMultiplayer()
@@ -801,7 +807,15 @@ function M:tickMultiplayer(pc)
    pcall(function() self.shield.holder:SetKeyboardFocus() end)
   end
  elseif m.checked and not m.overlay and os.clock()-m.openedAt>.6 and not shown(self.shield.widget) then
-  -- El juego quitó la pantalla con su propio «volver».
+  -- El juego quitó la pantalla con su propio «volver». En un submenú solo se
+  -- vuelve a la primera página y se apila de nuevo; en la primera página se cierra.
+  local recent=m.handledAt and os.clock()-m.handledAt<1
+  if recent or (mp.back and mp.back()) then
+   m.backAt,m.handledAt=nil,os.clock()
+   self.keys.mpBack=true
+   pcall(function() self:pushShield() end)
+   return
+  end
   m.overlay=true -- nada que desapilar
   self:closeMultiplayer()
   return
@@ -813,7 +827,11 @@ function M:tickMultiplayer(pc)
  local back=key('Escape') or (okPad and padBack)
  if mp.capturing and mp.capturing() then self.keys.mpBack=back return end
  if self:edge('mpBack',back) then m.backAt=os.clock() end
- if m.backAt and os.clock()-m.backAt>.2 then m.backAt=nil self:closeMultiplayer() end
+ if m.backAt and os.clock()-m.backAt>.2 then
+  m.backAt=nil
+  -- Como en el juego: Esc / B vuelven un nivel; en la primera página, al menú del juego.
+  if mp.back and mp.back() then m.handledAt=os.clock() else self:closeMultiplayer() end
+ end
 end
 
 -------------------------------------------------------------------- Bucle
