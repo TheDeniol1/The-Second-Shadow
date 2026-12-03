@@ -17,6 +17,7 @@ pc.IsInputKeyDown=function(_,key)return pressed[key.KeyName]or false end
 pawn.GetFullName=function()return 'BP_PlayerPawn_C test' end
 local viewport=obj(5);viewport.World=world
 local driver={stop=function()end,remove=function()removals=removals+1 end}
+local menuOptions
 local stubs={UEHelpers={GetGameViewportClient=function()return viewport end,
  GetGameplayStatics=function()return {GetPlayerController=function()return pc end,GetRealTimeSeconds=function()return clock end,
   IsGamePaused=function()return paused end,SetGamePaused=function(_,_,value)paused=value;return true end}end},
@@ -26,6 +27,7 @@ local stubs={UEHelpers={GetGameViewportClient=function()return viewport end,
  installCheckpointWatch=function()end,
  api=function()return {cancel=function()end,cleanup=function()driver:remove()end,
  live=context.live,same=context.same}end}end},
+ game_menu={install=function(o)menuOptions=o end},
  coop_ui={new=function()return {sync=function(_,_,state)view=state end,menuPointer=function()
   local choice=mouseChoice;mouseChoice=nil;return choice
  end}end}}
@@ -50,6 +52,14 @@ local env=setmetatable({io={open=open},FName=function(name)return name end,
  SetInputMode_GameAndUIEx=function()end,SetInputMode_GameOnly=function()end,SetFocusToGameViewport=function()end}end},
  {__index=_G})
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+-- Public builds: no F6 key; the game's own menu gets a Multiplayer button instead.
+assert(keys.F6==nil,'public builds do not bind F6')
+assert(menuOptions and menuOptions.achievements==false and menuOptions.multiplayer,'the game menu gets Multiplayer and no Achievements')
+-- The rest of this test drives the menu through the Multiplayer button.
+keys.F6=function()
+ local mp=menuOptions.multiplayer
+ if mp.isOpen() then mp.close() else mp.open() end
+end
 keys.F7()
 local callback=assert(hooks['/Script/Helios.SpawningSystemsLibrary:RespawnPlayer'])
 local context={get=function()return pc end}
@@ -220,8 +230,6 @@ paused,pc.bShowMouseCursor=false,false
 world=obj(7);viewport.World=world
 clock=1;keys.F6();loop()
 assert(view.menu and paused,'F6 accepts a new press after loading a world with a reset clock')
-clock=1.1;keys.F6();loop()
-assert(view.menu,'same-world duplicate presses are still filtered')
 clock=1.4;keys.F6();loop()
 assert(not view.menu and not paused,'F6 closes again in the new world')
 clock=2;keys.F6();keys.FOUR();loop()
@@ -264,6 +272,19 @@ assert(view.menuPage=='gamepad' and view.gamepad.owner==3 and saved:find('pad.ow
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
 loop()
 assert(view.gamepad.owner==3,'two-controller assignment survives a fresh instance')
+-- Testers can turn the F6 key back on, and saving keeps the flag.
+local devKeys=keys
+keys={}
+saved=(saved or '')..'dev.f6=1\n'
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+assert(keys.F6,'dev.f6=1 binds F6 for testing')
+clock=30;keys.F6();loop()
+assert(view.menu,'the F6 test key opens the menu')
+clock=30.1;keys.F6();loop()
+assert(view.menu,'same-world duplicate F6 presses are still filtered')
+keys.EIGHT();loop()
+assert(saved:find('dev.f6=1',1,true),'saving preferences keeps the F6 test flag')
+keys=devKeys
 for _,line in ipairs(logs)do assert(not line:find('Error:',1,true),table.concat(logs,'\n'))end
 print('PASS: production entry point forwards native hook arguments and deduplicates reload notifications.')
 print('PASS: production TP menu capture, preference writer and restoration in a fresh mod instance.')
@@ -274,3 +295,4 @@ print('PASS: F6 pause ownership and mouse navigation.')
 print('PASS: F6 accepts presses after a world change and clock reset.')
 print('PASS: Extras language selection by keyboard and mouse, including persistence.')
 print('PASS: Six selection only at the main menu, disabled hats, and persistence.')
+print('PASS: public builds open the menu from the game menu Multiplayer button; F6 only with dev.f6=1.')

@@ -1,0 +1,41 @@
+THE SECOND SHADOW · cooperativo local para Little Nightmares II
+================================================================
+
+Necesitas Little Nightmares II ORIGINAL de Steam en Windows.
+UE4SS ya viene incluido: no tienes que descargar nada más.
+
+INSTALAR (o actualizar)
+1. Cierra el juego.
+2. En Steam: clic derecho en Little Nightmares II > Administrar > Ver archivos locales.
+3. Abre este ZIP y arrastra la carpeta "Helios" a esa ventana.
+   Si Windows pregunta, elige "Reemplazar los archivos en el destino".
+4. Abre el juego desde Steam como siempre.
+
+Al actualizar se conservan tus ajustes (preferences.ini no viene en el ZIP).
+
+JUGAR
+- En el menú principal o en el de pausa aparece el botón MULTIJUGADOR.
+  Ahí está todo: invitar al jugador 2, cámara, mandos, teclas, Jugar como Six...
+- Esc o B vuelven al menú del juego. Retroceso vuelve atrás dentro del menú.
+- F7 activa o retira al jugador 2 en cualquier momento.
+- Recomendado: Multijugador > 4 > 5 "Jugar como Six" desde el menú principal.
+
+Guías en la carpeta "guias": controles, jugar a distancia con Remote Play
+Together, limitaciones y fallos conocidos.
+
+SI YA TIENES OTRO MOD CON UE4SS
+Este ZIP trae su propio UE4SS y su lista de mods. Quita antes otros mods de
+cooperativo o de pantalla dividida (por ejemplo, otro dwmapi.dll, xinput1_3.dll
+o una carpeta ue4ss de otro mod en Helios\Binaries\Win64).
+
+DESINSTALAR
+Con el juego cerrado, borra dwmapi.dll y la carpeta ue4ss de
+Helios\Binaries\Win64.
+
+FALLOS
+https://github.com/TheDeniol1/The-Second-Shadow/issues
+Cuenta dónde pasó, qué hacía cada jugador y adjunta la parte de
+Helios\Binaries\Win64\ue4ss\UE4SS.log (quita antes tus rutas personales).
+
+Mod de fans no oficial, sin relación con Tarsier Studios ni Bandai Namco.
+Código bajo licencia MIT. UE4SS: equipo UE4SS-RE, licencia MIT.

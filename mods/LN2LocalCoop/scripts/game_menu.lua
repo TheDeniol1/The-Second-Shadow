@@ -1,11 +1,13 @@
--- Pestaña "Logros" dentro del menú del propio juego (menú principal y pausa).
--- Añade un botón al ButtonPanel de WDG_MainMenu y WDG_PauseMenu y abre una pantalla
--- con dos pestañas: logros de Steam (solo lectura) y logros de The Second Shadow.
+-- Botones del mod dentro del menú del propio juego (menú principal y pausa).
+-- Añade botones al ButtonPanel de WDG_MainMenu y WDG_PauseMenu:
+--  · Multijugador: abre el menú del cooperativo (antes F6) encima del menú del juego.
+--  · Logros (opcional): pantalla con logros de Steam (solo lectura) y de The Second Shadow.
 local Registry=require('coop_achievements')
 local M={}
 M.__index=M
 
 local HOSTS={WDG_MainMenu_C='ButtonCredits',WDG_PauseMenu_C='ButtonExit'} -- botón Logros va antes de este
+local MULTIPLAYER_ANCHOR='ButtonSettings' -- Multijugador va justo antes de Ajustes
 local FONT='/Game/Localization/Fonts/WesternAlphabet/Amorie-Modella-Bold_Font.Amorie-Modella-Bold_Font'
 -- Solo blanco, como el menú del juego; el estado se marca con opacidad y texto.
 local WHITE={R=1,G=1,B=1,A=1}
@@ -15,6 +17,7 @@ local PLACEHOLDER='logro_propio.png'       -- icono provisional de los logros de
 
 local TEXT={
  button={es='Logros',en='Achievements'},
+ multiplayer={es='Multijugador',en='Multiplayer'},
  title={es='LOGROS',en='ACHIEVEMENTS'},
  steam={es='Steam',en='Steam'},
  mod={es='The Second Shadow',en='The Second Shadow'},
@@ -68,6 +71,10 @@ end
 function M.new(o)
  local self=setmetatable({o=o,state=o.state,live=o.live,log=o.log or function()end,
   injected={},buttons={},hooked={},tab='steam',open=false,keys={},enumNames={}},M)
+ -- Botones que se añaden a cada menú, en orden. Sin opciones: solo Logros (compatibilidad).
+ self.entries={}
+ if o.multiplayer then self.entries[#self.entries+1]={key='multiplayer',action='multiplayer',anchor=function() return MULTIPLAYER_ANCHOR end} end
+ if o.achievements~=false then self.entries[#self.entries+1]={key='button',action='open',anchor=function(cls) return HOSTS[cls] end} end
  self.registry=o.registry or Registry.new({path=o.root and (o.root..'achievements.ini'),log=self.log,
   notify=function(d) self:toast(d) end})
  return self
@@ -343,39 +350,39 @@ function M:inject(menu)
  local cls=className(menu)
  if not (cls and HOSTS[cls]) then return end
  self.injected[key]={menu=menu,failed=true}
- local function step(n) self.log('Logros: paso '..n..' ('..cls..')') end
+ local function step(n) self.log('Menú del juego: paso '..n..' ('..cls..')') end
+ local added={}
  local ok,err=pcall(function()
   step('1 panel')
   local panel=menu.ButtonPanel
   assert(self.live(panel),'sin ButtonPanel')
   local tree=menu.WidgetTree
   assert(self.live(tree),'sin WidgetTree')
-  step('2 boton')
-  local btn=StaticConstructObject(StaticFindObject('/Script/Helios.HeliosButton'),tree)
-  assert(self.live(btn),'no se creó el botón')
-  step('3 texto')
-  local text=self:makeText(tree,nil,self:t('button'),30,WHITE)
-  self:matchGameText(menu,text)
-  step('4 contenido')
-  btn:SetContent(text)
-  step('5 panel')
-  local anchor
-  pcall(function() anchor=menu[HOSTS[cls]] end)
-  local okInsert,errInsert=pcall(M.insertBefore,panel,btn,self.live(anchor) and anchor or nil,self.live)
-  if not okInsert then
-   self.log('Logros: inserción ordenada falló ('..tostring(errInsert)..'), se añade al final')
-   local parent
-   pcall(function() parent=btn:GetParent() end)
-   if not self.live(parent) then panel:AddChild(btn) end
+  for _,entry in ipairs(self.entries)do
+   step('2 boton '..entry.key)
+   local btn=StaticConstructObject(StaticFindObject('/Script/Helios.HeliosButton'),tree)
+   assert(self.live(btn),'no se creó el botón')
+   local text=self:makeText(tree,nil,self:t(entry.key),30,WHITE)
+   self:matchGameText(menu,text)
+   btn:SetContent(text)
+   local anchor
+   pcall(function() anchor=menu[entry.anchor(cls)] end)
+   local okInsert,errInsert=pcall(M.insertBefore,panel,btn,self.live(anchor) and anchor or nil,self.live)
+   if not okInsert then
+    self.log('Menú del juego: inserción ordenada falló ('..tostring(errInsert)..'), se añade al final')
+    local parent
+    pcall(function() parent=btn:GetParent() end)
+    if not self.live(parent) then panel:AddChild(btn) end
+   end
+   added[#added+1]={button=btn,text=text,key=entry.key,action=entry.action}
+   self.buttons[btn:GetAddress()]=entry.action
+   self.hostOf=self.hostOf or {}
+   self.hostOf[btn:GetAddress()]=menu
   end
-  step('6 listo')
-  self.injected[key]={menu=menu,button=btn,text=text,language=self:lang()}
-  self.buttons[btn:GetAddress()]='open'
-  self.hostOf=self.hostOf or {}
-  self.hostOf[btn:GetAddress()]=menu
-  self.log('Logros: botón añadido a '..cls)
+  self.injected[key]={menu=menu,added=added,language=self:lang()}
+  self.log('Menú del juego: '..#added..' botón(es) añadidos a '..cls)
  end)
- if not ok then self.log('Logros: no se pudo añadir el botón a '..tostring(cls)..': '..tostring(err)) end
+ if not ok then self.log('Menú del juego: no se pudo añadir el botón a '..tostring(cls)..': '..tostring(err)) end
 end
 
 function M:hookHost(cls)
@@ -715,6 +722,100 @@ function M:toast(d)
  self.dirtyScreen=true
 end
 
+-------------------------------------------------------------------- Multijugador
+-- El menú del cooperativo se dibuja en su propia capa (coop_ui). Aquí se apila en el
+-- menú del juego una pantalla vacía que recibe el foco: así el menú del juego queda
+-- debajo, no reacciona a Enter ni a las flechas y su «volver» (Esc / B) nos cierra.
+function M:buildShield(pc)
+ local lib=StaticFindObject('/Script/UMG.Default__WidgetBlueprintLibrary')
+ local w=lib:Create(pc,StaticFindObject('/Script/Helios.HeliosMenuWidget'),pc)
+ assert(self.live(w),'no se pudo crear la pantalla de Multijugador')
+ local tree=w.WidgetTree
+ if not self.live(tree) then
+  tree=StaticConstructObject(StaticFindObject('/Script/UMG.WidgetTree'),w)
+  w.WidgetTree=tree
+ end
+ local root=StaticConstructObject(StaticFindObject('/Script/UMG.CanvasPanel'),tree)
+ tree.RootWidget=root
+ -- Botón invisible que solo guarda el foco del teclado y del mando.
+ local holder=StaticConstructObject(StaticFindObject('/Script/Helios.HeliosButton'),tree)
+ pcall(function() holder:SetRenderOpacity(0) end)
+ root:AddChildToCanvas(holder)
+ self.shield={widget=w,holder=holder}
+ return self.shield
+end
+
+function M:openMultiplayer(pc,host)
+ local mp=self.o.multiplayer
+ if self.multi or not mp then return end
+ local ok,err=pcall(function()
+  if not (self.shield and self.live(self.shield.widget)) then self:buildShield(pc) end
+  local manager=self:widgetManager()
+  local pushed=false
+  if manager then pushed=pcall(function() manager:PushMenuWidget(self.shield.widget) end) end
+  self.multi={openedAt=os.clock(),pushed=pushed,host=host,world=pc:GetWorld()}
+  pcall(function() self.shield.holder:SetKeyboardFocus() end)
+ end)
+ if not ok then self.log('Multijugador: no se apiló la pantalla ('..tostring(err)..'), se abre igual') self.multi={openedAt=os.clock(),host=host,checked=true,failed=true} end
+ self.keys.mpBack=true -- ignora la tecla que siga pulsada al abrir
+ mp.open()
+ self.log('Multijugador: menú abierto')
+end
+
+function M:closeMultiplayer()
+ local m=self.multi
+ if not m then return end
+ self.multi=nil
+ local w=self.shield and self.shield.widget
+ if self.live(w) then
+  if m.overlay then pcall(function() w:RemoveFromParent() end)
+  elseif shown(w) then
+   local manager=self:widgetManager()
+   local ok=manager and self.live(m.world) and pcall(function() manager:PopMenuWidget(m.world) end)
+   if not ok then pcall(function() w:RemoveFromParent() end) end
+  end
+ end
+ if m.hidden and self.live(m.host) then pcall(function() m.host:SetVisibility(m.hidden) end) end
+ if self.live(m.host) then pcall(function() m.host:SetKeyboardFocus() end) end
+ local mp=self.o.multiplayer
+ if mp and mp.isOpen() then mp.close() end
+ self.log('Multijugador: menú cerrado')
+end
+
+function M:tickMultiplayer(pc)
+ local m,mp=self.multi,self.o.multiplayer
+ -- Cerrado desde dentro (botón de cerrar, muerte, error): se quita la pantalla.
+ if not mp.isOpen() then self:closeMultiplayer() return end
+ if m.failed then
+ elseif not m.checked and os.clock()-m.openedAt>.35 then
+  m.checked=true
+  if not shown(self.shield.widget) then
+   -- El juego no mostró la pantalla apilada: capa propia y menú del juego oculto.
+   pcall(function() self.shield.widget:AddToViewport(9400) end)
+   m.overlay=true
+   if self.live(m.host) then
+    local okV,v=pcall(function() return m.host:GetVisibility() end)
+    m.hidden=okV and v or 4
+    pcall(function() m.host:SetVisibility(2) end)
+   end
+   pcall(function() self.shield.holder:SetKeyboardFocus() end)
+  end
+ elseif m.checked and not m.overlay and os.clock()-m.openedAt>.6 and not shown(self.shield.widget) then
+  -- El juego quitó la pantalla con su propio «volver».
+  m.overlay=true -- nada que desapilar
+  self:closeMultiplayer()
+  return
+ end
+ -- Esc o B: volver al menú del juego (salvo mientras se asigna una tecla).
+ local o=self.o
+ local function key(k) return o.keyDown and o.keyDown(k) or false end
+ local okPad,padBack=pcall(function() return pc:IsInputKeyDown({KeyName=FName('Gamepad_FaceButton_Right')}) end)
+ local back=key('Escape') or (okPad and padBack)
+ if mp.capturing and mp.capturing() then self.keys.mpBack=back return end
+ if self:edge('mpBack',back) then m.backAt=os.clock() end
+ if m.backAt and os.clock()-m.backAt>.2 then m.backAt=nil self:closeMultiplayer() end
+end
+
 -------------------------------------------------------------------- Bucle
 function M:edge(name,down)
  local was=self.keys[name]
@@ -756,7 +857,8 @@ function M:input(pc)
 end
 
 function M:act(action,pc)
- if action=='open' then self:openScreen(pc)
+ if action=='multiplayer' then self:openMultiplayer(pc,self.lastHost)
+ elseif action=='open' then self:openScreen(pc)
  elseif action=='back' then self:closeScreen()
  elseif action=='tab:steam' then self.tab='steam' self:refresh(pc)
  elseif action=='tab:mod' then self.tab='mod' self:refresh(pc)
@@ -791,15 +893,18 @@ function M:tick(pc,dt)
  -- Idioma del botón.
  for key,entry in pairs(self.injected)do
   if entry.failed then
-  elseif not self.live(entry.button) then self.injected[key]=nil
-  elseif entry.language~=self:lang() then entry.text:SetText(FText(self:t('button'))) entry.language=self:lang() end
+  elseif not (entry.added[1] and self.live(entry.added[1].button)) then self.injected[key]=nil
+  elseif entry.language~=self:lang() then
+   for _,b in ipairs(entry.added)do pcall(function() b.text:SetText(FText(self:t(b.key))) end) end
+   entry.language=self:lang()
+  end
  end
  -- Respaldo para clics: IsPressed del botón inyectado.
  for _,entry in pairs(self.injected)do
-  if entry.button then
-  local ok,pressed=pcall(function() return entry.button:IsPressed() end)
-  local id='press'..entry.button:GetAddress()
-  if ok and self:edge(id,pressed) then self.queued=self.queued or 'open' self.lastHost=entry.menu end
+  for _,b in ipairs(entry.added or {})do
+   local ok,pressed=pcall(function() return b.button:IsPressed() end)
+   local id='press'..b.button:GetAddress()
+   if ok and self:edge(id,pressed) then self.queued=self.queued or b.action self.lastHost=entry.menu end
   end
  end
  if self.queued then local a=self.queued self.queued=nil self:act(a,pc) end
@@ -815,6 +920,8 @@ function M:tick(pc,dt)
   end
   if self.dirtyScreen or self.shownRevision~=self.registry.revision then self:refresh(pc) end
  end
+ if self.multi then self:tickMultiplayer(pc) end
+ if self.o.achievements==false then return end
  -- Logros propios basados en el estado del mod.
  local playing=self.o.playing and self.o.playing()
  if playing and state.enabled then
@@ -827,9 +934,11 @@ end
 
 function M.install(o)
  local self=M.new(o)
- self:hookGameAchievements()
+ if o.achievements~=false then
+  self:hookGameAchievements()
+  pcall(function() self:loadIconHelper() end)
+ end
  self:watchMenus()
- pcall(function() self:loadIconHelper() end)
  local last=os.clock()
  -- Mismo hilo que el bucle principal del mod: LoopAsync ejecuta Lua en otro hilo
 -- a la vez que el juego y corrompía el estado de Lua (cierres del juego).
@@ -841,9 +950,9 @@ function M.install(o)
    local pc=o.p1 and o.p1()
    if pc then self:tick(pc,dt) end
   end)
-  if not ok and err~=self.lastError then self.lastError=err self.log('Logros: '..tostring(err)) end
+  if not ok and err~=self.lastError then self.lastError=err self.log('Menú del juego: '..tostring(err)) end
  end)
- self.log('Logros: pestaña del menú del juego lista')
+ self.log('Menú del juego: botones listos')
  return self
 end
 

@@ -1,8 +1,10 @@
 # The Second Shadow
 
+[Read in English](README.en.md)
+
 Soy **TheDalex** y este es mi mod para jugar **Little Nightmares II en cooperativo local**. La idea es que puedas sentarte con alguien en el mismo PC y jugar juntos. Pueden ir con dos Monos o hacer que el segundo jugador controle a Six, que es como yo te recomiendo probarlo.
 
-**v0.8.0 Alpha · Windows x64 · Edición original de Steam · MIT**
+**v0.8.1 Alpha · Windows x64 · Edición original de Steam · MIT**
 
 Sigue siendo una alpha. Ya probé el Bosque en cooperativo, el inicio de la Escuela con una cabeza de abusón para cada jugador, los controles con teclado y mando y que los ajustes se guardan. El resto de la campaña sigue en pruebas. [Fallos que tengo anotados](docs/PENDIENTES.md).
 
@@ -12,14 +14,14 @@ Si es tu primera vez con el mod, yo empezaría por aquí. Un jugador lleva a Mon
 
 También es el modo que mejor funciona ahorita. El juego ya tiene en cuenta a Six en sus puzles y cinemáticas, así que hay menos cosas que adaptar que cuando vas con dos Monos.
 
-Para activarlo, entra a **F6 → 4 → 5** desde el menú principal y luego carga o empieza una partida.
+Para activarlo, entra a **Multijugador → 4 → 5** desde el menú principal y luego carga o empieza una partida.
 
 ## Qué pueden hacer juntos
 
 Hay dos cosas que vale la pena probar en cuanto entren a jugar.
 
 - **Ofrecer la mano.** Pulsa una vez **F1** si eres P1, **F2** si eres P2 o **LB** si juegas con mando. Si tu compañero está colgado de un borde o cae por delante de ti y está a tu alcance, lo agarras y lo subes en automático. Si vuelves a pulsar, bajas la mano.
-- **Dar un impulso.** Actívalo primero en **F6 → 4 → 3**. Pulsa **F3** si eres P1 o **F4** si eres P2 para agacharte. Tu compañero se acerca por delante, pulsa agarrar y sale disparado hacia arriba.
+- **Dar un impulso.** Actívalo primero en **Multijugador → 4 → 3**. Pulsa **F3** si eres P1 o **F4** si eres P2 para agacharte. Tu compañero se acerca por delante, pulsa agarrar y sale disparado hacia arriba.
 
 Pueden jugar con un teclado compartido, con teclado y mando o con dos mandos. En el menú pueden elegir entre la cámara compartida original o la estable, o dividir la pantalla en horizontal o vertical. También hay una opción para llenar la pantalla.
 
@@ -37,21 +39,22 @@ El menú está en español e inglés. Puedes cambiar las teclas de P2, ponerle s
 
 ## Lo que sigue
 
-- **Logros del mod.** Ya hay una pestaña de **Logros** en el menú del juego. Ahí puedes ver los de Steam y, por ahora, la pestaña de The Second Shadow está vacía. Estoy preparando los del mod y uno en específico va a desbloquear un final adicional.
-- **Modo en línea.** Por ahora solo aparece como «En desarrollo» en **F6 → 1 → 2**. [Cómo va a funcionar](docs/EN-LINEA.md).
+- **Logros del mod.** Llegan en la v0.9 y uno en específico va a desbloquear un final adicional.
+- **Modo en línea.** Por ahora solo aparece como «En desarrollo» en **Multijugador → 1 → 2**. [Cómo va a funcionar](docs/EN-LINEA.md). Mientras tanto ya puedes [jugar a distancia con Remote Play Together](docs/JUGAR-A-DISTANCIA.md).
 - **Correcciones.** Tengo anotados los fallos que conozco, incluidos los que pueden frenar el progreso. [Lista de pendientes](docs/PENDIENTES.md).
 
 ## Descargar e instalar
 
-Necesitas la **edición original de Little Nightmares II en Steam** y la versión compatible de **UE4SS**. El juego y UE4SS se consiguen por separado. Por ahora he verificado la edición original de Steam. La Enhanced Edition y las demás siguen pendientes de pruebas. [Compatibilidad exacta](docs/compatibilidad.json).
+Necesitas la **edición original de Little Nightmares II en Steam**. UE4SS ya viene dentro del ZIP, así que no tienes que descargar nada más. Por ahora he verificado la edición original de Steam. La Enhanced Edition y las demás siguen pendientes de pruebas. [Compatibilidad exacta](docs/compatibilidad.json).
 
-En los archivos adjuntos de la release, baja **`The-Second-Shadow-v0.8.0-alpha.zip`**. GitHub también pone un ZIP automático llamado **Source code**, que trae los archivos fuente. [Descargar v0.8.0 Alpha](https://github.com/TheDeniol1/The-Second-Shadow/releases/tag/v0.8.0-alpha).
+En los archivos adjuntos de la release, baja **`The-Second-Shadow-v0.8.1-alpha.zip`**. GitHub también pone un ZIP automático llamado **Source code**, que trae los archivos fuente. [Ver las releases](https://github.com/TheDeniol1/The-Second-Shadow/releases).
 
-1. Sigue la [guía de instalación](docs/INSTALACION.md).
-2. Ya en el juego, pulsa **F7** para activar a P2 y **F6** para abrir el menú.
-3. Si quieres que los dos salgan desde la intro, activa a P2 antes de empezar una partida nueva.
+1. Cierra el juego. En Steam, haz clic derecho en **Little Nightmares II → Administrar → Ver archivos locales**.
+2. Abre el ZIP y arrastra la carpeta **Helios** a esa ventana. Si Windows pregunta, elige **Reemplazar**.
+3. Abre el juego. En el menú principal o en el de pausa vas a ver el botón **Multijugador**. Ahí está todo: invitar a P2, cámara, mandos, teclas y Jugar como Six.
+4. Si quieres que los dos salgan desde la intro, activa a P2 antes de empezar una partida nueva. También puedes activarlo o retirarlo con **F7**.
 
-Antes de jugar, échale un ojo a las [limitaciones de la alpha](docs/LIMITACIONES.md) y a los [fallos pendientes](docs/PENDIENTES.md). Si quieres ver todas las teclas y opciones, están en la [guía de controles](docs/CONTROLES.md).
+Para actualizar haces lo mismo y tus ajustes se conservan. [Guía de instalación](docs/INSTALACION.md). Antes de jugar, échale un ojo a las [limitaciones de la alpha](docs/LIMITACIONES.md) y a los [fallos pendientes](docs/PENDIENTES.md). Si quieres ver todas las teclas y opciones, están en la [guía de controles](docs/CONTROLES.md).
 
 ## Si algo falla
 
@@ -68,6 +71,8 @@ npm install --ignore-scripts
 npm test
 npm run test:subject
 ```
+
+Para armar el ZIP público: `python3 tools/empaquetar.py --ue4ss <ZIP zDEV de UE4SS>`. Sale en `dist/`.
 
 `npm test` revisa la sintaxis de Lua y corre las pruebas de regresión simuladas con Fengari 0.1.4. `npm run test:subject` compila parte del adaptador nativo con el compilador de C de tu sistema. Las dos pruebas corren en GitHub Actions con cada cambio. Si quieres compilar las DLL, aquí está la [guía del adaptador nativo](tools/native-build/README.md).
 

@@ -90,7 +90,7 @@ ui:sync(pc,state,preset)
 assert(#objects==flashObjects,'subsequent flash frames reuse the image pool')
 state.tp.flashFrame=nil
 ui:sync(pc,state,preset)
-assert(visibleText('Cooperativo   [F6]') and not visibleText('Extras'),'closing the menu leaves only the badge')
+assert(visibleText('Cooperativo') and not visibleText('Cooperativo   [F6]') and not visibleText('Extras'),'closing the menu leaves only the badge')
 local visibleImages=0
 for _,object in ipairs(objects)do
  if object.class=='/Script/UMG.Image' and object.visibility==3 then visibleImages=visibleImages+1 end

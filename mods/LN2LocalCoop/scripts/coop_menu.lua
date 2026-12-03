@@ -1,4 +1,4 @@
-local M={name='The Second Shadow',version='v0.8.0 Alpha'}
+local M={name='The Second Shadow',version='v0.8.1 Alpha'}
 local Bindings=require('coop_bindings')
 local Locale=require('coop_locale')
 local white={R=1,G=1,B=1,A=1}
@@ -43,7 +43,7 @@ function M.draw(hud,w,h,state,preset,font)
    text('Retroceso  volver',0,622,.73,faded)
   end
   target('close',616,34,470,116)
-  text('F6  cerrar',482,622,.73,faded)
+  text('Esc  cerrar',482,622,.73,faded)
   text(M.version,482,655,.58,faded)
  end
  hud:DrawRect({R=0,G=0,B=0,A=.46},0,0,w,h)
@@ -209,7 +209,7 @@ function M.draw(hud,w,h,state,preset,font)
   footer()
   return
  end
- text('Coop Mod',0,74,1.35)
+ text('Multijugador',0,74,1.35)
  option('1','Modalidad de juego',145)
  option('2',tr('Cámara: %s',tr(cameraModes[state.cameraMode or 1])),190)
  option('3',state.playAsSix and 'Sombrero del jugador 2 (solo Mono)' or 'Sombrero del jugador 2',235,state.playAsSix)
@@ -231,7 +231,7 @@ end
 function M.badge(hud,state,font)
  local message=state.rescueNotice or (state.tp and state.tp.notice~=''and state.tp.notice or state.status)
  hud:DrawRect(state.enabled and white or faded,22,26,2,22)
- hud:DrawText(Locale.notice(state.language,message)..'   [F6]',white,32,23,font,.68,false)
+ hud:DrawText(Locale.notice(state.language,message),white,32,23,font,.68,false)
 end
 function M.static(hud,w,h,frame)
  for i=1,16 do
