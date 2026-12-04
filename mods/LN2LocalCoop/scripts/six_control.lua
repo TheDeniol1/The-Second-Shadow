@@ -25,7 +25,9 @@ function Six.new(c)
     if not (c.live(pickup) and c.same(pickup:GetHolderIfHeld(),pawn)) then return end
     -- The story's Six has no weapon swing: she lets the weapon go instead.
     if weaponOf(c,pickup) then
-     pickup:ForceDrop()
+     -- ForceDrop(isThrown): a plain drop, never a throw. A failure only skips it.
+     local ok,err=pcall(function()pickup:ForceDrop(false)end)
+     if not ok then c.log('Jugar como Six: no se pudo soltar el arma: '..tostring(err));return end
      self.refusedAt=os.clock()
      c.log('Jugar como Six: Six suelta el arma; no sabe usarla')
     elseif pickup.mCanThrow then pickup:TryThrow() end

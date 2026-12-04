@@ -74,7 +74,7 @@ six:update(direction,{x=1,y=0,sneak=false})
 assert(crouchAmount==0,'releasing the button clears the input')
 local dropped=false
 local weapon={GetOwner=function()return {GetFullName=function()return 'BP_ItemWeapon_C h.BP_ItemWeapon2' end}end,
- GetHolderIfHeld=function()return canon end,ForceDrop=function()dropped=true end,TryThrow=function()error('weapons are not thrown')end}
+ GetHolderIfHeld=function()return canon end,ForceDrop=function(_,thrown)assert(thrown==false,'ForceDrop takes isThrown');dropped=true end,TryThrow=function()error('weapons are not thrown')end}
 canon.pickup={GetCurrentlyHeldPickup=function()return weapon end}
 assert(six:noticeText()==nil,'no refusal before trying a weapon')
 six:update(direction,{x=1,y=0,use=false})
