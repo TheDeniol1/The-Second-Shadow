@@ -1,3 +1,11 @@
+# Sin publicar
+
+## Armas
+
+- **Un arma para cada jugador.** Cada arma que el juego deja en el suelo (hachas, martillos, tuberías, palos…) aparece duplicada a su lado, con la misma forma y los mismos ajustes, para que cada jugador pueda coger la suya. El mod las encuentra todas por su componente de arma al cargar cada zona, sin una lista arma por arma.
+- Si un jugador gasta o rompe su copia, no vuelve a aparecer hasta el siguiente punto de control. Tras un punto de control, si el juego devuelve el arma a un jugador, el otro recibe la suya a su lado.
+- Las dos hachas de la Torre que abren su escena siguen siendo únicas.
+
 # v0.8.2 Alpha
 
 Parche sobre la v0.8.1 Alpha con los logros propios del mod y las mejoras de cámara y controles que tenía preparadas.
