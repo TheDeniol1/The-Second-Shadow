@@ -39,6 +39,12 @@ También hay cambios en varias partes de la historia para que P2 participe. Pued
 
 El menú está en español e inglés. Puedes cambiar las teclas de P2, ponerle sombreros cuando jueguen con dos Monos y guardar tus ajustes entre partidas.
 
+## Jugar en línea mientras tanto (temporal)
+
+> **Esto es temporal.** Sirve mientras termino el [modo en línea](docs/EN-LINEA.md) propio del mod. Cuando esté listo, quito esta sección.
+
+Little Nightmares II no trae Remote Play Together en Steam, pero puedes abrirlo a través de una app gratuita de Steam que sí lo tenga, por ejemplo RetroArch. En las **Opciones de lanzamiento** de esa app pon `"<carpeta del juego>\Helios\Binaries\Win64\Little Nightmares II.exe" %command%`, ábrela desde Steam y se abre Little Nightmares II con el mod. Después invita a tu amigo con **Shift + Tab → Remote Play Together**. Solo tú necesitas el juego y el mod. Dale el mando de tu amigo a P2 en **Multijugador → 7**. Todavía no lo he probado en partida. [Guía completa](docs/JUGAR-A-DISTANCIA.md).
+
 ## Lo que sigue
 
 - **Modo en línea.** Por ahora solo aparece como «En desarrollo» en **Multijugador → 1 → 2**. [Cómo va a funcionar](docs/EN-LINEA.md). Mientras tanto ya puedes [jugar a distancia con Remote Play Together](docs/JUGAR-A-DISTANCIA.md).

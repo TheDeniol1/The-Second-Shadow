@@ -1,5 +1,7 @@
 # Jugar a distancia con Remote Play Together
 
+> **Alternativa temporal** hasta que esté el modo en línea propio del mod.
+
 Mientras termino el [modo en línea](EN-LINEA.md), puedes jugar con un amigo que esté en otra casa usando **Steam Remote Play Together**. Steam manda la imagen de tu partida a tu amigo y te manda de vuelta su mando o su teclado. Para el juego es como si tu amigo estuviera sentado a tu lado.
 
 > **Sin probar todavía en partida.** Si lo pruebas, cuéntame en un [issue](https://github.com/TheDeniol1/The-Second-Shadow/issues) cómo te fue.
@@ -37,5 +39,6 @@ Cuando termines, borra el texto de **Opciones de lanzamiento** para que la app l
 
 - **Tu amigo no puede mover a P2:** en Remote Play Together, comprueba que su mando o su teclado tengan permiso. Luego vuelve a elegir el modo en **Multijugador → 7**.
 - **Los dos mueven al mismo personaje:** en **Multijugador → 7** asigna el mando de tu amigo a P2.
+- **Al iniciar la app lanzadora se abre Little Nightmares II por su cuenta y no puedes invitar:** crea junto a `Little Nightmares II.exe` un archivo `steam_appid.txt` que solo diga `860510` y vuelve a intentarlo.
 - **Se ve lento o con cortes:** baja la resolución del juego. En Steam → Configuración → Remote Play puedes ajustar la calidad de la transmisión.
 - Los mandos de PlayStation funcionan si Steam Input los presenta como mando de Xbox, que es lo normal con Remote Play Together.
