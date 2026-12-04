@@ -57,8 +57,10 @@ local function weapon(address,name,x)
 end
 local axe=weapon(10,'/Game/Levels/X/SubLevels/LVL_A.LVL_A:PersistentLevel.BP_ItemWeapon_3',0)
 local preboss=weapon(20,'/Game/Levels/Transmission/SubLevels/LVL_6_000_Transmission_CLOs.LVL_6_000_Transmission_CLOs:PersistentLevel.BP_ItemWeapon_Preboss',2000)
+local searches=0
 FindAllOf=function(name)
  if name=='WeaponComponentCode' then
+  searches=searches+1
   local live={}
   for _,c in ipairs(components) do if c:GetOwner().valid then live[#live+1]=c end end
   return live
@@ -96,6 +98,7 @@ check(copy.MajorCrossLevelObject.valid==false,'weapons: the copy leaves the cros
 w:update(first,second,.5,false)
 w:update(first,second,2,false)
 check(#spawned==1,'weapons: scans are throttled and a live copy is kept')
+check(searches==1,'weapons: the full object search runs every 5 s, not every scan')
 w:update(first,second,4,true)
 check(#spawned==1,'weapons: paused game does nothing')
 -- P2 takes the copy and it breaks: no new copy until a checkpoint.
