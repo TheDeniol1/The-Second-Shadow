@@ -300,7 +300,7 @@ function UI:sync(pc,state,preset,first,second)
  local signature
  if state.menu then
   local pad=state.gamepad or {}
-  signature=table.concat({'menu',state.menuPage or 'home',state.cameraMode or 1,tostring(state.fillScreen),
+  signature=table.concat({'menu',state.menuPage or 'home',state.cameraMode or 1,tostring(state.fillScreen),tostring(state.cameraOriginal),
    state.controls and state.controls.revision or 0,tp.controls and tp.controls.revision or 0,
    tostring(tp.effects),tp.notice or '',tp.flashFrame or '',pad.owner or 1,tostring(pad.slot),tostring(pad.routed),
    state.hats and state.hats.revision or 0,tostring(state.separation.enabled),state.status,tostring(state.enabled),

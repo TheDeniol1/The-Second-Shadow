@@ -388,6 +388,44 @@ check(scans==1,'split refreshes the camera scan at most twice per second')
 camera:stop()
 check(table.concat(fillCalls,',')=='1,0,0','fill screen updates immediately despite scan throttling and restores on stop')
 check(table.concat(cameraModes,',')=='1,0,2,0','split camera state is scoped to split mode')
+do
+ -- Shared framing: the view moves towards the point between both players, eases back and resets on cuts.
+ local offset={0,0,0}
+ camera.api.camera_offset=function(x,y,z)offset={x,y,z} end
+ local lib={valid=true,InverseTransformLocation=function(_,o,p)return {X=p.X-o,Y=p.Y,Z=p.Z}end,
+  GetRightVector=function()return {X=1,Y=0,Z=0}end,GetUpVector=function()return {X=0,Y=0,Z=1}end}
+ local findBefore=StaticFindObject
+ StaticFindObject=function(path)
+  if path:find('KismetMathLibrary',1,true) then return lib end
+  return findBefore(path)
+ end
+ local pc={PlayerCameraManager={valid=true,GetCameraRotation=function()return {} end}}
+ local liveBefore=camera.live
+ camera.live=function(o)return o==lib or o==pc.PlayerCameraManager or liveBefore(o)end
+ camera.mathLib=nil;camera.framing=true;track,blend=41,nil
+ camera:start()
+ local framed={edge=.5,firstLocation={X=0,Y=0,Z=0},secondLocation={X=80,Y=0,Z=10}}
+ for i=0,80 do camera:update(10+i*.05,framed,pc) end
+ check(math.abs(offset[1]-40)<1 and offset[2]==0 and math.abs(offset[3]-5)<.2,
+  'shared framing centres the view between both players on the camera plane')
+ check(lastZoom==0,'shared framing does not open the lens while both players fit')
+ framed.secondLocation={X=600,Y=0,Z=0}
+ local before=offset[1]
+ camera:update(14.1,framed,pc)
+ check(offset[1]>0 and offset[1]<before,'framing eases back when P2 leaves the camera zone')
+ for i=1,80 do camera:update(14.1+i*.05,framed,pc) end
+ check(offset[1]==0 and offset[3]==0,'framing returns fully to the follow camera')
+ framed.secondLocation={X=80,Y=0,Z=10}
+ for i=0,20 do camera:update(20+i*.05,framed,pc) end
+ check(offset[1]>0,'framing resumes when both players are back')
+ track=nil
+ camera:update(21.1,framed,pc)
+ check(offset[1]==0 and offset[2]==0 and offset[3]==0,'a fixed shot drops the framing at once')
+ camera:stop();camera.framing=false
+ camera.live=liveBefore
+ StaticFindObject=findBefore
+ camera.api.camera_offset=nil
+end
 FindAllOf=oldFindAll
 StaticFindObject=originalFind
 print('PASS: shared camera gates, opening cap, edge hysteresis and cleanup.')

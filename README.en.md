@@ -23,7 +23,7 @@ To turn it on, open **Multiplayer → 4 → 5** from the game's main menu, then 
 - **Call your partner.** Shout to call them. A notice appears and, if they are off screen, an arrow points to them. **F9** and **F10** teleport one player to the other with a TV effect.
 - **Shared checkpoints.** If one player dies, both go back to the last checkpoint and P2 respawns with their settings. Optional *dangerous separation* distorts the screen if you drift too far apart and can cost you the checkpoint.
 
-You can play on a shared keyboard, keyboard + gamepad, or two gamepads. The camera can be the original shared camera, a stable shared camera, or **split screen** (horizontal or vertical), with an option to fill the screen.
+You can play on a shared keyboard, keyboard + gamepad, or two gamepads. The camera can be the stable shared camera, a shared framing that keeps both players in view, or **split screen** (horizontal or vertical), with options to fill the screen or keep the game's original framing.
 
 ### What P2 can do on their own
 
