@@ -1209,7 +1209,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   and live(pc.PlayerCameraManager) and live(driver.pc.PlayerCameraManager)
   and pc.Pawn:IsAlive() and driver.pawn:IsAlive() and (waitingForBoarding or not pc:IsMoveInputIgnored())
  if setSplit(pc,not not split) then clearSeparation() end
- if state.split then camera:syncSplit(now,pc,state.fillScreen)
+ if state.split then camera:syncSplit(now,pc,state.fillScreen,state.cameraMode==3)
  elseif camera.split then camera:stop() end
  local first,second
  if not cinematicBlocked and state.enabled and spawn.phase=='active' and not spawn.pending and not death.pending

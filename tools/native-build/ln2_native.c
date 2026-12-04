@@ -768,7 +768,8 @@ static uintptr_t first_view,second_view,dollhouse_class,zoom_tracks[2];
 static float zoom_request,zoom_applied,original_fov,applied_fov,applied_time;
 static int camera_mode;
 static int fill_split_view;
-typedef struct { uintptr_t view,controller; float time; unsigned char constrained; } AspectOverride;
+static float fill_aspect;
+typedef struct { uintptr_t view,controller; float time,fov,filled; unsigned char constrained; } AspectOverride;
 static AspectOverride aspect_overrides[2];
 /* Verified object dump: CameraCachePrivate 0x1a10 + POV 0x10 + flags 0x30, mask 1. */
 static void restore_aspect(AspectOverride *saved){
@@ -778,8 +779,9 @@ static void restore_aspect(AspectOverride *saved){
     *(float*)(saved->view+0x1a10)==saved->time){
   unsigned char *flags=(unsigned char*)(saved->view+0x1a50);
   *flags=(*flags&~1u)|saved->constrained;
+  if(saved->filled>0 && *(float*)(saved->view+0x1a38)==saved->filled)*(float*)(saved->view+0x1a38)=saved->fov;
  }
- saved->view=0;
+ saved->view=0;saved->filled=0;
 }
 static void apply_aspect(unsigned char *view,int index){
  if(!fill_split_view || camera_mode!=2 || !owns_second() || !readable((uintptr_t)view,0x1a51))return;
@@ -788,13 +790,31 @@ static void apply_aspect(unsigned char *view,int index){
  saved->controller=*(uintptr_t*)(view+0x218);
  saved->time=*(float*)(view+0x1a10);
  saved->constrained=view[0x1a50]&1;
+ saved->filled=0;
  view[0x1a50]&=~1u;
+ /* POV 0x1a20: FOV 0x18, AspectRatio 0x2c. Unconstrained views keep the horizontal FOV, so a
+    view wider than the authored ratio (horizontal split) loses height. Widen the FOV so the
+    authored vertical field is kept and the extra width shows more of the scene instead. */
+ float ratio=*(float*)(view+0x1a4c),fov=*(float*)(view+0x1a38);
+ if(!saved->constrained || !(fill_aspect>ratio*1.01f) || !(ratio>.5f && ratio<4) || !(fov>5 && fov<120))return;
+ const double half_rad=0.008726646259971648;
+ double filled=atan(tan(fov*half_rad)*fill_aspect/ratio)/half_rad;
+ if(filled>150)filled=150;
+ saved->fov=fov;
+ saved->filled=(float)filled;
+ *(float*)(view+0x1a38)=saved->filled;
 }
 static int camera_fill(lua_State *L){
  int valid=0;long long enabled=toint(L,1,&valid);
  if(!valid || (enabled!=0 && enabled!=1))return luaerr(L,"Expected fill-screen zero or one");
+ double aspect=0;
+ if(gettop(L)>=2){
+  int ok=0;aspect=tonum(L,2,&ok);
+  if(!ok || !(aspect>=0 && aspect<16))return luaerr(L,"Invalid fill-screen aspect");
+ }
  if(game_thread && GetCurrentThreadId()!=game_thread)return luaerr(L,"Camera fill must run on the game thread");
  fill_split_view=(int)enabled;
+ fill_aspect=enabled?(float)aspect:0;
  if(!enabled){restore_aspect(&aspect_overrides[0]);restore_aspect(&aspect_overrides[1]);}
  return 0;
 }
