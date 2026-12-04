@@ -14,7 +14,13 @@
 - Las dos hachas de la Torre que abren su escena siguen siendo únicas.
 - Con la Six del juego, Six no sabe golpear: si P2 pulsa usar objeto con un arma en la mano, la suelta y aparece «Six se niega a usar el arma».
 
-# v0.8.2 Alpha
+## Controles de P2
+
+- **Multijugador → 5 · Controles del jugador 2** reúne el teclado y el mando de P2. Si P2 tiene un mando asignado en **Multijugador → 7**, la página muestra sus botones; si no, sus teclas. La opción indica a la derecha si P2 usa **Mando** o **Teclado**.
+- **Los botones del mando de P2 se pueden cambiar.** Elige la acción y pulsa el botón nuevo en el mando de P2. Se puede recorrer la lista con la cruceta del propio mando de P2: **A** cambia la acción elegida y **B** vuelve atrás. **Esc** o **Start** cancelan un cambio. Si el botón ya tenía otra acción, las dos se intercambian. La última fila, **Restablecer botones**, vuelve a la distribución de siempre.
+- La asignación se guarda con el resto de preferencias y solo afecta al mando de P2: el de P1 sigue con los botones del juego. La palanca izquierda sigue moviendo a P2.
+
+
 
 Parche sobre la v0.8.1 Alpha con los logros propios del mod y las mejoras de cámara y controles que tenía preparadas.
 

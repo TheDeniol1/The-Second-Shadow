@@ -15,5 +15,4 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 ## Funciones previstas
 
 - **Modo en línea.** Está en desarrollo. [Cómo va a funcionar](EN-LINEA.md).
-- **Reasignar los botones del mando** desde Multijugador.
 - **Audio independiente** para cada vista en pantalla dividida.

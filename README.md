@@ -37,7 +37,7 @@ También hay cambios en varias partes de la historia para que P2 participe. Pued
 
 **Logros.** En **Multijugador → 9** tienes 15 logros propios del mod para conseguir en cooperativo, algunos ocultos, junto a tus logros de Steam.
 
-El menú está en español e inglés. Puedes cambiar las teclas de P2, ponerle sombreros cuando jueguen con dos Monos y guardar tus ajustes entre partidas.
+El menú está en español e inglés. Puedes cambiar las teclas o los botones del mando de P2, ponerle sombreros cuando jueguen con dos Monos y guardar tus ajustes entre partidas.
 
 ## Jugar en línea mientras tanto (temporal)
 

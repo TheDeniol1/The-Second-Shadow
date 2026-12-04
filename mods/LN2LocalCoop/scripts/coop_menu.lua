@@ -1,5 +1,6 @@
 local M={name='The Second Shadow',version='v0.8.2 Alpha'}
 local Bindings=require('coop_bindings')
+local PadBindings=require('coop_padbindings')
 local Locale=require('coop_locale')
 local white={R=.93,G=.93,B=.93,A=1}
 local dim={R=.93,G=.93,B=.93,A=.5}
@@ -74,12 +75,13 @@ function M.rows(state)
   }
  end
  local padOwner=state.gamepad and state.gamepad.owner or 1
+ local p2Pad=state.gamepad and state.gamepad.p2Slot and state.gamepad:p2Slot()
  return {
   {action='One',label='Modalidad de juego',note=state.status},
   {action='Two',label='Cámara',value=tr(state.cameraOriginal and 'Encuadre original' or cameraModes[state.cameraMode or 1]),note=state.status},
   {action='Three',label=state.playAsSix and 'Sombrero del jugador 2 (solo Mono)' or 'Sombrero del jugador 2',disabled=state.playAsSix,note=state.status},
   {action='Four',label='Extras',note=state.status},
-  {action='Five',label='Teclado del jugador 2',note=state.status},
+  {action='Five',label='Controles del jugador 2',value=tr(p2Pad and 'Mando' or 'Teclado'),note=state.status},
   {action='Six',label='Opciones de teletransporte',note=state.status},
   {action='Seven',label='Mandos',value=padOwner==3 and tr('Dos mandos') or tr('Jugador %d',padOwner),note=state.status},
   {action='Eight',label='Separación peligrosa',value=yes(state.separation and state.separation.enabled),note=state.status},
@@ -173,9 +175,13 @@ function M.draw(hud,w,h,state,preset,font)
   if page=='camera' and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) then note('La separación peligrosa se pausa en pantalla dividida.',h-118*u) end
   if page=='gamepad' then
    text('Jugador 2: palanca izquierda para moverse y escalar.',cx,top+3.4*rowH,.72,dim,.5)
-   text('A  saltar     RT  agarrar     LT  agacharse',cx,top+3.4*rowH+30*u,.66,dim,.5)
-   text('X  correr    Y  usar o lanzar    B  linterna / control remoto',cx,top+3.4*rowH+56*u,.66,dim,.5)
-   text('Cruceta arriba  gritar / llamar al compañero',cx,top+3.4*rowH+82*u,.66,dim,.5)
+   -- Botones actuales de P2, con su propia asignación.
+   local b=state.padControls and state.padControls.bindings or PadBindings.defaults
+   local function bt(id)return tr(PadBindings.pretty(b[id]))end
+   text(tr('%s  saltar     %s  agarrar     %s  agacharse',bt('jump'),bt('grab'),bt('sneak')),cx,top+3.4*rowH+30*u,.66,dim,.5)
+   text(tr('%s  correr    %s  usar o lanzar    %s  linterna / control remoto',bt('sprint'),bt('use'),bt('gadget')),cx,top+3.4*rowH+56*u,.66,dim,.5)
+   text(tr('%s  gritar / llamar     %s  ofrecer la mano',bt('call'),bt('assist')),cx,top+3.4*rowH+82*u,.66,dim,.5)
+   text('Cambia los botones en Controles del jugador 2.',cx,top+3.4*rowH+112*u,.62,dim,.5)
   end
   if page=='home' then
    text(tr('%s  mover / escaleras    %s  saltar    %s  agarrar',
@@ -215,6 +221,18 @@ function M.draw(hud,w,h,state,preset,font)
   return
  end
  if page=='controls' then
+  if state.controlsPad and state.padControls then
+   local pad=state.padControls
+   local count=pad:rowCount()
+   for i,action in ipairs(pad.actions)do
+    row(i,{action=i,label=action.label,value=pad.capture==action.id and '...' or tr(PadBindings.pretty(pad.bindings[action.id]))},i==pad.selected,count)
+   end
+   row(count,{action=count,label='Restablecer botones'},pad.selected==count,count)
+   text(tr('Mando del jugador 2 (canal %d) · palanca izquierda para moverse',(state.controlsSlot or 0)+1),cx,h-196*u,.66,dim,.5)
+   note(pad.hint)
+   prompts(true)
+   return
+  end
   local controls=state.controls
   local count=#Bindings.actions
   for i,action in ipairs(Bindings.actions)do

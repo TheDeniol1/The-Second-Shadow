@@ -17,6 +17,7 @@ local UISound=require('ui_sound')
 local MenuSession=require('menu_session')
 local NativeInput=require('native_input')
 local Bindings=require('coop_bindings')
+local PadBindings=require('coop_padbindings')
 local TPBindings=require('tp_bindings')
 local Teleport=require('coop_teleport')
 local TPNative=require('tp_native')
@@ -172,6 +173,9 @@ state.controls=controls
 local gamepad=Gamepad.new(native.api and native.api.gamepad,
  function() return UE.GetGameMapsSettings() end, tonumber(savedPreferences:match('pad%.owner=(%d+)')),log)
 state.gamepad=gamepad
+local padControls=PadBindings.new(savedPreferences)
+gamepad.bindings=padControls
+state.padControls=padControls
 local function p2Input(pc)
  return gamepad:input() or Input.sample(controls.bindings,function(key)
   if ledgeRescue and ledgeRescue.control.active and native.api and native.api.key_down then
@@ -263,6 +267,7 @@ local function save()
  if f then
   f:write('preset='..state.preset..'\nshowStatus='..(state.showStatus and '1' or '0')..'\n'..controls:serialize())
   if tpControls then f:write(tpControls:serialize()..'tp.effects='..(state.tp.effects and '1'or'0')..'\n')end
+  f:write(padControls:serialize())
   f:write('pad.owner='..gamepad.owner..'\nseparation='..(separation.enabled and '1' or '0')..'\ncamera.mode='..state.cameraMode..'\n')
   f:write('camera.original='..(state.cameraOriginal and '1' or '0')..'\n')
   f:write('camera.fill='..(state.fillScreen and '1' or '0')..'\n')
@@ -817,7 +822,7 @@ local function assignGamepad(owner)
  end
 end
 toggleMenu=function()
- state.menu=not state.menu;state.menuPage='home';controls.capture=nil;tpControls.capture=nil
+ state.menu=not state.menu;state.menuPage='home';controls.capture=nil;tpControls.capture=nil;padControls.capture=nil
  driver:stop(); log(state.menu and 'Menu abierto' or 'Menu cerrado')
 end
 if devF6 then bind(Key.F6,'F6',toggleMenu) end
@@ -900,7 +905,11 @@ bind(Key.FIVE,'Five',function()
   end
   return
  end
- if homeMenu() and pc then state.menuPage='controls';controls:open(function(name)return menuDown(pc,name)end);driver:stop() end
+ if homeMenu() and pc then
+  -- «Controles del jugador 2»: botones del mando si P2 tiene uno asignado; si no, teclas.
+  state.menuPage='controls';state.controlsPad=nil
+  driver:stop()
+ end
 end)
 bind(Key.SIX,'Six',function()
  if cameraMenu() then
@@ -938,7 +947,9 @@ local function menuClick(action,config,pc)
   if Menu.cursorPages[state.menuPage] then
    local row=Menu.rows(state)[state.menuCursor or 1]
    if row and not row.disabled then action=row.action else return end
-  elseif config and not config.capture then config:beginCapture(config.selected) return
+  elseif config and not config.capture then
+   if config:beginCapture(config.selected)=='saved' then save() end
+   return
   elseif state.menuPage=='hats' then
    if hats:choose(driver.pc,driver.pawn,pc) then save() end
    return
@@ -946,10 +957,11 @@ local function menuClick(action,config,pc)
  end
  if action=='close' or (action=='back' and state.menuPage=='home') then toggleMenu()
  elseif action=='back'then
-  controls.capture,tpControls.capture=nil,nil
+  controls.capture,tpControls.capture,padControls.capture=nil,nil,nil
   state.menuPage=state.menuPage=='online' and 'play' or 'home'
  elseif type(action)=='number'then
-  if config and not config.capture then config:beginCapture(action)
+  if config and not config.capture then
+   if config:beginCapture(action)=='saved' then save() end
   elseif state.menuPage=='hats' then
    hats.cursor=action
    if hats:choose(driver.pc,driver.pawn,pc) then save() end
@@ -1176,12 +1188,31 @@ LoopInGameThreadWithDelay(16,safe(function()
     if row and not row.disabled then choice=row.action end
    end
   end
-  local config=state.menuPage=='controls'and controls or state.menuPage=='teleport'and tpControls
+  local padSlot=state.menu and state.menuPage=='controls' and gamepad:p2Slot()
+  if state.menu and state.menuPage=='controls' and state.controlsPad~=(padSlot~=nil) then
+   -- Al entrar, o si se conecta o desconecta el mando de P2 con la página abierta.
+   state.controlsPad=padSlot~=nil
+   controls.capture,padControls.capture=nil,nil
+   if state.controlsPad then
+    padControls:open(function(name)return menuKey(pc,name)end,gamepad:raw(padSlot))
+   else controls:open(function(name)return menuKey(pc,name)end) end
+  end
+  state.controlsSlot=padSlot
+  local config=state.menuPage=='controls'and (state.controlsPad and padControls or controls) or state.menuPage=='teleport'and tpControls
   if state.menu and config and fg then
-   local result=config:tick(function(name)
+   -- La fila bajo el mouse queda elegida al momento, como en las demás páginas.
+   local hover=state.menuHover
+   if type(hover)=='number' and not config.capture and hover<=(config.rowCount and config:rowCount() or #config.actions)
+    and config.selected~=hover then
+    config.selected=hover;config.revision=config.revision+1
+   end
+   local function keyDown(name)
     if name=='LeftMouseButton' and (state.menuHover=='back' or state.menuHover=='close') then return false end
     return menuKey(pc,name,config.capture~=nil)
-   end)
+   end
+   local result
+   if config==padControls then result=config:tick(keyDown,gamepad:raw(padSlot))
+   else result=config:tick(keyDown) end
    if result=='saved' then save()
    elseif result=='back' then state.menuPage='home' end
   end
@@ -1214,7 +1245,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   -- flechas / cruceta, y al confirmar.
   local sPage=state.menu and state.menuPage or nil
   local sSel=sPage and table.concat({tostring(state.menuCursor),tostring(hats.cursor),tostring(controls.selected),
-   tostring(tpControls and tpControls.selected)},'|')
+   tostring(tpControls and tpControls.selected),tostring(padControls.selected)},'|')
   if sPage and sPage==soundState.page and fg then
    local hover=state.menuHover
    if (hover and hover~=soundState.hover) or (not hover and not soundState.hover and sSel~=soundState.sel) then
