@@ -30,7 +30,8 @@ ue4ss folder in Helios\Binaries\Win64).
 
 UNINSTALL
 With the game closed, delete dwmapi.dll and the ue4ss folder from
-Helios\Binaries\Win64.
+Helios\Binaries\Win64, and both Helios-WindowsNoEditor_TheSecondShadow
+files from Helios\Content\Paks\~mods.
 
 BUGS
 https://github.com/TheDeniol1/The-Second-Shadow/issues

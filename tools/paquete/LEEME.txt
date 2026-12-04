@@ -30,7 +30,8 @@ o una carpeta ue4ss de otro mod en Helios\Binaries\Win64).
 
 DESINSTALAR
 Con el juego cerrado, borra dwmapi.dll y la carpeta ue4ss de
-Helios\Binaries\Win64.
+Helios\Binaries\Win64, y los dos archivos
+Helios-WindowsNoEditor_TheSecondShadow de Helios\Content\Paks\~mods.
 
 FALLOS
 https://github.com/TheDeniol1/The-Second-Shadow/issues

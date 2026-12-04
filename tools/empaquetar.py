@@ -88,7 +88,12 @@ def main():
         if sha256(nativa.read_bytes()) != COMPAT['native_adapter']['sha256']:
             sys.exit('La DLL nativa no coincide con docs/compatibilidad.json.')
 
-        # 3. Instrucciones, licencias y créditos (fuera de Helios)
+        # 3. Pak del mod (animaciones propias), en la carpeta ~mods del juego
+        for f in sorted((RAIZ / 'paks').iterdir()):
+            if f.suffix in ('.pak', '.sig'):
+                poner('Helios/Content/Paks/~mods/' + f.name, f.read_bytes())
+
+        # 4. Instrucciones, licencias y créditos (fuera de Helios)
         for doc in ['LEEME.txt', 'README.txt']:
             poner(doc, (RAIZ / 'tools/paquete' / doc).read_bytes())
         for f in ['LICENSE', 'CREDITOS.md', 'licenses/UE4SS-MIT.txt']:
