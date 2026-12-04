@@ -90,6 +90,13 @@ assert(routes[43] and routes[904],'a held weapon routes its audio component with
 box.room={}
 e:interact()
 assert(not routed(),'a streamed object from a different world does not keep the route')
+local playersWorld={valid=true}
+second.GetWorld=function()return playersWorld end
+box.GetOuter=function()return {OwningWorld=playersWorld} end
+e:interact()
+assert(routes[43],'an object of a streamed sublevel whose level belongs to the players world is routed')
+box.GetOuter=nil;second.GetWorld=nil
+e:interact()
 box.room=room;e:interact()
 second.anim.mCurrentlyActiveGrabInterface=nil;e:interact()
 assert(not routed() and not e.actor and not routes[904],'release removes the route and its components')
