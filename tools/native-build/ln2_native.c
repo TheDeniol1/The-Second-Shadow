@@ -1183,6 +1183,24 @@ static int raw_move(lua_State *L){
  ((SetVector)(game+0x9a05a0))(board,game+0x3eb73c0,value);
  pushbool(L,1);return 1;
 }
+/* Right stick of P2: Helios' player controller writes the same pair from
+ * AxisLookX/Y. FacingInputVector (world) aims the flashlight and the raw one
+ * also feeds HeliosCameraLookAroundModifier of the camera that owns this pawn,
+ * so only P2's own split view looks around; P1's shared camera reads P1. */
+static int raw_face(lua_State *L){
+ checked(L);int okx=0,oky=0,okw=0,okv=0;
+ double x=tonum(L,1,&okx),y=tonum(L,2,&oky);
+ double wx=tonum(L,3,&okw),wy=tonum(L,4,&okv);
+ if(!okx || !oky || !okw || !okv || !(x>=-1 && x<=1 && y>=-1 && y<=1 && wx>=-1 && wx<=1 && wy>=-1 && wy<=1))return luaerr(L,"Expected normalized raw and world facing axes");
+ /* AxisLookX adds (0,x,0) and AxisLookY (y,0,0), as with locomotion. */
+ float value[3]={(float)y,(float)x,0},world[3]={(float)wx,(float)wy,0};
+ void *wrapper=(void*)*(uintptr_t*)(pawn+0x670);
+ void *board=(void*)*(uintptr_t*)((unsigned char*)wrapper+0x28);
+ typedef void (*SetVector)(void*,void*,const float*);
+ ((SetVector)(game+0x9a05a0))(board,game+0x3eb73f0,world);
+ ((SetVector)(game+0x9a05a0))(board,game+0x3eb7420,value);
+ pushbool(L,1);return 1;
+}
 static int foreground(lua_State *L){
  DWORD process=0;GetWindowThreadProcessId(GetForegroundWindow(),&process);
  pushbool(L,process==GetCurrentProcessId());return 1;
@@ -1302,7 +1320,7 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  const unsigned char slide_key[]={0x48,0x8d,0x15,0x88,0x76,0x3d,0x03};
  slide_ready=memcmp(game+0xae0460,signature,sizeof(signature))==0
   && memcmp(game+0xae04e1,slide_key,sizeof(slide_key))==0;
- newtable(L,0,27);
+ newtable(L,0,28);
  field(L,"bind",bind_owner);field(L,"crouch",crouch);field(L,"use_item",use_item);
  field(L,"six_crouch",six_crouch);
  field(L,"jump",jump);
@@ -1328,6 +1346,7 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  field(L,"camera_fill",camera_fill);
  field(L,"gadget",gadget);
  field(L,"raw_move",raw_move);field(L,"key_ids",key_ids);
+ field(L,"raw_face",raw_face);
  field(L,"foreground",foreground);
  field(L,"key_down",key_down);
  field(L,"primary_input",primary_input);

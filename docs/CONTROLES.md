@@ -17,13 +17,14 @@ P1 usa los controles habituales del juego. P2 tiene estas asignaciones de teclad
 | Correr | **Shift derecho** |
 | Usar o lanzar un objeto | **H** |
 | Usar la linterna o el control remoto | **Y** |
+| Apuntar la linterna y mover la cámara | **Num 8**, **Num 4**, **Num 5**, **Num 6** |
 | Gritar y llamar al compañero | **M** |
 | Impulsar al compañero | **F4** |
 | Ofrecer la mano | **F2** |
 
 P1 ofrece la mano con **F1** e impulsa con **F3**.
 
-Con mando, P2 se mueve con la palanca izquierda y usa por defecto **A** saltar, **RT** agarrar, **LT** agacharse, **X** correr, **Y** usar o lanzar, **B** linterna o control remoto, **arriba en la cruceta** gritar y **LB** ofrecer la mano. Los botones se pueden cambiar en **Multijugador → 5**.
+Con mando, P2 se mueve con la palanca izquierda y usa por defecto **A** saltar, **RT** agarrar, **LT** agacharse, **X** correr, **Y** usar o lanzar, **B** linterna o control remoto, **arriba en la cruceta** gritar y **LB** ofrecer la mano. La **palanca derecha** apunta la linterna y mueve su cámara, igual que la de P1 en el juego original. Los botones se pueden cambiar en **Multijugador → 5**.
 
 ## Menú Multijugador
 
@@ -58,13 +59,15 @@ En algunas escenas el juego mueve a Six por su cuenta; P2 recupera el control al
 - **Multijugador → 2 → 5 · Llenar pantalla.** Quita las barras negras de cada vista en ambas orientaciones. En la horizontal se conserva la altura original de la cámara y se ve más escena a los lados, sin zoom. Al desactivarlo se recupera el encuadre original. El modo de cámara y esta opción se guardan.
 - **Multijugador → 2 → 6 · Encuadre original.** Sí o No. Con Sí, el mod no toca la cámara y queda la del juego tal cual; las opciones 1 a 5 se desactivan. La flecha que señala al compañero fuera de cuadro sigue activa.
 
+P2 apunta y mueve la cámara como P1 en el juego original: con la **palanca derecha** del mando o sus teclas de apuntar (por defecto **Num 8 4 5 6**; con el preset del teclado numérico, **Inicio**, **Fin**, **Supr** y **Av Pág**). En pantalla dividida mueve su propia vista y, si lleva la linterna, la apunta. En cámara compartida solo apunta la linterna: la cámara sigue siendo la de P1 y P2 no la mueve.
+
 En cámara compartida, una flecha señala a cualquiera que quede fuera del cuadro. Si la separación peligrosa está activa, una ausencia prolongada causa distorsión, interferencia y latidos, y puede reiniciar el checkpoint. El efecto se pausa en pantalla dividida.
 
 ### Mandos
 
 Abre **Multijugador → 7** y pulsa **1** para dejar el mando a P1, **2** para dárselo a P2 o **3** para usar dos mandos. Suelta los botones para que se aplique el cambio. Con un solo mando, el otro jugador usa el teclado. Con dos, P1 usa el primer mando XInput y P2 otro conectado; si se desconecta uno, su jugador puede seguir con el teclado. Se admiten mandos presentados como mando Xbox mediante Steam Input. [Emulación de mandos de Steam Input](https://partner.steamgames.com/doc/features/steam_controller/steam_input_gamepad_emulation_bestpractices).
 
-En P2, el **stick izquierdo** mueve y escala, **A** salta, **RT** agarra, **LT** agacha, **X** corre, **Y** usa o lanza y **B** acciona la linterna o el control remoto. **LB** ofrece la mano. Corre y pulsa agacharse para barrerte, igual que P1. Si se desconecta el mando de P2, vuelve a sus teclas.
+En P2, el **stick izquierdo** mueve y escala, **A** salta, **RT** agarra, **LT** agacha, **X** corre, **Y** usa o lanza y **B** acciona la linterna o el control remoto. **LB** ofrece la mano. El **stick derecho** apunta la linterna cuando la lleva y, en pantalla dividida, también mueve su propia cámara. Corre y pulsa agacharse para barrerte, igual que P1. Si se desconecta el mando de P2, vuelve a sus teclas.
 
 ### Llamar al compañero
 

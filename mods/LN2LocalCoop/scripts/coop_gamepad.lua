@@ -2,9 +2,9 @@
 local Pad = {}
 Pad.__index = Pad
 
-local function stick(x, y)
+local function stick(x, y, deadzone)
  local magnitude = math.sqrt(x*x + y*y)
- local deadzone = 7849
+ deadzone = deadzone or 7849
  if magnitude <= deadzone then return 0, 0 end
  local strength = (math.min(magnitude, 32767) - deadzone) / (32767 - deadzone)
  return strength*x/magnitude, strength*y/magnitude
@@ -28,8 +28,10 @@ local function readDevice(read,slot)
  local x,y,buttons,left,right,cameraX,cameraY=read(slot)
  if x==nil then return end
  local moveX, moveY = stick(x, y)
+ -- Palanca derecha: apuntar (zona muerta de XInput para el pulgar derecho).
+ local aimX, aimY = stick(cameraX or 0, cameraY or 0, 8689)
  return {
-  x=moveX, y=moveY, jump=(buttons & 0x1000)~=0,
+  x=moveX, y=moveY, aimX=aimX, aimY=aimY, jump=(buttons & 0x1000)~=0,
   sprint=(buttons & 0x4000)~=0, use=(buttons & 0x8000)~=0, gadget=(buttons & 0x2000)~=0,
   sneak=left>30, grab=right>30, assist=(buttons & 0x0100)~=0, call=(buttons & 0x0001)~=0,
   neutral=moveX==0 and moveY==0 and buttons==0 and left<=30 and right<=30
@@ -149,7 +151,7 @@ end
 function Pad:input()
  local sample=self:forRole(2)
  if not sample then return nil end
- if not self.foreground then return {x=0,y=0} end
+ if not self.foreground then return {x=0,y=0,aimX=0,aimY=0} end
  return sample
 end
 

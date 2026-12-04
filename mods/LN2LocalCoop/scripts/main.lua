@@ -376,6 +376,8 @@ local driver=Driver.new({live=live,same=same,sameWorld=world,
   native:vent(false)
   native.direction={X=0,Y=0,Z=0}
   native:move(0,0)
+  native.faceDirection={X=0,Y=0,Z=0}
+  native:face(0,0)
   if live(pawn.Controller) then
    local animator=pawn.Controller.mBodyAnimator
    if live(animator) then nativeActions:release(animator); animator:ClearMoveInput()
@@ -393,6 +395,7 @@ local driver=Driver.new({live=live,same=same,sameWorld=world,
  end,
  actions=function(pawn,input)
   native:move(input.x or 0,input.y or 0)
+  native:face(input.aimX or 0,input.aimY or 0)
   nativeActions:update(pawn.Controller.mBodyAnimator,input)
   native:vent(input.grab and native:foreground())
  end,
@@ -1563,6 +1566,8 @@ LoopInGameThreadWithDelay(16,safe(function()
   call:release();driver:stop();return
  end
  call:input(driver.pawn,fg and routedInput.call)
+ -- Apuntado de P2 relativo a la cámara que ve: la suya en pantalla dividida, la de P1 si la comparten.
+ native.faceDirection=Input.direction(routedInput.aimX or 0,routedInput.aimY or 0,yaw)
  driver:update(routedDirection,routedInput)
  native:cage(now)
  trial.frames=trial.frames+1
