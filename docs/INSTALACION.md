@@ -30,4 +30,4 @@ Revisa `Helios\Binaries\Win64\ue4ss\UE4SS.log` buscando LN2LocalCoop, «Adaptado
 
 ## Desinstalar
 
-Con el juego cerrado, borra `dwmapi.dll` y la carpeta `ue4ss` de `Helios\Binaries\Win64`. Si tienes otros mods de UE4SS, borra solo `ue4ss\Mods\LN2LocalCoop` y quita su línea de `mods.txt`.
+Con el juego cerrado, borra `dwmapi.dll` y la carpeta `ue4ss` de `Helios\Binaries\Win64`, y los dos archivos `Helios-WindowsNoEditor_TheSecondShadow` de `Helios\Content\Paks\~mods`. Si tienes otros mods de UE4SS, borra solo `ue4ss\Mods\LN2LocalCoop` y quita su línea de `mods.txt`.
