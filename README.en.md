@@ -68,11 +68,12 @@ Updating works the same way and keeps your settings. All keys and options are in
 | Run | **Right Shift** |
 | Use / throw | **H** |
 | Flashlight / remote | **Y** |
+| Aim the flashlight / move the camera | **Num 8**, **Num 4**, **Num 5**, **Num 6** |
 | Call partner | **M** |
 | Boost partner | **F4** |
 | Offer a hand | **F2** |
 
-On a gamepad P2 uses: left stick move, **A** jump, **RT** grab, **LT** crouch, **X** run, **Y** use/throw, **B** flashlight/remote, **LB** offer a hand, **D-pad up** call. Gamepads exposed as Xbox controllers through Steam Input are supported. Assign gamepads in **Multiplayer → 7**.
+On a gamepad P2 uses: left stick move, **A** jump, **RT** grab, **LT** crouch, **X** run, **Y** use/throw, **B** flashlight/remote, **LB** offer a hand, **D-pad up** call, right stick aim the flashlight (and move P2's own camera in split screen). Gamepads exposed as Xbox controllers through Steam Input are supported. Assign gamepads in **Multiplayer → 7**.
 
 ## Reporting a bug
 

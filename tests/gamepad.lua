@@ -91,4 +91,23 @@ dual:update(12.1,true,false,true)
 assert(not dual:input(),'controller replacement drops raw P2 input immediately')
 dual:update(12.2,false,false,true)
 assert(not settings.bOffsetPlayerGamepadIds and not dual:input(),'leaving co-op restores the engine setting')
+-- The right stick aims for P2, with XInput's right-thumb dead zone.
+local aimStick={x=0,y=0}
+local aiming=Pad.new(function(slot)
+ if slot==0 then return 0,0,0,0,0,aimStick.x,aimStick.y end
+end,function()return settings end,2,function()end)
+aiming:update(20,true,true,true);aiming:update(20.2,true,true,true);aiming:update(20.4,true,true,true)
+assert(aiming:input() and aiming:input().aimX==0 and aiming:input().aimY==0,'a centred right stick does not aim')
+aimStick.x,aimStick.y=8000,0
+aiming:update(20.5,true,true,true)
+assert(aiming:input().aimX==0,'right stick drift inside the dead zone is ignored')
+aimStick.x,aimStick.y=32767,-32767
+aiming:update(20.6,true,true,true)
+local aim=aiming:input()
+assert(aim.aimX>0 and aim.aimY<0 and aim.aimX^2+aim.aimY^2<=1.000001 and aim.x==0,'the right stick aims without moving P2')
+aiming.bindings=require('coop_padbindings').new('pad.p2.jump=B\npad.p2.gadget=A\n')
+aiming:update(20.7,true,true,true)
+assert(aiming:input().aimX>0 and aiming:input().aimY<0,'remapped buttons keep the right stick aim')
+aiming:update(20.8,true,true,false)
+assert(aiming:input().aimX==0 and aiming:input().aimY==0,'aim stops outside the game window')
 print('PASS: single and dual gamepad ownership, independent inputs, neutral reassignment and keyboard fallback.')

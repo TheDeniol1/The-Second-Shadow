@@ -29,6 +29,7 @@ function M:bind(second,first)
   error(err)
  end
  self.pc,self.pawn=second,second.Pawn
+ self.facing=nil
  self.ventDrag=nil
  return true
 end
@@ -123,6 +124,20 @@ function M:move(x,y)
   local direction=self.direction or {X=0,Y=0}
   self.api.raw_move(x,y,direction.X,direction.Y)
  end
+end
+-- Stick derecho de P2: apunta la linterna y, en su propia vista dividida, mueve su cámara.
+function M:face(x,y)
+ if not (self.api and self.api.raw_face and self:ready()) then return end
+ x,y=x or 0,y or 0
+ local length=math.sqrt(x*x+y*y)
+ if length>1 then x,y=x/length,y/length end
+ if x==0 and y==0 and self.facing==false then return end
+ local direction=self.faceDirection or {X=0,Y=0}
+ local ok,err=pcall(self.api.raw_face,x,y,math.max(-1,math.min(1,direction.X)),math.max(-1,math.min(1,direction.Y)))
+ if not ok and self.faceError~=err then self.log('Apuntado de P2: '..tostring(err)) end
+ self.faceError=not ok and err or nil
+ -- Sin entrada se escribe un cero una sola vez y luego se deja al juego en paz.
+ self.facing=not (x==0 and y==0)
 end
 function M:foreground()
  return not self.api or not self.api.foreground or self.api.foreground()

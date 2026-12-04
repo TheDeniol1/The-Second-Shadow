@@ -88,7 +88,7 @@ function M:assign(id,button)
 end
 -- Lo que el juego espera de un mando, con los botones de este jugador.
 function M:map(raw,sample)
- local out={x=sample.x,y=sample.y,neutral=sample.neutral}
+ local out={x=sample.x,y=sample.y,aimX=sample.aimX,aimY=sample.aimY,neutral=sample.neutral}
  for _,action in ipairs(self.actions)do out[action.id]=M.held(raw,self.bindings[action.id]) end
  return out
 end

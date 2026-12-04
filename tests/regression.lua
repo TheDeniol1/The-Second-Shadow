@@ -9,6 +9,12 @@ local d=Input.direction(p.x,p.y,0)
 check(math.abs(d.X*d.X+d.Y*d.Y-1)<.0001,'diagonal normalized')
 held={}; p=Input.sample(Input.presets[1],function(k) return held[k] or false end)
 check(p.x==0 and p.y==0 and not p.jump,'keys release')
+check(p.aimX==0 and p.aimY==0,'no aim without aim keys')
+held={NumPadEight=true,NumPadSix=true}; p=Input.sample(Input.presets[1],function(k) return held[k] or false end)
+check(p.aimX==1 and p.aimY==1 and p.x==0 and p.y==0,'P2 aim keys are separate from movement')
+held={Home=true,Delete=true}; p=Input.sample(Input.presets[2],function(k) return held[k] or false end)
+check(p.aimX==-1 and p.aimY==1,'numeric keypad preset aims with the navigation keys')
+held={}
 local p1={valid=true,Pawn={valid=true,name='P1'}}
 local created,removed,stopped=0,0,0
 local api={live=function(o) return o and o.valid end,same=function(a,b) return a==b end,
@@ -207,6 +213,16 @@ check(uses==1,'holding use does not repeatedly throw objects')
 nativeEvents={};nativeAct:release({})
 local released={};for _,event in ipairs(nativeEvents)do released[event]=true end
 check(released['use false'] and released['crouch false'] and released['gadget false'],'menu/disable releases equipment input and other native actions')
+do
+ local legacyAim=Bindings.new(Input.presets[1],'bind.gadget=NumPadEight\nbind.call=NumPadFour\n')
+ check(legacyAim.bindings.gadget=='NumPadEight' and legacyAim.bindings.call=='NumPadFour'
+  and legacyAim.bindings.aimUp~='NumPadEight' and legacyAim.bindings.aimLeft~='NumPadFour'
+  and legacyAim.bindings.aimDown=='NumPadFive' and legacyAim.bindings.aimRight=='NumPadSix',
+  'adding aim keys preserves saved keys and only moves the clashing ones')
+ local aimUsed={};for _,action in ipairs(legacyAim.actions)do
+  check(not aimUsed[legacyAim.bindings[action.id]],'every P2 action keeps its own key');aimUsed[legacyAim.bindings[action.id]]=true end
+ check(Bindings.new(Input.presets[1],legacyAim:serialize()).bindings.aimUp==legacyAim.bindings.aimUp,'aim keys persist')
+end
 print('PASS: control capture, persistence, conflicts, cancellation and native action release.')
 local Native=require('native_input')
 local function object(address)return {valid=true,GetAddress=function()return address end}end
@@ -238,6 +254,22 @@ local jumpActions=Actions.new({key=function(k)return k end,start=function()error
  hold=function()end,stop=function()end,jump=function(held,wasHeld)return native:jump(held,wasHeld)end})
 jumpActions:update({}, {jump=true});jumpActions:update({}, {jump=true});jumpActions:release({})
 check(table.concat(jumps,',')=='1,0','native jump uses one press and releases when the mod stops input')
+do
+ local faces={}
+ native.api.raw_face=function(...)faces[#faces+1]={...}end
+ native:face(0,0);native:face(0,0)
+ check(#faces==1 and faces[1][1]==0,'a released aim clears the facing input once and then leaves it to the game')
+ native.faceDirection={X=2,Y=0}
+ native:face(1,1)
+ local f=faces[#faces]
+ check(#faces==2 and math.abs(f[1]^2+f[2]^2-1)<1e-6 and f[3]==1,'aim axes are bounded before reaching the game')
+ native:face(0,0)
+ check(#faces==3 and faces[3][1]==0 and faces[3][2]==0,'letting go of the stick recentres the aim')
+ local logged;native.log=function(m)logged=m end
+ native.api.raw_face=function()error('ownership changed')end
+ check(pcall(native.face,native,1,0) and logged and logged:find('Apuntado de P2',1,true),'a facing error is logged instead of stopping co-op')
+ native.api.raw_face=nil;native.faceDirection=nil;native.log=nil
+end
 native:use(true)
 check(throws==1 and uses==0,'throw targets the object held by P2')
 pickup.GetHolderIfHeld=function()return primaryPawn end

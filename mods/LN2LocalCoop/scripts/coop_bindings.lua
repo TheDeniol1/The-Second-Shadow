@@ -8,7 +8,13 @@ M.actions={
  {id='use',label='Usar / lanzar'}, {id='gadget',label='Linterna / control remoto'},
  {id='call',label='Gritar / llamar'},
  {id='boost',label='Impulsar al compañero'},
+ {id='aimUp',label='Apuntar arriba'}, {id='aimDown',label='Apuntar abajo'},
+ {id='aimLeft',label='Apuntar a la izquierda'}, {id='aimRight',label='Apuntar a la derecha'},
 }
+-- Acciones añadidas después de la primera versión: si su tecla por defecto ya
+-- está ocupada en unas preferencias antiguas, reciben otra libre.
+local late={'gadget','call','boost','aimUp','aimDown','aimLeft','aimRight'}
+local isLate={};for _,id in ipairs(late)do isLate[id]=true end
 M.keys={}
 local valid={}
 local function key(name) M.keys[#M.keys+1]=name;valid[name]=true end
@@ -49,13 +55,13 @@ function M.new(defaults,data,options)
  local occupied={}
  for _,action in ipairs(self.actions)do
   local id=action.id
-  if saved[id] or (id~='gadget' and id~='call' and id~='boost') then occupied[self.bindings[id]]=true end
+  if saved[id] or not isLate[id] then occupied[self.bindings[id]]=true end
  end
  for value in (data or ''):gmatch('tp%.toP[12]=([%w]+)')do occupied[value]=true end
  local function available(value)
   return not occupied[value] and not M.reserved[value] and not(self.blocked and self.blocked(value))
  end
- for _,id in ipairs({'gadget','call','boost'})do
+ for _,id in ipairs(late)do
   if self.actionIds[id] and not saved[id] then
    local current=self.bindings[id]
    if not available(current) then

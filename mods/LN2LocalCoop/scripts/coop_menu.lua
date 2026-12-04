@@ -174,7 +174,7 @@ function M.draw(hud,w,h,state,preset,font)
   note(selected and selected.note)
   if page=='camera' and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) then note('La separación peligrosa se pausa en pantalla dividida.',h-118*u) end
   if page=='gamepad' then
-   text('Jugador 2: palanca izquierda para moverse y escalar.',cx,top+3.4*rowH,.72,dim,.5)
+   text('Jugador 2: palanca izquierda para moverse y escalar, derecha para apuntar.',cx,top+3.4*rowH,.72,dim,.5)
    -- Botones actuales de P2, con su propia asignación.
    local b=state.padControls and state.padControls.bindings or PadBindings.defaults
    local function bt(id)return tr(PadBindings.pretty(b[id]))end
@@ -228,7 +228,7 @@ function M.draw(hud,w,h,state,preset,font)
     row(i,{action=i,label=action.label,value=pad.capture==action.id and '...' or tr(PadBindings.pretty(pad.bindings[action.id]))},i==pad.selected,count)
    end
    row(count,{action=count,label='Restablecer botones'},pad.selected==count,count)
-   text(tr('Mando del jugador 2 (canal %d) · palanca izquierda para moverse',(state.controlsSlot or 0)+1),cx,h-196*u,.66,dim,.5)
+   text(tr('Mando del jugador 2 (canal %d) · palanca izquierda para moverse, derecha para apuntar',(state.controlsSlot or 0)+1),cx,h-196*u,.66,dim,.5)
    note(pad.hint)
    prompts(true)
    return

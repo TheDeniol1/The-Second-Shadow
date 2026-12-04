@@ -19,6 +19,8 @@
 - **Multijugador → 5 · Controles del jugador 2** reúne el teclado y el mando de P2. Si P2 tiene un mando asignado en **Multijugador → 7**, la página muestra sus botones; si no, sus teclas. La opción indica a la derecha si P2 usa **Mando** o **Teclado**.
 - **Los botones del mando de P2 se pueden cambiar.** Elige la acción y pulsa el botón nuevo en el mando de P2. Se puede recorrer la lista con la cruceta del propio mando de P2: **A** cambia la acción elegida y **B** vuelve atrás. **Esc** o **Start** cancelan un cambio. Si el botón ya tenía otra acción, las dos se intercambian. La última fila, **Restablecer botones**, vuelve a la distribución de siempre.
 - La asignación se guarda con el resto de preferencias y solo afecta al mando de P2: el de P1 sigue con los botones del juego. La palanca izquierda sigue moviendo a P2.
+- **P2 apunta y mueve la cámara.** Con la palanca derecha de su mando, o con sus nuevas teclas de apuntar (por defecto **Num 8 4 5 6**), P2 hace lo mismo que P1 en el juego original. En pantalla dividida mueve su propia vista y apunta la linterna cuando la lleva. En cámara compartida solo apunta la linterna: la cámara sigue a P1 como siempre.
+- Las cuatro teclas de apuntar aparecen en **Multijugador → 5** y se pueden cambiar como las demás. Si tus preferencias ya usaban alguna de esas teclas para otra acción, esa se conserva y la de apuntar toma otra libre.
 
 
 
