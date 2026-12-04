@@ -1,3 +1,11 @@
+# En desarrollo
+
+## Elevadores
+
+- **Los elevadores esperan a los dos jugadores.** Si un elevador que arranca solo al subirte se pone en marcha con un solo jugador encima, se queda quieto con el aviso «Esperando al otro jugador en el elevador» y sigue en cuanto el otro jugador se sube. Si el otro está lejos, puede usar el teletransporte para reunirse.
+- Funciona con cualquier plataforma que estaba quieta, tenía a un jugador encima y empieza a subir o bajar sola. Las balsas y lo que se mueve de lado, los objetos con físicas y los viajes que empezaron con los dos a bordo no se tocan.
+- Si los dos jugadores se alejan mucho, el elevador sigue su camino. Si algún elevador no se puede detener, el mod lo deja ir y lo anota en el registro.
+
 # v0.8.2 Alpha
 
 Parche sobre la v0.8.1 Alpha con los logros propios del mod y las mejoras de cámara y controles que tenía preparadas.
