@@ -232,5 +232,37 @@ emptyLever(second);h:interact(nil,nil,8)
 h:setEnabled(false)
 assert(h.lockHeld==nil,'disabling forgets the lock')
 second.anim.mCurrentlyActiveGrabInterface=nil
+-- Monster Six: while only P2 carries a weapon near her, every lookup answers P2.
+do
+ local tower='/Game/Levels/Transmission/PLVL_Transmission.PLVL_Transmission:PersistentLevel.'
+ local function player(x)
+  local p={valid=true,room=room,at={X=x,Y=0,Z=0}}
+  function p:GetFullName()return tower..'BP_PlayerPawn_C' end
+  function p:K2_GetActorLocation()return self.at end
+  return p
+ end
+ local a,b=player(0),player(100)
+ local function holding(p,name)
+  local item={valid=true,GetOwner=function()return name and {valid=true,room=room,GetFullName=function()return name end} or nil end,
+   GetHolderIfHeld=function()return p end}
+  p.GetPlayerPickupInterface=function()return {valid=true,GetCurrentlyHeldPickup=function()return name and item or nil end}end
+ end
+ local boss={valid=true,room=room,bHidden=false,K2_GetActorLocation=function()return {X=500,Y=0,Z=0}end}
+ local oldAll=FindAllOf
+ FindAllOf=function(name)return name=='BP_MonsterSixBossPawn_C' and {boss} or {} end
+ local window,logs=nil,{}
+ local m=Events.new({live=api.live,same=api.same,world=api.world,log=function(t)logs[#logs+1]=t end,
+  native={routeMusicBox=function(_,on)window=on;return 0 end}})
+ holding(a,nil);holding(b,'BP_ItemWeapon_C '..tower..'BP_ItemWeapon_C_1')
+ m:bossRoute(a,b,0)
+ assert(window==true and m.bossHeld,'P2 alone with a weapon near Monster Six takes every lookup')
+ holding(a,'BP_ItemWeapon_C '..tower..'BP_ItemWeapon_BossA')
+ m:bossRoute(a,b,1)
+ assert(window==false and not m.bossHeld,'with both armed the fight stays native')
+ holding(a,nil);boss.K2_GetActorLocation=function()return {X=90000,Y=0,Z=0}end
+ m:bossRoute(a,b,2)
+ assert(not m.bossHeld,'far from Monster Six nothing is routed')
+ FindAllOf=oldAll
+end
 StaticFindObject=oldFind
 print('PASS: event attribution by real grab ownership, final axe pickup and strike, competing players, held-object diagnostics, context rule reporting, key locks and opt-in lifecycle.')
