@@ -105,7 +105,7 @@ do
   return l:update({now=t,first=p,second=q})
  end
  for _=1,10 do tick()end
- check(lg[1]:find('encontrado con 2 piezas',1,true),'elevator actor found with its parts')
+ check(#lg==0 and l.cars and next(l.cars),'elevator actor found without diagnostic logging')
  for _=1,10 do check(not tick(nil,3),'sliding doors never hold the elevator')end
  for _=1,10 do tick()end
  check(tick(2)and frozenCar and l.held.car,'cabin rising with only P1 inside is held')

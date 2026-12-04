@@ -1,4 +1,4 @@
-# Instalación — v0.8.2 Alpha
+# Instalación — v0.9.0 Alpha
 
 Aquí te explico cómo instalar el mod en Little Nightmares II **original de Steam, para Windows x64**. UE4SS ya viene dentro del ZIP, así que solo tienes que descomprimir.
 
@@ -7,7 +7,7 @@ Esta versión está preparada para la edición original. Todavía no he comproba
 ## Instalar o actualizar
 
 1. Cierra Little Nightmares II.
-2. Baja **`The-Second-Shadow-v0.8.2-alpha.zip`** de los archivos adjuntos de la [release](https://github.com/TheDeniol1/The-Second-Shadow/releases), no el ZIP **Source code**.
+2. Baja **`The-Second-Shadow-v0.9.0-alpha.zip`** de los archivos adjuntos de la [release](https://github.com/TheDeniol1/The-Second-Shadow/releases), no el ZIP **Source code**.
 3. En Steam, haz clic derecho en **Little Nightmares II → Administrar → Ver archivos locales**. Se abre la carpeta del juego, la que tiene **Engine** y **Helios**.
 4. Abre el ZIP y arrastra la carpeta **Helios** a esa ventana. Si Windows pregunta, elige **Reemplazar los archivos en el destino**.
 5. Abre el juego desde Steam como siempre.
@@ -22,7 +22,7 @@ En el menú principal y en el de pausa aparece el botón **Multijugador**. Ahí 
 
 El ZIP trae su propio UE4SS y su propia lista de mods (`ue4ss/Mods/mods.txt`), con solo LN2LocalCoop activado. Antes de instalar, quita otros mods de cooperativo o de pantalla dividida que estén en `Helios\Binaries\Win64`, por ejemplo otro `dwmapi.dll`, un `xinput1_3.dll` o la carpeta `ue4ss` de otro mod. Si usabas SplitScreenMod, déjalo desactivado: The Second Shadow tiene su propia pantalla dividida.
 
-Si vienes de la v0.8.0 o de la v0.7.0 instalada con `Instalar.ps1`, basta con arrastrar la carpeta Helios encima. Tu `preferences.ini` se queda como está.
+Si vienes de la v0.8.1, la v0.8.0 o la v0.7.0 instalada con `Instalar.ps1`, basta con arrastrar la carpeta Helios encima. Tu `preferences.ini` se queda como está.
 
 ## Diagnóstico
 

@@ -4,7 +4,7 @@
 
 Soy **TheDalex** y este es mi mod para jugar **Little Nightmares II en cooperativo local**. La idea es que puedas sentarte con alguien en el mismo PC y jugar juntos. Pueden ir con dos Monos o hacer que el segundo jugador controle a Six, que es como yo te recomiendo probarlo.
 
-**v0.8.2 Alpha · Windows x64 · Edición original de Steam · MIT**
+**v0.9.0 Alpha · Windows x64 · Edición original de Steam · MIT**
 
 Sigue siendo una alpha. Ya probé el Bosque en cooperativo, el inicio de la Escuela con una cabeza de abusón para cada jugador, los controles con teclado y mando y que los ajustes se guardan. El resto de la campaña sigue en pruebas. [Fallos que tengo anotados](docs/PENDIENTES.md).
 
@@ -54,7 +54,7 @@ Little Nightmares II no trae Remote Play Together en Steam, pero puedes abrirlo 
 
 Necesitas la **edición original de Little Nightmares II en Steam**. UE4SS ya viene dentro del ZIP, así que no tienes que descargar nada más. Por ahora he verificado la edición original de Steam. La Enhanced Edition y las demás siguen pendientes de pruebas. [Compatibilidad exacta](docs/compatibilidad.json).
 
-En los archivos adjuntos de la release, baja **`The-Second-Shadow-v0.8.2-alpha.zip`**. GitHub también pone un ZIP automático llamado **Source code**, que trae los archivos fuente. [Ver las releases](https://github.com/TheDeniol1/The-Second-Shadow/releases).
+En los archivos adjuntos de la release, baja **`The-Second-Shadow-v0.9.0-alpha.zip`**. GitHub también pone un ZIP automático llamado **Source code**, que trae los archivos fuente. [Ver las releases](https://github.com/TheDeniol1/The-Second-Shadow/releases).
 
 1. Cierra el juego. En Steam, haz clic derecho en **Little Nightmares II → Administrar → Ver archivos locales**.
 2. Abre el ZIP y arrastra la carpeta **Helios** a esa ventana. Si Windows pregunta, elige **Reemplazar**.

@@ -1,6 +1,6 @@
 # Modo en línea (en desarrollo)
 
-En la v0.8.2 Alpha la opción **Multijugador → 1 → 2 · En línea** aparece como «En desarrollo» y todavía no hace nada. El ZIP no incluye el adaptador de red. Te cuento cómo lo estoy preparando para que sepas qué viene.
+En la v0.9.0 Alpha la opción **Multijugador → 1 → 2 · En línea** aparece como «En desarrollo» y todavía no hace nada. El ZIP no incluye el adaptador de red. Te cuento cómo lo estoy preparando para que sepas qué viene.
 
 ## Cómo va a funcionar
 

@@ -1,31 +1,6 @@
-# En desarrollo
+# v0.9.0 Alpha
 
-## Elevadores
-
-- **Los elevadores esperan a los dos jugadores.** Si un elevador que arranca solo al subirte se pone en marcha con un solo jugador encima, se queda quieto con el aviso «Esperando al otro jugador en el elevador» y sigue en cuanto el otro jugador se sube. Si el otro está lejos, puede usar el teletransporte para reunirse.
-- Funciona con cualquier plataforma que estaba quieta, tenía a un jugador encima y empieza a subir o bajar sola. Las balsas y lo que se mueve de lado, los objetos con físicas y los viajes que empezaron con los dos a bordo no se tocan.
-- Reconoce directamente los elevadores del juego (como el del aula de la Escuela): cuenta como dentro a quien está en la cabina y frena la cabina si empieza a subir o bajar con uno solo. Las puertas que se deslizan no cuentan como arranque. El registro apunta cuándo cada jugador entra o sale de un elevador y cuándo arranca, para ajustar los casos que fallen.
-- Si los dos jugadores se alejan mucho, el elevador sigue su camino. Si algún elevador no se puede detener, el mod lo deja ir y lo anota en el registro.
-
-## Armas
-
-- **Un arma para cada jugador.** Cada arma que el juego deja en el suelo (hachas, martillos, tuberías, palos…) aparece duplicada a su lado, con la misma forma y los mismos ajustes, para que cada jugador pueda coger la suya. El mod las encuentra todas por su componente de arma al cargar cada zona, sin una lista arma por arma.
-- Si un jugador gasta o rompe su copia, no vuelve a aparecer hasta el siguiente punto de control. Tras un punto de control, si el juego devuelve el arma a un jugador, el otro recibe la suya a su lado.
-- Las dos hachas de la Torre que abren su escena siguen siendo únicas.
-- Con la Six del juego, Six no sabe golpear: si P2 pulsa usar objeto con un arma en la mano, la suelta y aparece «Six se niega a usar el arma».
-
-## Controles de P2
-
-- **Multijugador → 5 · Controles del jugador 2** reúne el teclado y el mando de P2. Si P2 tiene un mando asignado en **Multijugador → 7**, la página muestra sus botones; si no, sus teclas. La opción indica a la derecha si P2 usa **Mando** o **Teclado**.
-- **Los botones del mando de P2 se pueden cambiar.** Elige la acción y pulsa el botón nuevo en el mando de P2. Se puede recorrer la lista con la cruceta del propio mando de P2: **A** cambia la acción elegida y **B** vuelve atrás. **Esc** o **Start** cancelan un cambio. Si el botón ya tenía otra acción, las dos se intercambian. La última fila, **Restablecer botones**, vuelve a la distribución de siempre.
-- La asignación se guarda con el resto de preferencias y solo afecta al mando de P2: el de P1 sigue con los botones del juego. La palanca izquierda sigue moviendo a P2.
-- **P2 apunta y mueve la cámara.** Con la palanca derecha de su mando, o con sus nuevas teclas de apuntar (por defecto **Num 8 4 5 6**), P2 hace lo mismo que P1 en el juego original. En pantalla dividida mueve su propia vista y apunta la linterna cuando la lleva. En cámara compartida solo apunta la linterna: la cámara sigue a P1 como siempre.
-- El apuntado y la cámara de P2 solo funcionan cuando P2 juega como Mono. Con **Jugar como Six** no tienen efecto.
-- Las cuatro teclas de apuntar aparecen en **Multijugador → 5** y se pueden cambiar como las demás. Si tus preferencias ya usaban alguna de esas teclas para otra acción, esa se conserva y la de apuntar toma otra libre.
-
-
-
-Parche sobre la v0.8.1 Alpha con los logros propios del mod y las mejoras de cámara y controles que tenía preparadas.
+Sucede a la v0.8.1 Alpha. Trae los logros propios del mod, un arma para cada jugador, elevadores que esperan a los dos, más controles para P2 y mejoras de cámara.
 
 ## Logros
 
@@ -35,9 +10,31 @@ Parche sobre la v0.8.1 Alpha con los logros propios del mod y las mejoras de cá
 - Los recorridos largos (sin morir, sin teletransporte, contrarreloj) se guardan en `achievement_runs.ini`, así que puedes cerrar el juego y seguir. Empezar una partida nueva los reinicia.
 - El progreso se guarda en `achievements.ini`. Al desbloquear uno sale un aviso en pantalla.
 
-## Controles
+## Armas
 
-- **P2 ya puede barrerse.** Corre y pulsa agacharse (**P** en el teclado, **LT** en el mando) para deslizarte como P1. Requiere la DLL nativa recompilada.
+- **Un arma para cada jugador.** Cada arma que el juego deja en el suelo (hachas, martillos, tuberías, palos…) aparece duplicada a su lado, con la misma forma y los mismos ajustes, para que cada jugador pueda coger la suya. El mod las encuentra todas por su componente de arma al cargar cada zona, sin una lista arma por arma.
+- Si un jugador gasta o rompe su copia, no vuelve a aparecer hasta el siguiente punto de control. Tras un punto de control, si el juego devuelve el arma a un jugador, el otro recibe la suya a su lado.
+- Las hachas de la Torre que forman parte de sus escenas siguen siendo únicas.
+- En el combate de la Torre, si solo P2 lleva un arma, la Six monstruosa va a por P2.
+- El sonido del arma, también al arrastrarla, sale de donde está quien la lleva.
+- Con la Six del juego, Six no sabe golpear: si P2 pulsa usar objeto con un arma en la mano, la suelta y aparece «Six se niega a usar el arma».
+
+## Elevadores
+
+- **Los elevadores esperan a los dos jugadores.** Si un elevador que arranca solo al subirte se pone en marcha con un solo jugador encima, se queda quieto con el aviso «Esperando al otro jugador en el elevador» y sigue en cuanto el otro jugador se sube. Si el otro está lejos, puede usar el teletransporte para reunirse.
+- Funciona con cualquier plataforma que estaba quieta, tenía a un jugador encima y empieza a subir o bajar sola. Las balsas y lo que se mueve de lado, los objetos con físicas y los viajes que empezaron con los dos a bordo no se tocan.
+- Reconoce directamente los elevadores del juego (como el del aula de la Escuela): cuenta como dentro a quien está en la cabina y frena la cabina si empieza a subir o bajar con uno solo. Las puertas que se deslizan no cuentan como arranque.
+- Si los dos jugadores se alejan mucho, el elevador sigue su camino. Si algún elevador no se puede detener, el mod lo deja ir y lo anota en el registro.
+
+## Controles de P2
+
+- **Multijugador → 5 · Controles del jugador 2** reúne el teclado y el mando de P2. Si P2 tiene un mando asignado en **Multijugador → 7**, la página muestra sus botones; si no, sus teclas. La opción indica a la derecha si P2 usa **Mando** o **Teclado**.
+- **Los botones del mando de P2 se pueden cambiar.** Elige la acción y pulsa el botón nuevo en el mando de P2. Se puede recorrer la lista con la cruceta del propio mando de P2: **A** cambia la acción elegida y **B** vuelve atrás. **Esc** o **Start** cancelan un cambio. Si el botón ya tenía otra acción, las dos se intercambian. La última fila, **Restablecer botones**, vuelve a la distribución de siempre.
+- La asignación se guarda con el resto de preferencias y solo afecta al mando de P2: el de P1 sigue con los botones del juego. La palanca izquierda sigue moviendo a P2.
+- **P2 apunta y mueve la cámara.** Con la palanca derecha de su mando, o con sus nuevas teclas de apuntar (por defecto **Num 8 4 5 6**), P2 hace lo mismo que P1 en el juego original. En pantalla dividida mueve su propia vista y apunta la linterna cuando la lleva. En cámara compartida solo apunta la linterna: la cámara sigue a P1 como siempre.
+- El apuntado y la cámara de P2 solo funcionan cuando P2 juega como Mono. Con **Jugar como Six** no tienen efecto.
+- Las cuatro teclas de apuntar aparecen en **Multijugador → 5** y se pueden cambiar como las demás. Si tus preferencias ya usaban alguna de esas teclas para otra acción, esa se conserva y la de apuntar toma otra libre.
+- **P2 ya puede barrerse.** Corre y pulsa agacharse (**P** en el teclado, **LT** en el mando) para deslizarte como P1.
 
 ## Cámara
 

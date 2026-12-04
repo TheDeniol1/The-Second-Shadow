@@ -46,7 +46,7 @@ assert(not ok,'duplicate ids are rejected')
 local real=Registry.new({path=nil})
 local eyes=real.byId.ojos_de_mas
 assert(#real.defs==15 and eyes and eyes.hidden and eyes.unique and eyes.coop and real:target(eyes)==18,
- 'v0.8.2 ships the 15 own achievements, with the hidden Glitching Remains one counting all 18')
+ 'v0.9.0 ships the 15 own achievements, with the hidden Glitching Remains one counting all 18')
 for _,row in ipairs(real:rows('es'))do
  if row.id=='ojos_de_mas' then assert(row.title=='Logro oculto','the hidden achievement stays secret until unlocked') end
 end

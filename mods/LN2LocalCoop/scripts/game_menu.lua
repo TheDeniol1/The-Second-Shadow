@@ -72,7 +72,7 @@ function M.new(o)
  -- Botones que se añaden a cada menú, en orden. Sin opciones: solo Logros (compatibilidad).
  self.entries={}
  if o.multiplayer then self.entries[#self.entries+1]={key='multiplayer',action='multiplayer',anchor=function() return MULTIPLAYER_ANCHOR end} end
- -- Desde la v0.8.2 los logros se abren desde el menú Multijugador; el botón propio
+ -- Desde la v0.9.0 los logros se abren desde el menú Multijugador; el botón propio
  -- en el menú del juego solo se añade con achievementsButton=true.
  if o.achievements~=false and o.achievementsButton then self.entries[#self.entries+1]={key='button',action='open',anchor=function(cls) return HOSTS[cls] end} end
  self.registry=o.registry or Registry.new({path=o.root and (o.root..'achievements.ini'),log=self.log,
@@ -431,11 +431,6 @@ function M:watchMenus()
    pcall(function() full=o:GetFullName() end)
    if not full:find('Default__',1,true) then self.log('Menú del juego visto: '..cls..' | '..full) end
    if self.o.seen then pcall(self.o.seen,cls,full,o) end
-  end
-  if cls and not HOSTS[cls] and self.seenClasses[cls]==true then
-   self.seenClasses[cls]='dumped'
-   self.probe=self.probe or {}
-   self.probe[#self.probe+1]={menu=o,cls=cls,at=os.clock()}
   end
   if not (cls and HOSTS[cls]) then return end
   local name=''
@@ -953,36 +948,8 @@ function M:act(action,pc)
  end
 end
 
--- Vuelca el árbol de widgets de un menú del juego al registro (solo diagnóstico).
-function M:dumpTree(menu,cls)
- local lines={}
- local function walk(w,depth)
-  if not self.live(w) or depth>8 or #lines>200 then return end
-  local name,wc='?','?'
-  pcall(function() name=w:GetFName():ToString() end)
-  wc=className(w) or '?'
-  local text=''
-  pcall(function() text=' "'..w:GetText():ToString()..'"' end)
-  lines[#lines+1]=string.rep('  ',depth)..wc..' '..name..text
-  local okC,count=pcall(function() return w:GetChildrenCount() end)
-  if okC and count then for i=0,count-1 do walk(w:GetChildAt(i),depth+1) end end
-  local okContent,content=pcall(function() return w:GetContent() end)
-  if okContent and self.live(content) then walk(content,depth+1) end
- end
- pcall(function() walk(menu.WidgetTree.RootWidget,0) end)
- self.log('Árbol de '..cls..':\n'..table.concat(lines,'\n'))
-end
-
 function M:tick(pc,dt)
  local state=self.state
- if self.probe then
-  local keep={}
-  for _,p in ipairs(self.probe)do
-   if self.live(p.menu) and shown(p.menu) and os.clock()-p.at>1 then pcall(self.dumpTree,self,p.menu,p.cls)
-   elseif self.live(p.menu) and os.clock()-p.at<30 then keep[#keep+1]=p end
-  end
-  self.probe=#keep>0 and keep or nil
- end
  -- Menús nuevos pendientes de recibir el botón (respaldo si el hook OnSetupMenu no llega).
  if self.pending then
   local keep={}

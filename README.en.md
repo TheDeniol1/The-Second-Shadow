@@ -4,7 +4,7 @@
 
 I'm **TheDalex**, and this is my mod for playing **Little Nightmares II in local co-op**. Two people sit at the same PC and play the campaign together, either as two Monos or with the second player controlling **Six**, which is how I recommend playing it.
 
-**v0.8.2 Alpha · Windows x64 · original Steam edition · MIT**
+**v0.9.0 Alpha · Windows x64 · original Steam edition · MIT**
 
 This is still an alpha. I have tested the full Wilderness chapter in co-op, the start of the School with a bully head for each player, keyboard and gamepad controls, and that settings are saved. The rest of the campaign is still being tested. [Known bugs](docs/PENDIENTES.md) (Spanish).
 
@@ -48,7 +48,7 @@ Little Nightmares II has no Remote Play Together on Steam, but you can start it 
 
 You need the **original Steam edition of Little Nightmares II**. UE4SS is already inside the ZIP, so there is nothing else to download. Only the original Steam edition has been verified so far; the Enhanced Edition and others are still untested. [Exact compatibility](docs/compatibilidad.json).
 
-From the release assets, download **`The-Second-Shadow-v0.8.2-alpha.zip`** (not the automatic *Source code* ZIP). [Releases](https://github.com/TheDeniol1/The-Second-Shadow/releases).
+From the release assets, download **`The-Second-Shadow-v0.9.0-alpha.zip`** (not the automatic *Source code* ZIP). [Releases](https://github.com/TheDeniol1/The-Second-Shadow/releases).
 
 1. Close the game. In Steam, right-click **Little Nightmares II → Manage → Browse local files**.
 2. Open the ZIP and drag the **Helios** folder into that window. If Windows asks, choose **Replace**.

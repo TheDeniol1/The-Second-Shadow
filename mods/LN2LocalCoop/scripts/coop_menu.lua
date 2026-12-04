@@ -1,4 +1,4 @@
-local M={name='The Second Shadow',version='v0.8.2 Alpha'}
+local M={name='The Second Shadow',version='v0.9.0 Alpha'}
 local Bindings=require('coop_bindings')
 local PadBindings=require('coop_padbindings')
 local Locale=require('coop_locale')
