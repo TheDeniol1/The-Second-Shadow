@@ -23,6 +23,8 @@ P1 usa los controles habituales del juego. P2 tiene estas asignaciones de teclad
 
 P1 ofrece la mano con **F1** e impulsa con **F3**.
 
+Con mando, P2 se mueve con la palanca izquierda y usa por defecto **A** saltar, **RT** agarrar, **LT** agacharse, **X** correr, **Y** usar o lanzar, **B** linterna o control remoto, **arriba en la cruceta** gritar y **LB** ofrecer la mano. Los botones se pueden cambiar en **Multijugador → 5**.
+
 ## Menú Multijugador
 
 | Opción | Función |
@@ -31,7 +33,7 @@ P1 ofrece la mano con **F1** e impulsa con **F3**.
 | **2** | Elegir el modo de cámara. |
 | **3** | Elegir el sombrero de P2 en la pantalla de sombreros del juego. Lo elegido es para P2 y P1 conserva el suyo. Si no cambias nada, P2 mantiene su elección (por defecto, seguir a P1). |
 | **4** | Abrir Extras. **1** indicador de estado, **2** agarre en el aire al ofrecer la mano, **3** impulso de compañero, **4** Eventos de P2, **5 · Jugar como Six** (solo desde el menú principal del juego) y **6 · Idioma**. |
-| **5** | Reasignar el teclado de P2. Selecciona la acción con las flechas, pulsa **Enter** y luego la tecla nueva. **Esc** cancela la captura. |
+| **5** | **Controles del jugador 2.** Si P2 tiene un mando asignado (opción **7**), cambias sus botones; si no, sus teclas. Selecciona la acción, pulsa **Enter** (o **A** en el mando de P2) y luego la tecla o el botón nuevo. **Esc** cancela; en el mando, también **Start**. Si eliges un botón que ya tenía otra acción, se intercambian. **Restablecer botones** vuelve a los del mando por defecto. |
 | **6** | Reasignar las teclas de teletransporte y activar o desactivar el efecto de televisión. |
 | **7** | Asignar un mando a P1, a P2 o uno a cada jugador. |
 | **8** | Activar o desactivar la separación peligrosa. |

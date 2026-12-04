@@ -269,6 +269,23 @@ local languages={en={
  ["Esperando al otro jugador en el elevador"]="Waiting for the other player on the elevator",
  ["Six se niega a usar el arma"]="Six refuses to use the weapon",
  ["Ayuda de la mano: pulsa F1 / F2 o LB para retirarla"]="Hand assist: press F1 / F2 or LB to withdraw",
+ ["Mando"]="Controller",
+ ["Teclado"]="Keyboard",
+ ["Ofrecer la mano"]="Offer a hand",
+ ["Restablecer botones"]="Reset buttons",
+ ["Botones predeterminados"]="Default buttons restored",
+ ["Botón no reconocido"]="Button not recognized",
+ ["Pulsa el nuevo botón en el mando del jugador 2; Esc o Start cancela"]="Press the new button on Player 2's controller. Esc or Start cancels.",
+ ["El mando del jugador 2 no está conectado"]="Player 2's controller is not connected",
+ ["Mando del jugador 2 (canal %d) · palanca izquierda para moverse"]="Player 2 controller (slot %d) · left stick to move",
+ ["Cruceta arriba"]="D-pad Up",
+ ["Cruceta abajo"]="D-pad Down",
+ ["Cruceta izquierda"]="D-pad Left",
+ ["Cruceta derecha"]="D-pad Right",
+ ["%s  saltar     %s  agarrar     %s  agacharse"]="%s  jump     %s  grab     %s  crouch",
+ ["%s  correr    %s  usar o lanzar    %s  linterna / control remoto"]="%s  sprint    %s  use or throw    %s  flashlight / remote",
+ ["%s  gritar / llamar     %s  ofrecer la mano"]="%s  shout / call     %s  offer a hand",
+ ["Cambia los botones en Controles del jugador 2."]="Change the buttons in Player 2 controls.",
 }}
 
 function M.text(language,message,...)

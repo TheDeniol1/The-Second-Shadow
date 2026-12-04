@@ -33,7 +33,7 @@ Several story moments were also changed so P2 takes part: arriving through the T
 
 **Achievements.** **Multiplayer → 9** has 15 achievements of the mod's own to earn in co-op, some of them hidden, next to your Steam achievements.
 
-The menu is in English and Spanish (**Multiplayer → 4 → 6 · Language**). You can rebind P2's keys, give P2 hats when playing with two Monos, and your settings are kept between sessions.
+The menu is in English and Spanish (**Multiplayer → 4 → 6 · Language**). You can rebind P2's keys or controller buttons, give P2 hats when playing with two Monos, and your settings are kept between sessions.
 
 ## Coming next
 

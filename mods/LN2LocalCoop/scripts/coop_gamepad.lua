@@ -34,6 +34,7 @@ local function readDevice(read,slot)
   sneak=left>30, grab=right>30, assist=(buttons & 0x0100)~=0, call=(buttons & 0x0001)~=0,
   neutral=moveX==0 and moveY==0 and buttons==0 and left<=30 and right<=30
    and cameraX*cameraX+cameraY*cameraY<=8689*8689,
+  raw={buttons=buttons,left=left,right=right},
  }
 end
 
@@ -119,9 +120,30 @@ function Pad:update(now, inCoop, hasSecond, foreground)
  end
 end
 
+-- Canal del mando que tendrá P2 según la asignación, aunque el cooperativo
+-- todavía no lo haya desviado. nil: P2 juega con el teclado.
+function Pad:p2Slot()
+ if not self.read then return nil end
+ if self.owner==2 then return self.slot end
+ if self.owner==3 then
+  if self.secondSlot and self.devices[self.secondSlot] then return self.secondSlot end
+  return firstConnected(self.devices,1)
+ end
+end
+function Pad:raw(slot)
+ local sample=slot and self.devices[slot]
+ return sample and sample.raw
+end
+
 function Pad:forRole(role)
  if role==1 then return self.devices[self.primarySlot] end
- return self.devices[self.secondSlot]
+ local sample=self.devices[self.secondSlot]
+ -- Los botones de P2 siguen su propia asignación (coop_padbindings.lua).
+ if sample and self.bindings and sample.raw then
+  sample.mapped=sample.mapped or self.bindings:map(sample.raw,sample)
+  return sample.mapped
+ end
+ return sample
 end
 
 function Pad:input()
