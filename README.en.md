@@ -73,7 +73,7 @@ Updating works the same way and keeps your settings. All keys and options are in
 | Boost partner | **F4** |
 | Offer a hand | **F2** |
 
-On a gamepad P2 uses: left stick move, **A** jump, **RT** grab, **LT** crouch, **X** run, **Y** use/throw, **B** flashlight/remote, **LB** offer a hand, **D-pad up** call, right stick aim the flashlight (and move P2's own camera in split screen). Gamepads exposed as Xbox controllers through Steam Input are supported. Assign gamepads in **Multiplayer → 7**.
+On a gamepad P2 uses: left stick move, **A** jump, **RT** grab, **LT** crouch, **X** run, **Y** use/throw, **B** flashlight/remote, **LB** offer a hand, **D-pad up** call, right stick aim the flashlight (and move P2's own camera in split screen). Aiming and the camera only work when P2 plays as Mono, not as Six. Gamepads exposed as Xbox controllers through Steam Input are supported. Assign gamepads in **Multiplayer → 7**.
 
 ## Reporting a bug
 

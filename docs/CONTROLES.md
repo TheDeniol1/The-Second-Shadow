@@ -24,7 +24,7 @@ P1 usa los controles habituales del juego. P2 tiene estas asignaciones de teclad
 
 P1 ofrece la mano con **F1** e impulsa con **F3**.
 
-Con mando, P2 se mueve con la palanca izquierda y usa por defecto **A** saltar, **RT** agarrar, **LT** agacharse, **X** correr, **Y** usar o lanzar, **B** linterna o control remoto, **arriba en la cruceta** gritar y **LB** ofrecer la mano. La **palanca derecha** apunta la linterna y mueve su cámara, igual que la de P1 en el juego original. Los botones se pueden cambiar en **Multijugador → 5**.
+Con mando, P2 se mueve con la palanca izquierda y usa por defecto **A** saltar, **RT** agarrar, **LT** agacharse, **X** correr, **Y** usar o lanzar, **B** linterna o control remoto, **arriba en la cruceta** gritar y **LB** ofrecer la mano. La **palanca derecha** apunta la linterna y mueve su cámara, igual que la de P1 en el juego original (solo con P2 como Mono, no con Six). Los botones se pueden cambiar en **Multijugador → 5**.
 
 ## Menú Multijugador
 
@@ -59,7 +59,7 @@ En algunas escenas el juego mueve a Six por su cuenta; P2 recupera el control al
 - **Multijugador → 2 → 5 · Llenar pantalla.** Quita las barras negras de cada vista en ambas orientaciones. En la horizontal se conserva la altura original de la cámara y se ve más escena a los lados, sin zoom. Al desactivarlo se recupera el encuadre original. El modo de cámara y esta opción se guardan.
 - **Multijugador → 2 → 6 · Encuadre original.** Sí o No. Con Sí, el mod no toca la cámara y queda la del juego tal cual; las opciones 1 a 5 se desactivan. La flecha que señala al compañero fuera de cuadro sigue activa.
 
-P2 apunta y mueve la cámara como P1 en el juego original: con la **palanca derecha** del mando o sus teclas de apuntar (por defecto **Num 8 4 5 6**; con el preset del teclado numérico, **Inicio**, **Fin**, **Supr** y **Av Pág**). En pantalla dividida mueve su propia vista y, si lleva la linterna, la apunta. En cámara compartida solo apunta la linterna: la cámara sigue siendo la de P1 y P2 no la mueve.
+P2 apunta y mueve la cámara como P1 en el juego original: con la **palanca derecha** del mando o sus teclas de apuntar (por defecto **Num 8 4 5 6**; con el preset del teclado numérico, **Inicio**, **Fin**, **Supr** y **Av Pág**). En pantalla dividida mueve su propia vista y, si lleva la linterna, la apunta. En cámara compartida solo apunta la linterna: la cámara sigue siendo la de P1 y P2 no la mueve. Esto solo funciona cuando P2 juega como Mono; con **Jugar como Six**, el stick derecho y las teclas de apuntar no hacen nada.
 
 En cámara compartida, una flecha señala a cualquiera que quede fuera del cuadro. Si la separación peligrosa está activa, una ausencia prolongada causa distorsión, interferencia y latidos, y puede reiniciar el checkpoint. El efecto se pausa en pantalla dividida.
 
