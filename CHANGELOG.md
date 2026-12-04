@@ -2,6 +2,7 @@
 
 ## Cámara
 
+- **Cámara compartida estable más suave.** Empieza a abrirse cuando el jugador más lejano pasa de más o menos el 65% del encuadre, en lugar del 83%, y sigue una curva suave. Si P2 sale de la zona de cámara o se oculta, el encuadre vuelve poco a poco en lugar de cortar de golpe.
 - **Llenar pantalla en dividida horizontal.** Ya no hace zoom ni deja fuera de cuadro lo que hay arriba y abajo. Cada vista conserva la altura original de la cámara y el espacio extra de los lados muestra más escena. La dividida vertical se queda igual.
 
 # v0.8.1 Alpha
