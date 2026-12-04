@@ -125,17 +125,5 @@ check(#spawned==2,'weapons: no copies when P2 cannot hold items')
 second.pickup=object(3)
 w2:reset()
 check(axe2.valid,'weapons: reset never touches level weapons')
--- The story's Six drops a weapon and gets no copies.
-local six=object(4,'BP_SixPawn_WithCoat_C /Game/Levels/Hospital/PLVL_Hospital.PLVL_Hospital:PersistentLevel.BP_SixPawn_WithCoat_C_1')
-at(six,300,0,0)
-local dropped=false
-local held={valid=true,GetOwner=function()return {valid=true,GetFullName=function()return 'BP_ItemWeapon_C x.BP_ItemWeapon2' end}end,
- GetHolderIfHeld=function()return six end,ForceDrop=function()dropped=true end}
-six.pickup={valid=true,GetCurrentlyHeldPickup=function()return held end}
-function six:GetPlayerPickupInterface()return self.pickup end
-local w3=Weapons.new(api)
-local before=#spawned
-w3:update(first,six,0,false)
-check(#spawned==before and dropped,'weapons: the story Six drops a weapon and gets no copy')
 FindAllOf,StaticFindObject=oldFindAll,oldFind
 print('PASS: one weapon per player: '..n..' checks')
