@@ -79,7 +79,12 @@ end
 -- s: now, first, second, paused. first/second are nil whenever the pair is not playable.
 function L:update(s)
  local api=self.api
- if not s or not s.first or not s.second then self:reset('pareja no disponible');return false end
+ local watching=s and s.first and s.second and true or false
+ if watching~=self.watching then
+  self.watching=watching
+  self.api.log('Elevador: vigilancia '..(watching and 'activa' or 'en espera (pareja no disponible)'))
+ end
+ if not watching then self:reset('pareja no disponible');return false end
  if s.paused then return self.held~=nil end
  local now=s.now
  self:watchScenes(now)
@@ -165,7 +170,12 @@ function L:watchCars(s,keys,now,bases)
  local api=self.api
  if not api.elevators then return false end
  local seen={}
- for _,actor in ipairs(api.elevators() or {})do
+ local list=api.elevators() or {}
+ if #list~=self.carCount then
+  self.carCount=#list
+  api.log('Elevador: '..#list..' elevador(es) del juego cargados')
+ end
+ for _,actor in ipairs(list)do
   local key=api.key(actor)
   seen[key]=true
   local car=self.cars[key]
@@ -176,7 +186,9 @@ function L:watchCars(s,keys,now,bases)
    for _,part in ipairs(api.parts(actor) or {})do
     car.parts[api.key(part)]=part;count=count+1
    end
-   api.log('Elevador: '..car.name..' encontrado con '..count..' piezas')
+   local ok,box=pcall(api.bounds,car.actor)
+   local size=ok and box and string.format(' | caja %.0fx%.0fx%.0f',box.extent.X*2,box.extent.Y*2,box.extent.Z*2) or ''
+   api.log('Elevador: '..car.name..' encontrado con '..count..' piezas'..size)
   end
   local inside={self:inside(car,s.first,keys[1]),self:inside(car,s.second,keys[2])}
   for i=1,2 do

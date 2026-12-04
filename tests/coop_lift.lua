@@ -105,7 +105,8 @@ do
   return l:update({now=t,first=p,second=q})
  end
  for _=1,10 do tick()end
- check(lg[1]:find('encontrado con 2 piezas',1,true),'elevator actor found with its parts')
+ local function logged(t)for _,line in ipairs(lg)do if line:find(t,1,true)then return true end end end
+ check(logged('vigilancia activa')and logged('1 elevador(es)')and logged('encontrado con 2 piezas'),'watching, count and parts are logged')
  for _=1,10 do check(not tick(nil,3),'sliding doors never hold the elevator')end
  for _=1,10 do tick()end
  check(tick(2)and frozenCar and l.held.car,'cabin rising with only P1 inside is held')
