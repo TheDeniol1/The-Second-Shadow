@@ -302,6 +302,8 @@ function UI:sync(pc,state,preset,first,second)
   local pad=state.gamepad or {}
   signature=table.concat({'menu',state.menuPage or 'home',state.cameraMode or 1,tostring(state.fillScreen),tostring(state.cameraOriginal),
    state.controls and state.controls.revision or 0,tp.controls and tp.controls.revision or 0,
+   state.padControls and state.padControls.revision or 0,tostring(state.controlsPad),tostring(state.controlsSlot),
+   tostring(pad.p2Slot and pad:p2Slot()),tostring(pad.secondSlot),
    tostring(tp.effects),tp.notice or '',tp.flashFrame or '',pad.owner or 1,tostring(pad.slot),tostring(pad.routed),
    state.hats and state.hats.revision or 0,tostring(state.separation.enabled),state.status,tostring(state.enabled),
    preset.name,tostring(state.showStatus),tostring(state.airRescue),tostring(state.jumpAssist),tostring(state.eventRedirect),

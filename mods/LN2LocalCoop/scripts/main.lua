@@ -1200,6 +1200,12 @@ LoopInGameThreadWithDelay(16,safe(function()
   state.controlsSlot=padSlot
   local config=state.menuPage=='controls'and (state.controlsPad and padControls or controls) or state.menuPage=='teleport'and tpControls
   if state.menu and config and fg then
+   -- La fila bajo el mouse queda elegida al momento, como en las demás páginas.
+   local hover=state.menuHover
+   if type(hover)=='number' and not config.capture and hover<=(config.rowCount and config:rowCount() or #config.actions)
+    and config.selected~=hover then
+    config.selected=hover;config.revision=config.revision+1
+   end
    local function keyDown(name)
     if name=='LeftMouseButton' and (state.menuHover=='back' or state.menuHover=='close') then return false end
     return menuKey(pc,name,config.capture~=nil)
