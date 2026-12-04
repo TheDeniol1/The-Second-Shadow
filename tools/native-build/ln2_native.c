@@ -766,6 +766,9 @@ typedef void (*CameraUpdate)(void*,float);
 static void *volatile *camera_update_slot;
 static uintptr_t first_view,second_view,dollhouse_class,zoom_tracks[2];
 static float zoom_request,zoom_applied,original_fov,applied_fov,applied_time;
+/* Shared framing: world offset added to P1's displayed POV location (0x1a20) on follow cameras. */
+static float offset_request[3],offset_original[3],offset_applied[3],offset_time;
+static int offset_active;
 static int camera_mode;
 static int fill_split_view;
 static float fill_aspect;
@@ -970,6 +973,16 @@ static void restore_fov(void){
  zoom_applied=0;
 }
 
+static void restore_offset(void){
+ if(offset_active && readable(first_view,0x1a3c)){
+  float *location=(float*)(first_view+0x1a20);
+  if(*(uintptr_t*)(first_view+0x218)==primary && *(float*)(first_view+0x1a10)==offset_time &&
+     location[0]==offset_applied[0] && location[1]==offset_applied[1] && location[2]==offset_applied[2])
+   for(int i=0;i<3;i++)location[i]=offset_original[i];
+ }
+ offset_active=0;
+}
+
 static void camera_update(void *camera,float delta){
  CameraUpdate update=(CameraUpdate)(game+0x52a750);
  if(GetCurrentThreadId()!=game_thread || !second_view){
@@ -989,16 +1002,29 @@ static void camera_update(void *camera,float delta){
   update(camera,delta);return;
  }
  restore_fov();
+ restore_offset();
  restore_aspect(&aspect_overrides[0]);
  update(camera,delta);
  apply_aspect(view,0);
- if(zoom_request<=0 || !owns_second())return;
+ int shift=offset_request[0]!=0 || offset_request[1]!=0 || offset_request[2]!=0;
+ if((zoom_request<=0 && !shift) || !owns_second())return;
  uintptr_t tracks[2];
  int count=camera_tracks(view,tracks);
  int continuous=0;
  for(int i=0;i<count;i++)
   if(tracks[i]==zoom_tracks[0] || tracks[i]==zoom_tracks[1])continuous=1;
  if(!continuous)return;
+ if(shift){
+  float *location=(float*)(view+0x1a20);
+  for(int i=0;i<3;i++){
+   offset_original[i]=location[i];
+   location[i]+=offset_request[i];
+   offset_applied[i]=location[i];
+  }
+  offset_time=*(float*)(view+0x1a10);
+  offset_active=1;
+ }
+ if(zoom_request<=0)return;
  float fov=*(float*)(view+0x1a38);
  if(!(fov>20 && fov<80))return;
  const double half_rad=0.008726646259971648;
@@ -1028,8 +1054,10 @@ static int shared_camera(lua_State *L){
  if(!enabled){
   restore_aspect(&aspect_overrides[0]);restore_aspect(&aspect_overrides[1]);
   restore_fov();
+  restore_offset();
   first_view=second_view=dollhouse_class=zoom_tracks[0]=zoom_tracks[1]=0;
   zoom_request=0;
+  offset_request[0]=offset_request[1]=offset_request[2]=0;
   camera_mode=0;
   clear_split_actors();
   if(camera_update_slot && replace_camera_update(camera_update_slot,(void*)camera_update,game+0x52a750))
@@ -1088,6 +1116,22 @@ static int camera_zoom(lua_State *L){
  zoom_tracks[0]=track;
  zoom_tracks[1]=blend;
  if(zoom_request==0)restore_fov();
+ if(!track){offset_request[0]=offset_request[1]=offset_request[2]=0;restore_offset();}
+ return 0;
+}
+
+/* Offset (world units) for the shared framing; applies on the tracks last given to camera_zoom. */
+static int camera_offset(lua_State *L){
+ float value[3];
+ for(int i=0;i<3;i++){
+  int valid=0;double v=tonum(L,i+1,&valid);
+  if(!valid || !(v>-1000 && v<1000))return luaerr(L,"Invalid shared camera offset");
+  value[i]=(float)v;
+ }
+ if(GetCurrentThreadId()!=game_thread)return 0;
+ if(!zoom_tracks[0])value[0]=value[1]=value[2]=0;
+ for(int i=0;i<3;i++)offset_request[i]=value[i];
+ if(!value[0] && !value[1] && !value[2])restore_offset();
  return 0;
 }
 
@@ -1270,6 +1314,7 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  field(L,"camera_tracks",camera_track);
  field(L,"split_camera_scan",split_camera_scan);
  field(L,"camera_zoom",camera_zoom);
+ field(L,"camera_offset",camera_offset);
  field(L,"camera_fill",camera_fill);
  field(L,"gadget",gadget);
  field(L,"raw_move",raw_move);field(L,"key_ids",key_ids);

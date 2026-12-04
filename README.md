@@ -23,7 +23,7 @@ Hay dos cosas que vale la pena probar en cuanto entren a jugar.
 - **Ofrecer la mano.** Pulsa una vez **F1** si eres P1, **F2** si eres P2 o **LB** si juegas con mando. Si tu compañero está colgado de un borde o cae por delante de ti y está a tu alcance, lo agarras y lo subes en automático. Si vuelves a pulsar, bajas la mano.
 - **Dar un impulso.** Actívalo primero en **Multijugador → 4 → 3**. Pulsa **F3** si eres P1 o **F4** si eres P2 para agacharte. Tu compañero se acerca por delante, pulsa agarrar y sale disparado hacia arriba.
 
-Pueden jugar con un teclado compartido, con teclado y mando o con dos mandos. En el menú pueden elegir entre la cámara compartida original o la estable, o dividir la pantalla en horizontal o vertical. También hay una opción para llenar la pantalla.
+Pueden jugar con un teclado compartido, con teclado y mando o con dos mandos. En el menú pueden elegir la cámara compartida estable, el encuadre compartido que enfoca a los dos, o dividir la pantalla en horizontal o vertical. También hay opciones para llenar la pantalla o dejar el encuadre original del juego.
 
 Si pierdes de vista al otro, puedes gritar para llamarlo. Sale un aviso en pantalla y, si está fuera de cuadro, una flecha te indica dónde está. También están **F9** y **F10** para teletransportarse entre jugadores con efecto de tele.
 

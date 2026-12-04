@@ -2,6 +2,8 @@
 
 ## Cámara
 
+- **Encuadre compartido** (Multijugador → 2 → 2) sustituye a «Compartida original». Enfoca a ambos jugadores: la cámara se desplaza con suavidad hacia el punto entre los dos y abre el encuadre si hace falta.
+- **Encuadre original** (Multijugador → 2 → 6) es ahora un Sí/No. Con Sí queda la cámara del juego tal cual y se desactivan las demás opciones de cámara; la flecha del compañero fuera de cuadro sigue. Si tenías elegida la «Compartida original», se activa sola.
 - **Cámara compartida estable más suave.** Empieza a abrirse cuando el jugador más lejano pasa de más o menos el 65% del encuadre, en lugar del 83%, y sigue una curva suave. Si P2 sale de la zona de cámara o se oculta, el encuadre vuelve poco a poco en lugar de cortar de golpe.
 - **Llenar pantalla en dividida horizontal.** Ya no hace zoom ni deja fuera de cuadro lo que hay arriba y abajo. Cada vista conserva la altura original de la cámara y el espacio extra de los lados muestra más escena. La dividida vertical se queda igual.
 

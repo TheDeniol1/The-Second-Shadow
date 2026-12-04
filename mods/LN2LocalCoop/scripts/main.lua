@@ -147,6 +147,17 @@ end
 local separation=Separation.new(('\n'..savedPreferences):match('\nseparation=(%d)')=='1')
 state.language=('\n'..savedPreferences..'\n'):match('\nui%.language=en\r?\n') and 'en' or 'es'
 state.cameraMode=tonumber(('\n'..savedPreferences..'\n'):match('\ncamera%.mode=([1234])\r?\n')) or 1
+do
+ local original=('\n'..savedPreferences..'\n'):match('\ncamera%.original=([01])\r?\n')
+ if original then state.cameraOriginal=original=='1'
+ elseif state.cameraMode==2 then
+  -- Older preferences: mode 2 was the game's own camera. Keep it, now as the Original framing switch.
+  state.cameraOriginal,state.cameraMode=true,1
+ end
+end
+-- The mod drives the shared camera in stable (1) and shared framing (2), unless Original is on.
+local function modCamera()return not state.cameraOriginal and (state.cameraMode==1 or state.cameraMode==2)end
+camera.framing=state.cameraMode==2
 state.fillScreen=('\n'..savedPreferences..'\n'):match('\ncamera%.fill=1\r?\n')~=nil
 state.airRescue=('\n'..savedPreferences..'\n'):match('\nrescue%.air=0\r?\n')==nil
 state.jumpAssist=('\n'..savedPreferences..'\n'):match('\nrescue%.jump=0\r?\n')==nil
@@ -249,6 +260,7 @@ local function save()
   f:write('preset='..state.preset..'\nshowStatus='..(state.showStatus and '1' or '0')..'\n'..controls:serialize())
   if tpControls then f:write(tpControls:serialize()..'tp.effects='..(state.tp.effects and '1'or'0')..'\n')end
   f:write('pad.owner='..gamepad.owner..'\nseparation='..(separation.enabled and '1' or '0')..'\ncamera.mode='..state.cameraMode..'\n')
+  f:write('camera.original='..(state.cameraOriginal and '1' or '0')..'\n')
   f:write('camera.fill='..(state.fillScreen and '1' or '0')..'\n')
   f:write('ui.language='..state.language..'\n')
   f:write('rescue.air='..(state.airRescue and '1' or '0')..'\n')
@@ -326,7 +338,7 @@ local driver=Driver.new({live=live,same=same,sameWorld=world,
    nativeActions:release(nil)
    second:SetActorTickEnabled(false)
    camera:stop()
-   if native.api and state.cameraMode==1 then camera:start() end
+   if native.api and modCamera() then camera:start() end
    syncAppearance(second,pawn,first)
  end,
  park=function(pc)
@@ -648,14 +660,19 @@ local function canSelectSix(pc)
  return spawnNative:gameState(pc)==4 -- EHeliosGameState::MainMenu
   and not (live(pc.Pawn) and pc.Pawn:GetFullName():find('BP_PlayerPawn_C',1,true))
 end
-local function selectCamera(mode)
- if state.cameraMode==mode then return end
- state.cameraMode=mode
+local function applyCamera()
  camera:stop()
- if mode~=3 and mode~=4 then setSplit(p1(),false) end
- if mode==1 and state.enabled and native:ready() then camera:start() end
+ camera.framing=state.cameraMode==2
+ if state.cameraOriginal or (state.cameraMode~=3 and state.cameraMode~=4) then setSplit(p1(),false) end
+ if modCamera() and state.enabled and native:ready() then camera:start() end
  clearSeparation()
  save()
+end
+local function selectCamera(mode)
+ -- With Original framing on, the other camera options stay locked.
+ if state.cameraOriginal or state.cameraMode==mode then return end
+ state.cameraMode=mode
+ applyCamera()
 end
 local function assignGamepad(owner)
  if state.menu and state.menuPage=='gamepad' then
@@ -725,7 +742,10 @@ bind(Key.FOUR,'Four',function()
  end
 end)
 bind(Key.FIVE,'Five',function()
- if cameraMenu() then state.fillScreen=not state.fillScreen;save();return end
+ if cameraMenu() then
+  if not state.cameraOriginal then state.fillScreen=not state.fillScreen;save() end
+  return
+ end
  local pc=p1()
  if extrasMenu() then
   if canSelectSix(pc) then
@@ -739,6 +759,11 @@ bind(Key.FIVE,'Five',function()
  if homeMenu() and pc then state.menuPage='controls';controls:open(function(name)return menuDown(pc,name)end);driver:stop() end
 end)
 bind(Key.SIX,'Six',function()
+ if cameraMenu() then
+  state.cameraOriginal=not state.cameraOriginal
+  applyCamera()
+  return
+ end
  if extrasMenu() then
   state.language=state.language=='en' and 'es' or 'en'
   save()
@@ -1204,7 +1229,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  tpNative:update(now)
  state.tp.notice=teleport.notice
  state.rescueNotice=ledgeRescue:noticeText()
- local split=not cameraBlocked and (state.cameraMode==3 or state.cameraMode==4) and state.enabled and spawn.phase=='active' and not spawn.pending and not death.pending
+ local split=not cameraBlocked and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) and state.enabled and spawn.phase=='active' and not spawn.pending and not death.pending
   and pc and world(pc,driver.pc) and world(pc.Pawn,driver.pawn) and same(driver.pc.Pawn,driver.pawn)
   and live(pc.PlayerCameraManager) and live(driver.pc.PlayerCameraManager)
   and pc.Pawn:IsAlive() and driver.pawn:IsAlive() and (waitingForBoarding or not pc:IsMoveInputIgnored())
@@ -1237,7 +1262,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  end
  state.sixLocked=extrasMenu() and not canSelectSix(pc)
  local view,lost,side=ui:sync(pc,state,controls.bindings,first,second)
- camera:update(now,view)
+ camera:update(now,view,pc)
  if not(separation.enabled and view and fg and playing and not musicBox:protectsSeparation()
    and not towerAxe:protectsSeparation() and not cinematics:protectsSeparation()
    and not television:protectsSeparation()) then view=nil end

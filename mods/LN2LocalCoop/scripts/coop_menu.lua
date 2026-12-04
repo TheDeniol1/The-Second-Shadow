@@ -7,7 +7,7 @@ local off={R=.93,G=.93,B=.93,A=.24}
 local line={R=.93,G=.93,B=.93,A=.7}
 local shade={R=0,G=0,B=0,A=.62}
 local faded=dim
-local cameraModes={'Compartida estable','Compartida original','Dividida horizontal','Dividida vertical'}
+local cameraModes={'Compartida estable','Encuadre compartido','Dividida horizontal','Dividida vertical'}
 local numberKeys={'One','Two','Three','Four','Five','Six','Seven','Eight'}
 M.numberKeys=numberKeys
 -- Páginas que se recorren con arriba / abajo y se confirman con Enter o A.
@@ -27,13 +27,19 @@ function M.rows(state)
     note=online and online:tr('Juega con un amigo de Steam (en pruebas).') or 'En desarrollo'},
   }
  elseif page=='camera' then
-  local details={'Sigue al jugador 1 y amplía la vista para incluir a ambos.','La cámara tiene en cuenta a los dos jugadores.',
+  local details={'Sigue al jugador 1 y amplía la vista para incluir a ambos.','Enfoca a ambos jugadores.',
    'Jugador 1 arriba y jugador 2 abajo.','Jugador 1 a la izquierda y jugador 2 a la derecha.'}
+  local original=state.cameraOriginal
+  local locked='Desactiva Encuadre original para elegir.'
   local rows={}
   for i,name in ipairs(cameraModes)do
-   rows[i]={action=numberKeys[i],label=name,chosen=i==(state.cameraMode or 1),note=details[i]}
+   rows[i]={action=numberKeys[i],label=name,chosen=not original and i==(state.cameraMode or 1),disabled=original,
+    note=original and locked or details[i]}
   end
-  rows[5]={action='Five',label='Llenar pantalla',value=yes(state.fillScreen),note='Quita las barras negras de las dos vistas divididas.'}
+  rows[5]={action='Five',label='Llenar pantalla',value=yes(state.fillScreen),disabled=original,
+   note=original and locked or 'Quita las barras negras de las dos vistas divididas.'}
+  rows[6]={action='Six',label='Encuadre original',value=yes(original),
+   note='La cámara del juego tal cual. Desactiva las demás opciones de cámara.'}
   return rows
  elseif page=='extras' then
   local boostKey=state.controls and state.controls.bindings.boost or 'F4'
@@ -70,7 +76,7 @@ function M.rows(state)
  local padOwner=state.gamepad and state.gamepad.owner or 1
  return {
   {action='One',label='Modalidad de juego',note=state.status},
-  {action='Two',label='Cámara',value=tr(cameraModes[state.cameraMode or 1]),note=state.status},
+  {action='Two',label='Cámara',value=tr(state.cameraOriginal and 'Encuadre original' or cameraModes[state.cameraMode or 1]),note=state.status},
   {action='Three',label=state.playAsSix and 'Sombrero del jugador 2 (solo Mono)' or 'Sombrero del jugador 2',disabled=state.playAsSix,note=state.status},
   {action='Four',label='Extras',note=state.status},
   {action='Five',label='Teclado del jugador 2',note=state.status},
@@ -163,7 +169,7 @@ function M.draw(hud,w,h,state,preset,font)
    row(i,r,on)
   end
   note(selected and selected.note)
-  if page=='camera' and (state.cameraMode==3 or state.cameraMode==4) then note('La separación peligrosa se pausa en pantalla dividida.',h-118*u) end
+  if page=='camera' and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) then note('La separación peligrosa se pausa en pantalla dividida.',h-118*u) end
   if page=='gamepad' then
    text('Jugador 2: palanca izquierda para moverse y escalar.',cx,top+3.4*rowH,.72,dim,.5)
    text('A  saltar     RT  agarrar     LT  agacharse',cx,top+3.4*rowH+30*u,.66,dim,.5)
