@@ -1,6 +1,10 @@
 local C={};C.__index=C
 local maxZoom=math.tan(math.rad(40))/math.tan(math.rad(30))-1
-local openAt,closeAt=.83,.73
+-- Start opening while the farther player is still well inside the frame, and ease the lens with
+-- a smooth curve so the camera breathes instead of pushing out at the last moment.
+local openAt,closeAt=.65,.55
+local rampFrom,rampTo=.6,.95
+local openSpeed,closeSpeed=.36,.3
 
 function C.new(api,live,log)
  return setmetatable({api=api,live=live,log=log,amount=0},C)
@@ -101,24 +105,33 @@ function C:playersInVolume(actor,first,second)
 end
 
 function C:frame(now,view)
- if not view or not view.edge then self:clear();return end
  local track,applied,blend=self.api.camera_tracks()
+ -- Fixed shots and unrelated cameras keep the original lens: there is nothing to ease on them.
  if not track then self:clear();return end
- -- Measure against the original lens so opening it cannot undo its own trigger.
- local edge=view.edge*(1+applied/10000)
- if self.amount==0 and edge<openAt then self.open=false;return end
- if not self:cameraActors(track,blend,now) then self:clear();return end
- local first,second=self:playersInVolume(self.actor,view.firstLocation,view.secondLocation)
- if blend and not (first and second) then
-  local otherFirst,otherSecond=self:playersInVolume(self.otherActor,view.firstLocation,view.secondLocation)
-  first,second=first or otherFirst,second or otherSecond
- end
- if not (first and second) then self:clear();return end
- self.open=edge>=(self.open and closeAt or openAt)
- local target=self.open and maxZoom*math.min(1,math.max(0,(edge-.75)/.24)) or 0
  local dt=self.last and math.max(0,math.min(.05,now-self.last)) or 0
  self.last=now
- local amount=math.max(self.amount-dt*.36,math.min(self.amount+dt*.48,target))
+ -- Measure against the original lens so opening it cannot undo its own trigger.
+ local edge=view and view.edge and view.edge*(1+applied/10000)
+ if self.amount==0 and not (edge and edge>=openAt) then self.open=false;return end
+ -- A cut to an unrelated follow camera resets the lens; adjacent cameras keep it.
+ if not self:cameraActors(track,blend,now) then self:clear();return end
+ local target=0
+ if edge then
+  local first,second=self:playersInVolume(self.actor,view.firstLocation,view.secondLocation)
+  if blend and not (first and second) then
+   local otherFirst,otherSecond=self:playersInVolume(self.otherActor,view.firstLocation,view.secondLocation)
+   first,second=first or otherFirst,second or otherSecond
+  end
+  self.open=first and second and edge>=(self.open and closeAt or openAt) or false
+  if self.open then
+   local t=math.min(1,math.max(0,(edge-rampFrom)/(rampTo-rampFrom)))
+   target=maxZoom*t*t*(3-2*t)
+  end
+ else
+  self.open=false
+ end
+ -- Leaving the zone, hiding a player or moving inward all ease back instead of snapping.
+ local amount=math.max(self.amount-dt*closeSpeed,math.min(self.amount+dt*openSpeed,target))
  if amount>0 or self.amount>0 then self.api.camera_zoom(amount,track,blend or 0);self.amount=amount end
 end
 

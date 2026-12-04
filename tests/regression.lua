@@ -316,31 +316,41 @@ StaticFindObject=function(path)
 end
 local view={edge=1.04,firstLocation={X=0,Y=0,Z=0},secondLocation={X=80,Y=0,Z=10}}
 camera:start()
-for i=0,20 do camera:update(i*.05,view) end
+for i=0,30 do camera:update(i*.05,view) end
 check(math.abs(math.deg(2*math.atan(math.tan(math.rad(30))*(1+lastZoom)))-80)<.001,
  'near the edge, zoom opens gradually to 80 degrees from the normal 60')
 view.edge=.8
-camera:update(1.05,view)
+camera:update(1.55,view)
 check(lastZoom>0,'the measured lens expansion cannot immediately close the frame')
-view.edge=.65
-for i=22,49 do camera:update(i*.05,view) end
+view.edge=.5
+for i=32,69 do camera:update(i*.05,view) end
 check(lastZoom==0,'zoom returns smoothly after both players move inward')
 view.edge=1.05
-camera:update(2.5,view);camera:update(2.55,view)
+camera:update(3.5,view);camera:update(3.55,view)
 check(lastZoom>0,'zoom reopens after the players approach the edge')
 blend=42
 view.secondLocation.X=110
-camera:update(2.6,view)
+camera:update(3.6,view)
 check(lastZoom>0,'adding a follow camera retains zoom for players in adjacent volumes')
 track,blend=42,nil
 view.firstLocation.X=80
-camera:update(2.65,view)
+camera:update(3.65,view)
 check(lastZoom>0,'zoom continues when the adjacent follow camera takes over')
 view.secondLocation.X=280
-camera:update(2.7,view)
-check(lastZoom==0,'zoom clears when P2 enters another zone')
+local beforeLeaving=lastZoom
+camera:update(3.7,view)
+check(lastZoom>0 and lastZoom<beforeLeaving,'zoom eases back instead of snapping when P2 enters another zone')
+for i=75,99 do camera:update(i*.05,view) end
+check(lastZoom==0,'zoom finishes closing while P2 stays in another zone')
+view.secondLocation.X=80;view.edge=1.05
+camera:update(5,view);camera:update(5.05,view)
+check(lastZoom>0,'zoom reopens after P2 returns')
+view.edge=nil
+camera:update(5.1,view)
+check(lastZoom>0,'a hidden player eases the lens back instead of snapping')
+view.edge=1.05
 track=nil
-camera:update(2.75,view);camera:update(2.80,view)
+camera:update(5.15,view);camera:update(5.2,view)
 check(lastZoom==0,'a fixed shot uses the original lens')
 camera:stop()
 check(table.concat(cameraModes,',')=='1,0','shared camera is enabled and restored with the mod lifecycle')
