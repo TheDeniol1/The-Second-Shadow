@@ -44,7 +44,33 @@ remove(tmp)
 local ok=pcall(Registry.new,{defs={{id='a'},{id='a'}}})
 assert(not ok,'duplicate ids are rejected')
 local real=Registry.new({path=nil})
-assert(#real.defs==0 and next(real.byEvent)==nil,'v0.8.0 Alpha ships the mod tab empty while the achievements are in the works')
+local eyes=real.byId.ojos_de_mas
+assert(#real.defs==15 and eyes and eyes.hidden and eyes.unique and eyes.coop and real:target(eyes)==18,
+ 'v0.8.2 ships the 15 own achievements, with the hidden Glitching Remains one counting all 18')
+for _,row in ipairs(real:rows('es'))do
+ if row.id=='ojos_de_mas' then assert(row.title=='Logro oculto','the hidden achievement stays secret until unlocked') end
+end
+assert(real.byId.eco.events[1]=='coop:call','Echo counts the co-op calls of both players')
+
+-- Niños fantasma: cada referencia cuenta una vez, también tras reiniciar.
+remove(tmp)
+local kidsDefs={{id='ojos_de_mas',title={es='Ojos',en='Eyes'},desc={es='D',en='D'},
+ events={'game:FindAllPhantomKids'},target=3,unique=true,coop=true,hidden=true}}
+local function kidsRegistry() return Registry.new({defs=kidsDefs,path=tmp,io=memio,clock=function()return 7 end}) end
+local k=kidsRegistry()
+k:event('game:FindAllPhantomKids',1,{coop=true,ref='PK_Wilderness_01'})
+k:event('game:FindAllPhantomKids',1,{coop=true,ref='PK_Wilderness_01'})
+k:event('game:FindAllPhantomKids',1,{coop=false,ref='PK_School_01'})
+assert(k.progress.ojos_de_mas==1,'a repeated Glitching Remain counts once and solo catches do not count')
+k:event('game:FindAllPhantomKids',1,{coop=true,ref='PK School 02!'})
+local k2=kidsRegistry()
+assert(k2.progress.ojos_de_mas==2 and k2.refs.ojos_de_mas.PK_Wilderness_01 and k2.refs.ojos_de_mas.PKSchool02,
+ 'collected references survive a restart')
+k2:event('game:FindAllPhantomKids',1,{coop=true,ref='PK_Wilderness_01'})
+assert(not k2:isUnlocked('ojos_de_mas'),'a reloaded zone cannot repeat a remain after a restart')
+k2:event('game:FindAllPhantomKids',1,{coop=true,ref='PK_Hospital_01'})
+assert(k2:isUnlocked('ojos_de_mas') and k2:rows('es')[1].title=='Ojos','the last remain unlocks and reveals the achievement')
+remove(tmp)
 
 -- Steam: solo lectura, con textos opcionales y logros ocultos.
 local engine={
@@ -169,8 +195,21 @@ assert(mp.entries[1].anchor('WDG_PauseMenu_C')=='ButtonSettings','Multiplayer si
 assert(mp:t('multiplayer')=='Multijugador','Spanish Multiplayer label')
 mpState.language='en'
 assert(mp:t('multiplayer')=='Multiplayer','English Multiplayer label')
-local both=GameMenu.new({state=mpState,live=live,log=function()end,registry=registry(),multiplayer={}})
+local tracked=GameMenu.new({state=mpState,live=live,log=function()end,registry=registry(),multiplayer={}})
+assert(#tracked.entries==1 and tracked.entries[1].action=='multiplayer','achievements are tracked but open from Multiplayer, with no extra game-menu button')
+local both=GameMenu.new({state=mpState,live=live,log=function()end,registry=registry(),multiplayer={},achievementsButton=true})
 assert(#both.entries==2 and both.entries[2].action=='open','achievements can still be added after Multiplayer')
+-- Logros desde el menú Multijugador: al cerrar la pantalla se avisa para volver a la primera página.
+local closedCalls=0
+local fromMp=GameMenu.new({state=mpState,live=live,log=function()end,registry=registry(),achievements=false,
+ multiplayer={achievementsClosed=function() closedCalls=closedCalls+1 end,isOpen=function() return false end}})
+fromMp.openScreen=function(self) self.open=true end
+assert(fromMp:openFromMultiplayer({}) and fromMp.fromMulti,'Multiplayer opens the achievements screen')
+fromMp.open=false
+fromMp:tick({IsInputKeyDown=function() return false end},.05)
+assert(closedCalls==1 and not fromMp.fromMulti,'closing the achievements screen tells the Multiplayer menu once')
+fromMp:tick({IsInputKeyDown=function() return false end},.05)
+assert(closedCalls==1,'the close notice is not repeated')
 local pcStub={IsInputKeyDown=function() return false end,GetWorld=function() return {} end}
 mp.buildShield=function(self) self.shield={widget={},holder={SetKeyboardFocus=function()end}} return self.shield end
 mp.widgetManager=function() return nil end

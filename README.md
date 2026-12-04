@@ -4,7 +4,7 @@
 
 Soy **TheDalex** y este es mi mod para jugar **Little Nightmares II en cooperativo local**. La idea es que puedas sentarte con alguien en el mismo PC y jugar juntos. Pueden ir con dos Monos o hacer que el segundo jugador controle a Six, que es como yo te recomiendo probarlo.
 
-**v0.8.1 Alpha · Windows x64 · Edición original de Steam · MIT**
+**v0.8.2 Alpha · Windows x64 · Edición original de Steam · MIT**
 
 Sigue siendo una alpha. Ya probé el Bosque en cooperativo, el inicio de la Escuela con una cabeza de abusón para cada jugador, los controles con teclado y mando y que los ajustes se guardan. El resto de la campaña sigue en pruebas. [Fallos que tengo anotados](docs/PENDIENTES.md).
 
@@ -35,11 +35,12 @@ Los **Eventos de P2** vienen activados de entrada. El segundo jugador puede usar
 
 También hay cambios en varias partes de la historia para que P2 participe. Puede aparecer por la tele del Bosque en la intro, sentarse y despertar en los puntos de control y participar en escenas como la mesa de Six, el disparo al Cazador, la balsa, los televisores de la Ciudad Pálida, la caja de música y el puente final. En el Hospital tiene su propia linterna y en la Ciudad Pálida tiene su propio control remoto.
 
+**Logros.** En **Multijugador → 9** tienes 15 logros propios del mod para conseguir en cooperativo, algunos ocultos, junto a tus logros de Steam.
+
 El menú está en español e inglés. Puedes cambiar las teclas de P2, ponerle sombreros cuando jueguen con dos Monos y guardar tus ajustes entre partidas.
 
 ## Lo que sigue
 
-- **Logros del mod.** Llegan en la v0.9 y uno en específico va a desbloquear un final adicional.
 - **Modo en línea.** Por ahora solo aparece como «En desarrollo» en **Multijugador → 1 → 2**. [Cómo va a funcionar](docs/EN-LINEA.md). Mientras tanto ya puedes [jugar a distancia con Remote Play Together](docs/JUGAR-A-DISTANCIA.md).
 - **Correcciones.** Tengo anotados los fallos que conozco, incluidos los que pueden frenar el progreso. [Lista de pendientes](docs/PENDIENTES.md).
 
@@ -47,7 +48,7 @@ El menú está en español e inglés. Puedes cambiar las teclas de P2, ponerle s
 
 Necesitas la **edición original de Little Nightmares II en Steam**. UE4SS ya viene dentro del ZIP, así que no tienes que descargar nada más. Por ahora he verificado la edición original de Steam. La Enhanced Edition y las demás siguen pendientes de pruebas. [Compatibilidad exacta](docs/compatibilidad.json).
 
-En los archivos adjuntos de la release, baja **`The-Second-Shadow-v0.8.1-alpha.zip`**. GitHub también pone un ZIP automático llamado **Source code**, que trae los archivos fuente. [Ver las releases](https://github.com/TheDeniol1/The-Second-Shadow/releases).
+En los archivos adjuntos de la release, baja **`The-Second-Shadow-v0.8.2-alpha.zip`**. GitHub también pone un ZIP automático llamado **Source code**, que trae los archivos fuente. [Ver las releases](https://github.com/TheDeniol1/The-Second-Shadow/releases).
 
 1. Cierra el juego. En Steam, haz clic derecho en **Little Nightmares II → Administrar → Ver archivos locales**.
 2. Abre el ZIP y arrastra la carpeta **Helios** a esa ventana. Si Windows pregunta, elige **Reemplazar**.

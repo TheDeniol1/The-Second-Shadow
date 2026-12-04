@@ -3,6 +3,7 @@
 --  · Multijugador: abre el menú del cooperativo (antes F6) encima del menú del juego.
 --  · Logros (opcional): pantalla con logros de Steam (solo lectura) y de The Second Shadow.
 local Registry=require('coop_achievements')
+local Runs=require('achievement_runs')
 local M={}
 M.__index=M
 
@@ -32,9 +33,6 @@ local TEXT={
   en='Q / E or LB / RB  switch tab     Arrows  scroll     Esc  back'},
  toast={es='Logro desbloqueado: %s',en='Achievement unlocked: %s'},
  empty={es='No se pudieron leer los logros de Steam.',en='Could not read the Steam achievements.'},
- soon={es='Próximamente',en='Coming soon'},
- soonNote={es='Estamos preparando los logros propios del mod. Desbloquear uno abrirá un final adicional.',
-  en="The mod's own achievements are in the works. Unlocking one will open an additional ending."},
 }
 M.TEXT=TEXT
 
@@ -74,15 +72,18 @@ function M.new(o)
  -- Botones que se añaden a cada menú, en orden. Sin opciones: solo Logros (compatibilidad).
  self.entries={}
  if o.multiplayer then self.entries[#self.entries+1]={key='multiplayer',action='multiplayer',anchor=function() return MULTIPLAYER_ANCHOR end} end
- if o.achievements~=false then self.entries[#self.entries+1]={key='button',action='open',anchor=function(cls) return HOSTS[cls] end} end
+ -- Desde la v0.8.2 los logros se abren desde el menú Multijugador; el botón propio
+ -- en el menú del juego solo se añade con achievementsButton=true.
+ if o.achievements~=false and o.achievementsButton then self.entries[#self.entries+1]={key='button',action='open',anchor=function(cls) return HOSTS[cls] end} end
  self.registry=o.registry or Registry.new({path=o.root and (o.root..'achievements.ini'),log=self.log,
   notify=function(d) self:toast(d) end})
+ self.runs=o.runs or Runs.new({path=o.root and (o.root..'achievement_runs.ini'),log=self.log})
  return self
 end
 
 function M:lang() return self.state.language=='en' and 'en' or 'es' end
 function M:t(key) return Registry.pick(TEXT[key],self:lang()) end
-function M:ctx() return {coop=self.state.enabled==true,six=self.state.playAsSix==true} end
+function M:ctx(ref) return {coop=self.state.enabled==true,six=self.state.playAsSix==true,ref=ref} end
 
 -------------------------------------------------------------------- Steam (solo lectura)
 function M:steamSystem()
@@ -165,6 +166,18 @@ function M:steamEngine(pc)
  return engine
 end
 
+-- Deja constancia en UE4SS.log de los eventos de logro que manda el juego, para
+-- comprobar en una partida real que llegan los de cada capítulo y el del final.
+local NOTED={CompleteWilderness=true,CompleteSchool=true,CompleteHospital=true,CompletePaleCity=true,GameComplete=true}
+function M:noteGameEvent(name)
+ self.noted=self.noted or {}
+ if NOTED[name] or not self.noted[name] then
+  self.noted[name]=true
+  local ctx=self:ctx()
+  self.log('Logros: evento del juego '..tostring(name)..' (coop='..tostring(ctx.coop)..', six='..tostring(ctx.six)..')')
+ end
+end
+
 function M:hookGameAchievements()
  if self.gameHooks then return end
  self.gameHooks=true
@@ -178,9 +191,12 @@ function M:hookGameAchievements()
   local ok,err=pcall(RegisterHook,path,function(_,a,b)
    local name=nameOf(a)
    if not name then return end
-   local amount=amountOf and amountOf(b) or 1
-   local okE,errE=pcall(self.registry.event,self.registry,'game:'..name,amount,self:ctx())
+   local amount,ref=1,nil
+   if amountOf then amount,ref=amountOf(b) end
+   self:noteGameEvent(name)
+   local okE,errE=pcall(self.registry.event,self.registry,'game:'..name,amount or 1,self:ctx(ref))
    if not okE then self.log('Logros: evento '..name..' '..tostring(errE)) end
+   if Runs.CHAPTERS[name] then self:chapterDone(name) end
    self.dirtyScreen=true
   end)
   if not ok then self.log('Logros: no se pudo enganchar '..path..' '..tostring(err)) end
@@ -190,7 +206,10 @@ function M:hookGameAchievements()
   local ok,v=pcall(function() return b:get() end)
   return ok and tonumber(v) or 1
  end)
- hook('/Script/Helios.AchievementSystem:IncrementAchievementReference')
+ -- La referencia identifica qué coleccionable se recogió (cada niño fantasma tiene la suya).
+ hook('/Script/Helios.AchievementSystem:IncrementAchievementReference',function(b)
+  return 1,str(b)
+ end)
 end
 
 -------------------------------------------------------------------- Botón en el menú del juego
@@ -380,6 +399,11 @@ function M:inject(menu)
    self.hostOf[btn:GetAddress()]=menu
   end
   self.injected[key]={menu=menu,added=added,language=self:lang()}
+  -- Nueva partida reinicia los logros de capítulo y el contrarreloj como Six.
+  pcall(function()
+   local newGame=menu.ButtonNewGame
+   if self.live(newGame) then self.buttons[newGame:GetAddress()]='newgame' end
+  end)
   self.log('Menú del juego: '..#added..' botón(es) añadidos a '..cls)
  end)
  if not ok then self.log('Menú del juego: no se pudo añadir el botón a '..tostring(cls)..': '..tostring(err)) end
@@ -632,12 +656,10 @@ function M:refresh(pc)
  end
  if total==0 and self.tab=='steam' then
   s.summary:SetText(FText(self:t('empty')))
- elseif total==0 then
-  s.summary:SetText(FText(self:t('soon')))
  else
   s.summary:SetText(FText(string.format(self:t('summary'),done,total)))
  end
- s.note:SetText(FText(self:t(self.tab=='steam' and 'steamNote' or (total==0 and 'soonNote' or 'modNote'))))
+ s.note:SetText(FText(self:t(self.tab=='steam' and 'steamNote' or 'modNote')))
  for i,data in ipairs(rows)do
   local r=self:row(i)
   local status=data.unlocked and self:t('unlocked') or (data.progress or self:t('locked'))
@@ -688,6 +710,15 @@ function M:openScreen(pc)
   pcall(function() self.screen.scroll:SetScrollOffset(0) end)
  end)
  if not ok then self.log('Logros: no se pudo abrir la pantalla: '..tostring(err)) self.open=false end
+end
+
+-- Abre la pantalla de logros desde el menú Multijugador. El menú sigue abierto
+-- debajo (como con la pantalla de sombreros) y se avisa al cerrar la pantalla.
+function M:openFromMultiplayer(pc)
+ if self.multi and self.live(self.multi.host) then self.lastHost=self.multi.host end
+ self:openScreen(pc)
+ self.fromMulti=self.open
+ return self.open
 end
 
 function M:inViewport()
@@ -904,6 +935,9 @@ end
 
 function M:act(action,pc)
  if action=='multiplayer' then self:openMultiplayer(pc,self.lastHost)
+ elseif action=='newgame' then
+  self.runs:onNewGame(self.state.playAsSix==true)
+  self.log('Logros: nueva partida (como Six='..tostring(self.state.playAsSix==true)..')')
  elseif action=='open' then self:openScreen(pc)
  elseif action=='back' then self:closeScreen()
  elseif action=='tab:steam' then self.tab='steam' self:refresh(pc)
@@ -994,16 +1028,160 @@ function M:tick(pc,dt)
   end
   if self.dirtyScreen or self.shownRevision~=self.registry.revision then self:refresh(pc) end
  end
+ if self.fromMulti and not self.open then
+  self.fromMulti=nil
+  local mp=self.o.multiplayer
+  if mp and mp.achievementsClosed then mp.achievementsClosed() end
+ end
  if self.multi then self:tickMultiplayer(pc) end
  if self.o.achievements==false then return end
  -- Logros propios basados en el estado del mod.
+ self:trackCall(state.call)
  local playing=self.o.playing and self.o.playing()
  if playing and state.enabled then
   self.registry:event('coop:active',1,self:ctx())
   if state.split and dt and dt>0 and dt<5 then self.registry:event('split:seconds',dt,self:ctx()) end
  end
+ self:trackRuns(pc,dt,playing)
  self.flushTimer=(self.flushTimer or 0)+(dt or 0)
- if self.flushTimer>30 then self.flushTimer=0 self.registry:flush() end
+ if self.flushTimer>30 then self.flushTimer=0 self.registry:flush() self.runs:flush() end
+end
+
+-------------------------------------------------------------------- Logros de capítulo
+function M:fire(event,amount)
+ self.registry:event(event,amount or 1,self:ctx())
+ self.dirtyScreen=true
+end
+
+function M:chapterDone(name)
+ local ok,events=pcall(self.runs.onComplete,self.runs,name,self:ctx())
+ if not ok then self.log('Logros: capítulo '..tostring(name)..' '..tostring(events)) return end
+ for _,e in ipairs(events)do self:fire(e) end
+end
+
+local function statics() return StaticFindObject('/Script/Engine.Default__GameplayStatics') end
+
+-- Nivel persistente actual, por ejemplo PLVL_Wilderness.
+function M:levelName(pc)
+ local ok,name=pcall(function() return statics():GetCurrentLevelName(pc,true):ToString() end)
+ return ok and name or nil
+end
+
+local function vec(a,b) return {X=b.X-a.X,Y=b.Y-a.Y,Z=b.Z-a.Z} end
+local function len(v) return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
+
+-- Cono de luz: ¿el punto queda dentro del haz (ángulo y alcance)?
+function M.inBeam(origin,forward,target,coneDegrees,range)
+ local d=vec(origin,target)
+ local dist=len(d)
+ if dist<1 or dist>range then return false end
+ local f=len(forward)
+ if f<1e-6 then return false end
+ local cos=(d.X*forward.X+d.Y*forward.Y+d.Z*forward.Z)/(dist*f)
+ return cos>=math.cos(math.rad(coneDegrees))
+end
+
+function M:sixPawn()
+ if self.live(self.six) then return self.six end
+ if os.clock()-(self.sixSearch or 0)<2 then return nil end
+ self.sixSearch=os.clock()
+ for _,cls in ipairs({'BP_SixPawn_C','BP_SixPawn_WithCoat_C'})do
+  local ok,six=pcall(FindFirstOf,cls)
+  if ok and self.live(six) then self.six=six return six end
+ end
+ return nil
+end
+
+-- Linterna de P2: un SpotLight cuyo actor es P2 o va enganchado a P2.
+function M:p2Light(p2)
+ local key=p2:GetAddress()
+ if self.live(self.light) and self.lightOwner==key then return self.light end
+ self.light=nil
+ if os.clock()-(self.lightSearch or 0)<2 then return nil end
+ self.lightSearch=os.clock()
+ local ok,lights=pcall(FindAllOf,'SpotLightComponent')
+ if not ok or not lights then return nil end
+ for _,spot in ipairs(lights)do
+  local found=pcall(function()
+   local owner=spot:GetOwner()
+   local parent=self.live(owner) and owner:GetAttachParentActor() or nil
+   if (self.live(owner) and owner:GetAddress()==key) or (self.live(parent) and parent:GetAddress()==key) then
+    self.light,self.lightOwner=spot,key
+    if not self.lightLogged then self.lightLogged=true self.log('Logros: linterna de P2 encontrada en '..owner:GetFullName()) end
+   end
+  end)
+  if self.light then break end
+ end
+ return self.light
+end
+
+function M:beamOnSix(pc)
+ local state=self.state
+ if state.playAsSix or not state.enabled then return false end
+ local p2
+ pcall(function() local c=statics():GetPlayerController(pc,1) p2=c and c.Pawn end)
+ if not self.live(p2) then return false end
+ local light=self:p2Light(p2)
+ local six=self:sixPawn()
+ if not (light and six) then return false end
+ local ok,hit=pcall(function()
+  if not light:IsVisible() or (tonumber(light.Intensity) or 0)<=0 then return false end
+  local range=tonumber(light.AttenuationRadius) or 0
+  if range<=0 then range=1500 end
+  local cone=tonumber(light.OuterConeAngle) or 30
+  return M.inBeam(light:K2_GetComponentLocation(),light:GetForwardVector(),six:K2_GetActorLocation(),cone,range)
+ end)
+ return ok and hit==true
+end
+
+function M:trackRuns(pc,dt,playing)
+ local state,runs=self.state,self.runs
+ -- Capítulo actual (una vez por segundo).
+ self.levelTimer=(self.levelTimer or 0)+(dt or 0)
+ if self.levelTimer>1 then
+  self.levelTimer=0
+  local name=self:levelName(pc)
+  if name and name~=self.lastLevel then self.lastLevel=name self.log('Logros: nivel '..name) end
+  runs:onLevel(name)
+ end
+ -- Teletransporte con la tecla: el aviso de éxito dice "se reunió".
+ local notice=state.tp and state.tp.notice or ''
+ if notice~=self.lastNotice then
+  if notice:find('se reuni',1,true) then runs:onTeleport() self.log('Logros: teletransporte usado en este capítulo') end
+  self.lastNotice=notice
+ end
+ -- Muertes (main.lua cuenta cada muerte o pérdida fuera de cámara en state.deaths).
+ local deaths=state.deaths or 0
+ if self.lastDeaths and deaths>self.lastDeaths and state.enabled then
+  runs:onDeath()
+  self.log('Logros: muerte en cooperativo, se reinicia "El bueno, el malo y el intermedio"')
+ end
+ self.lastDeaths=deaths
+ -- Contrarreloj como Six (solo tiempo jugando, sin pausa ni menús).
+ runs:tick(dt,playing,state.enabled and state.playAsSix==true)
+ if not (playing and state.enabled) then runs:beamTick(0,false) return end
+ -- De la mano (solo con P2 como Six: es la única pareja que se da la mano).
+ if state.playAsSix and dt and dt>0 and dt<5 then
+  local ok,holding=pcall(function() return pc.Pawn.PlayerHandholdingInterface:IsHoldingHands() end)
+  if ok and holding then self:fire('coop:hands',dt) end
+ end
+ -- Linterna de P2 (como Mono) apuntando a Six, comprobado cada 0,1 s.
+ self.beamTimer=(self.beamTimer or 0)+(dt or 0)
+ if self.beamTimer>=.1 then
+  local step=self.beamTimer
+  self.beamTimer=0
+  if runs:beamTick(step,self:beamOnSix(pc)) then self:fire('run:beam') end
+ end
+end
+
+-- Llamadas en cooperativo: main.lua pone state.call en 1 (P1) o 2 (P2) cuando
+-- empieza una llamada y lo mantiene unos 2,5 s. Cada inicio cuenta una vez.
+function M:trackCall(call)
+ if call and call~=self.lastCall then
+  self.registry:event('coop:call',1,self:ctx())
+  self.dirtyScreen=true
+ end
+ self.lastCall=call
 end
 
 function M.install(o)

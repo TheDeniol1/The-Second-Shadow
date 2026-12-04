@@ -27,7 +27,7 @@ local stubs={UEHelpers={GetGameViewportClient=function()return viewport end,
  installCheckpointWatch=function()end,
  api=function()return {cancel=function()end,cleanup=function()driver:remove()end,
  live=context.live,same=context.same}end}end},
- game_menu={install=function(o)menuOptions=o end},
+ game_menu={install=function(o)menuOptions=o;return {openFromMultiplayer=function()achievementsOpened=(achievementsOpened or 0)+1;return true end,registry={isUnlocked=function()return false end}}end},
  coop_ui={new=function()return {sync=function(_,_,state)view=state end,menuPointer=function()
   local choice=mouseChoice;mouseChoice=nil;return choice
  end}end}}
@@ -54,7 +54,8 @@ local env=setmetatable({io={open=open},FName=function(name)return name end,
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
 -- Public builds: no F6 key; the game's own menu gets a Multiplayer button instead.
 assert(keys.F6==nil,'public builds do not bind F6')
-assert(menuOptions and menuOptions.achievements==false and menuOptions.multiplayer,'the game menu gets Multiplayer and no Achievements')
+assert(menuOptions and menuOptions.multiplayer and menuOptions.achievements~=false and not menuOptions.achievementsButton,
+ 'achievements are tracked and open from Multiplayer, not from a button in the game menu')
 -- The rest of this test drives the menu through the Multiplayer button.
 keys.F6=function()
  local mp=menuOptions.multiplayer
@@ -73,6 +74,13 @@ assert(saved and saved:find('tp.toP1=F11',1,true)and saved:find('tp.toP2=F10',1,
 assert(saved:find('bind.up=I',1,true),'saving TP keys must preserve P2 controls')
 keys.THREE()
 assert(saved:find('tp.effects=0',1,true),'effect toggle uses the production preference writer')
+-- Logros: la novena opción de la primera página abre la pantalla de logros encima.
+view.menuPage='home';keys.NINE()
+assert(achievementsOpened==1 and view.menuPage=='achievements','Multiplayer row 9 opens the achievements screen')
+assert(menuOptions.multiplayer.busy(),'the multiplayer layer waits while the achievements screen is open')
+assert(menuOptions.multiplayer.back()==false,'Esc on the achievements screen is left to that screen')
+menuOptions.multiplayer.achievementsClosed()
+assert(view.menuPage=='home','closing the achievements screen returns to the first page')
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
 keys.F6();keys.SIX();loop()
 assert(view.tp.controls.bindings.toP1=='F11'and view.tp.controls.bindings.toP2=='F10','fresh mod instance restores saved TP directions')

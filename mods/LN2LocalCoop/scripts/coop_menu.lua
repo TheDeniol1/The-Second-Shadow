@@ -1,4 +1,4 @@
-local M={name='The Second Shadow',version='v0.8.1 Alpha'}
+local M={name='The Second Shadow',version='v0.8.2 Alpha'}
 local Bindings=require('coop_bindings')
 local Locale=require('coop_locale')
 local white={R=.93,G=.93,B=.93,A=1}
@@ -8,7 +8,7 @@ local line={R=.93,G=.93,B=.93,A=.7}
 local shade={R=0,G=0,B=0,A=.62}
 local faded=dim
 local cameraModes={'Compartida estable','Encuadre compartido','Dividida horizontal','Dividida vertical'}
-local numberKeys={'One','Two','Three','Four','Five','Six','Seven','Eight'}
+local numberKeys={'One','Two','Three','Four','Five','Six','Seven','Eight','Nine'}
 M.numberKeys=numberKeys
 -- Páginas que se recorren con arriba / abajo y se confirman con Enter o A.
 M.cursorPages={home=true,play=true,camera=true,extras=true,gamepad=true}
@@ -83,6 +83,7 @@ function M.rows(state)
   {action='Six',label='Opciones de teletransporte',note=state.status},
   {action='Seven',label='Mandos',value=padOwner==3 and tr('Dos mandos') or tr('Jugador %d',padOwner),note=state.status},
   {action='Eight',label='Separación peligrosa',value=yes(state.separation and state.separation.enabled),note=state.status},
+  {action='Nine',label='Logros',note='Logros de Steam y logros propios de The Second Shadow.'},
  }
 end
 
@@ -105,8 +106,8 @@ function M.draw(hud,w,h,state,preset,font)
  local function target(action,y,height)
   if hud.MenuTarget then hud:MenuTarget(action,cx-330*u,y,660*u,height) end
  end
- -- Pantalla de sombreros del propio juego encima: aquí no se dibuja nada.
- if state.menuPage=='hatsGame' then return end
+ -- Pantalla de sombreros o de logros del propio juego encima: aquí no se dibuja nada.
+ if state.menuPage=='hatsGame' or state.menuPage=='achievements' then return end
  rect(shade,0,0,w,h)
  local page=state.menuPage or 'home'
  local title=tr(titles[page] or 'Multijugador')

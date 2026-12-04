@@ -1,4 +1,4 @@
-# Instalación — v0.8.1 Alpha
+# Instalación — v0.8.2 Alpha
 
 Aquí te explico cómo instalar el mod en Little Nightmares II **original de Steam, para Windows x64**. UE4SS ya viene dentro del ZIP, así que solo tienes que descomprimir.
 
@@ -7,7 +7,7 @@ Esta versión está preparada para la edición original. Todavía no he comproba
 ## Instalar o actualizar
 
 1. Cierra Little Nightmares II.
-2. Baja **`The-Second-Shadow-v0.8.1-alpha.zip`** de los archivos adjuntos de la [release](https://github.com/TheDeniol1/The-Second-Shadow/releases), no el ZIP **Source code**.
+2. Baja **`The-Second-Shadow-v0.8.2-alpha.zip`** de los archivos adjuntos de la [release](https://github.com/TheDeniol1/The-Second-Shadow/releases), no el ZIP **Source code**.
 3. En Steam, haz clic derecho en **Little Nightmares II → Administrar → Ver archivos locales**. Se abre la carpeta del juego, la que tiene **Engine** y **Helios**.
 4. Abre el ZIP y arrastra la carpeta **Helios** a esa ventana. Si Windows pregunta, elige **Reemplazar los archivos en el destino**.
 5. Abre el juego desde Steam como siempre.

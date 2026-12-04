@@ -1,4 +1,4 @@
-# The Second Shadow · v0.8.1 Alpha
+# The Second Shadow · v0.8.2 Alpha
 
 Aquí tienes las teclas y opciones que puedes usar en **The Second Shadow**. Al activar el cooperativo empiezas con dos Monos. Te recomiendo cambiar a **Jugar como Six** desde el menú principal del juego: es la forma más fiel y, por ahora, la más estable de jugar el mod.
 
@@ -35,6 +35,7 @@ P1 ofrece la mano con **F1** e impulsa con **F3**.
 | **6** | Reasignar las teclas de teletransporte y activar o desactivar el efecto de televisión. |
 | **7** | Asignar un mando a P1, a P2 o uno a cada jugador. |
 | **8** | Activar o desactivar la separación peligrosa. |
+| **9** | Ver los logros: tus logros de Steam (solo lectura) y los logros propios de The Second Shadow. **Q** / **E** o **LB** / **RB** cambian de pestaña; **Esc** o **B** vuelven al menú Multijugador. |
 
 **Retroceso** vuelve a la primera página desde un submenú. **Esc** o **B** regresan al menú del juego. Las preferencias se guardan en `scripts/preferences.ini`. **F8** escribe un diagnóstico en el registro del mod.
 
