@@ -507,7 +507,7 @@ local bullyHead=BullyHead.new({live=live,same=same,world=world,native=native,log
  end})
 local weapons=Weapons.new({live=live,same=same,world=world,log=log})
 local bullyRules=BullyRules.new({live=live,same=same,world=world,native=native,log=log})
-local pawnClass
+local pawnClass,elevatorCache
 local lift=Lift.new({log=log,
  base=function(p)
   local ok,b=pcall(function()return p:GetMovementBase()end)
@@ -548,6 +548,44 @@ local lift=Lift.new({log=log,
   end
  end,
  sequences=function()return cinematicTrace.sequences end,
+ -- The game's elevator actors, looked up again every two seconds.
+ elevators=function()
+  local now=os.clock()
+  if not elevatorCache or now>=elevatorCache.at then
+   local list,pc={},p1()
+   for _,class in ipairs({'PP_ElevatorSimple_C','PP_Elevator_C'})do
+    local ok,found=pcall(FindAllOf,class)
+    for _,actor in ipairs(ok and found or {})do
+     if pc and world(actor,pc)then list[#list+1]=actor end
+    end
+   end
+   elevatorCache={at=now+2,list=list}
+  end
+  local list={}
+  for _,actor in ipairs(elevatorCache.list)do if live(actor)then list[#list+1]=actor end end
+  return list
+ end,
+ parts=function(actor)
+  local class=StaticFindObject('/Script/Engine.PrimitiveComponent')
+  local list,found={},actor:K2_GetComponentsByClass(class)
+  if type(found)=='table' then
+   for _,part in ipairs(found)do if live(part)then list[#list+1]=part end end
+  else
+   found:ForEach(function(_,element)
+    local part=element:get()
+    if live(part)then list[#list+1]=part end
+   end)
+  end
+  return list
+ end,
+ bounds=function(actor)
+  local origin,extent={},{}
+  local ok=pcall(function()actor:GetActorBounds(false,origin,extent,false)end)
+  if not ok then actor:GetActorBounds(false,origin,extent)end
+  if origin.X and extent.X then
+   return {origin={X=origin.X,Y=origin.Y,Z=origin.Z},extent={X=extent.X,Y=extent.Y,Z=extent.Z}}
+  end
+ end,
  pause=function(actor)
   local player=live(actor)and actor.SequencePlayer
   if live(player)and player:IsPlaying()then player:Pause();return true end

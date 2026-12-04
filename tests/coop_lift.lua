@@ -78,4 +78,42 @@ for _=1,25 do step(.05,2)end
 check(not lift.held and logs[#logs]:find('no se pudo detener',1,true),'unstoppable floor is released with a log line')
 lift:reset();check(not lift.held,'reset clears')
 check(not lift:update({now=now})and not lift.held,'no pair, nothing held')
+-- The game's elevator actors: aboard by bounds, cabin is the part that rises.
+do
+ local cabin={key='cabin',at={X=0,Y=0,Z=0}}
+ local door={key='door',at={X=0,Y=0,Z=0}}
+ local car={key='car',at={X=0,Y=0,Z=0},parts={cabin,door}}
+ local p,q={base=ground,at={X=0,Y=0,Z=20}},{base=ground,at={X=900,Y=0,Z=20}}
+ local frozenCar=false
+ local a={}
+ for k,v in pairs(api)do a[k]=v end
+ a.elevators=function()return {car}end
+ a.parts=function(c)return c.parts end
+ a.bounds=function(c)return {origin={X=cabin.at.X,Y=cabin.at.Y,Z=cabin.at.Z+100},extent={X=100,Y=100,Z=120}}end
+ a.freeze=function(c)frozenCar=true;return {c}end
+ a.unfreeze=function()frozenCar=false end
+ a.name=function(c)return c.key end
+ local lg={};a.log=function(t)lg[#lg+1]=t end
+ local l=Lift.new(a)
+ local t=0
+ local function tick(dz,dx)
+  t=t+.05
+  if not frozenCar then
+   if dz then cabin.at={X=0,Y=0,Z=cabin.at.Z+dz};p.at={X=p.at.X,Y=0,Z=p.at.Z+dz}end
+   if dx then door.at={X=door.at.X+dx,Y=0,Z=0}end
+  end
+  return l:update({now=t,first=p,second=q})
+ end
+ for _=1,10 do tick()end
+ check(lg[1]:find('encontrado con 2 piezas',1,true),'elevator actor found with its parts')
+ for _=1,10 do check(not tick(nil,3),'sliding doors never hold the elevator')end
+ for _=1,10 do tick()end
+ check(tick(2)and frozenCar and l.held.car,'cabin rising with only P1 inside is held')
+ check(lg[#lg]:find('detenido',1,true),'hold is logged')
+ q.at={X=30,Y=0,Z=cabin.at.Z+20}
+ check(not tick()and not frozenCar,'P2 inside the cabin releases it')
+ l:reset();p.at={X=0,Y=0,Z=cabin.at.Z+20};q.at={X=20,Y=0,Z=cabin.at.Z+20}
+ for _=1,10 do tick()end
+ for _=1,10 do check(not tick(2),'both inside: the elevator just goes')end
+end
 print('PASS: elevators started under one player wait until both stand on them, then resume with their scenes.')

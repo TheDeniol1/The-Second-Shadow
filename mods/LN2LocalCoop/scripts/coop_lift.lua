@@ -9,6 +9,7 @@ L.rise=5         -- vertical units travelled before it counts as a ride
 L.far=4000       -- both players this far away release a held floor
 L.stuck=1        -- seconds a held floor may keep moving before giving up
 L.window=1       -- only a floor that just started is held, never one mid-ride
+L.margin=60      -- units around an elevator's bounds that still count as inside
 L.ignoreFor=30   -- seconds a floor that could not be held is left alone
 L.notice='Esperando al otro jugador en el elevador'
 
@@ -16,7 +17,7 @@ local function copy(v)return {X=v.X,Y=v.Y,Z=v.Z}end
 local function d2(a,b)return (a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2 end
 
 function L.new(api)
- return setmetatable({api=api,floors={},seen={},ignored={},riders={}},L)
+ return setmetatable({api=api,floors={},seen={},ignored={},riders={},cars={}},L)
 end
 
 function L:noticeText()
@@ -35,7 +36,7 @@ end
 
 function L:reset(reason)
  self:release(reason or 'reinicio')
- self.floors,self.seen,self.riders={}, {}, {}
+ self.floors,self.seen,self.riders,self.cars={}, {}, {}, {}
 end
 
 -- Scenes that began shortly before the floor started may be what drives it.
@@ -59,6 +60,7 @@ end
 function L:hold(floor,rider,now)
  local api=self.api
  local frozen=api.freeze(floor.component)
+ if frozen and floor.car then floor.car.frozenAt=now end
  if not frozen then
   self.ignored[floor.key]=now+L.ignoreFor
   return
@@ -69,7 +71,7 @@ function L:hold(floor,rider,now)
  end
  local name=api.name(floor.component)
  self.held={key=floor.key,component=floor.component,frozen=frozen,paused=paused,
-  since=now,at=copy(floor.at),name=name,rider=rider,moved=0,last=now}
+  since=now,at=copy(floor.at),name=name,rider=rider,moved=0,last=now,car=floor.car}
  local scenes=#paused>0 and (' y '..#paused..' escena(s)') or ''
  api.log('Elevador: '..name..' detenido'..scenes..' hasta que suba '..(rider==1 and 'P2' or 'P1'))
 end
@@ -89,7 +91,9 @@ function L:update(s)
  end
  local h=self.held
  if h then
-  if keys[1]==h.key and keys[2]==h.key then self:release('ambos jugadores a bordo');return false end
+  local aboard=keys[1]==h.key and keys[2]==h.key
+  if h.car then aboard=self:inside(h.car,s.first,keys[1]) and self:inside(h.car,s.second,keys[2]) end
+  if aboard then self:release('ambos jugadores a bordo');return false end
   local ok,at=pcall(api.at,h.component)
   if not ok or not at then self:release('el elevador ya no existe');return false end
   local p1,p2=api.at(s.first),api.at(s.second)
@@ -103,6 +107,7 @@ function L:update(s)
   end
   return self.held~=nil
  end
+ if self:watchCars(s,keys,now,bases) then return true end
  local live={}
  for i=1,2 do
   local key,component=keys[i],bases[i]
@@ -140,6 +145,83 @@ function L:update(s)
   end
  end
  for key in pairs(self.floors)do if not live[key] then self.floors[key]=nil end end
+ return false
+end
+
+-- Known elevator actors (PP_ElevatorSimple and the like). A player is aboard
+-- when standing on one of its parts or inside its bounds.
+function L:inside(car,pawn,key)
+ if key and car.parts[key] then return true end
+ local api=self.api
+ local ok,box=pcall(api.bounds,car.actor)
+ if not ok or not box then return false end
+ local at=api.at(pawn)
+ local o,e=box.origin,box.extent
+ return math.abs(at.X-o.X)<=e.X+L.margin and math.abs(at.Y-o.Y)<=e.Y+L.margin
+  and at.Z>=o.Z-e.Z-L.margin and at.Z<=o.Z+e.Z+L.margin
+end
+
+function L:watchCars(s,keys,now,bases)
+ local api=self.api
+ if not api.elevators then return false end
+ local seen={}
+ for _,actor in ipairs(api.elevators() or {})do
+  local key=api.key(actor)
+  seen[key]=true
+  local car=self.cars[key]
+  if not car then
+   car={key=key,actor=actor,parts={},at={},stillSince=now,name=api.name(actor)}
+   self.cars[key]=car
+   local count=0
+   for _,part in ipairs(api.parts(actor) or {})do
+    car.parts[api.key(part)]=part;count=count+1
+   end
+   api.log('Elevador: '..car.name..' encontrado con '..count..' piezas')
+  end
+  local inside={self:inside(car,s.first,keys[1]),self:inside(car,s.second,keys[2])}
+  for i=1,2 do
+   if inside[i]~=(car.inside and car.inside[i]) then
+    local base=bases and bases[i]
+    api.log('Elevador: P'..i..(inside[i] and ' dentro de ' or ' fuera de ')..car.name
+     ..' | suelo '..(base and api.name(base) or 'ninguno'))
+   end
+  end
+  car.inside=inside
+  local mover,best
+  for partKey,part in pairs(car.parts)do
+   local ok,at=pcall(api.at,part)
+   if ok and at then
+    local last=car.at[partKey]
+    if last then
+     -- Doors slide sideways; only a part travelling up or down is the car.
+     local dz=math.abs(at.Z-last.Z)
+     local flat=math.sqrt((at.X-last.X)^2+(at.Y-last.Y)^2)
+     if dz>.2 and dz>=flat and (not best or dz>best) then mover,best=part,dz end
+    end
+    car.at[partKey]=copy(at)
+   end
+  end
+  if not mover then
+   if car.moving then car.moving=nil;car.stillSince=now end
+  else
+   local from=car.at[api.key(mover)]
+   if not car.moving then
+    local rested=now-car.stillSince>=L.still
+    car.moving={since=now,rested=rested,shared=inside[1] and inside[2],part=mover}
+    api.log('Elevador: '..car.name..' empieza a moverse | P1 '..(inside[1] and 'dentro' or 'fuera')
+     ..' | P2 '..(inside[2] and 'dentro' or 'fuera')..' | parado '..string.format('%.1f',now-car.stillSince)..' s')
+   end
+   local m=car.moving
+   local alone=inside[1]~=inside[2]
+   if m.rested and not m.shared and alone and now-m.since<=L.window
+     and not (self.ignored[car.key] and now<self.ignored[car.key]) then
+    local floor={key=car.key,component=m.part,at=copy(api.at(m.part)),moving=m,car=car}
+    self:hold(floor,inside[1] and 1 or 2,now)
+    if self.held then return true end
+   end
+  end
+ end
+ for key in pairs(self.cars)do if not seen[key] then self.cars[key]=nil end end
  return false
 end
 
