@@ -14,6 +14,10 @@ local keepNear=3000
 local scripted={
  'LVL_6_000_Transmission_CLOs:PersistentLevel.BP_ItemWeapon_Preboss',
  'LVL_6_000_Transmission_CLOs:PersistentLevel.BP_ItemWeapon_2',
+ -- Monster Six's fight listens to its own three axes, never to a copy.
+ ':PersistentLevel.BP_ItemWeapon_BossA',
+ ':PersistentLevel.BP_ItemWeapon_BossB',
+ ':PersistentLevel.BP_ItemWeapon_BossC',
 }
 -- Runtime state that belongs to the weapon in use, never to its copy.
 local runtime={IsPickedUp=true,IsAttacking=true,FallcurveIsActive=true,AttackHitTarget=true,

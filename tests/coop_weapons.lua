@@ -85,6 +85,7 @@ local api={live=function(o)return o~=nil and o.valid==true end,
  log=function(s)logs[#logs+1]=s end}
 
 check(Weapons.scripted(preboss:GetFullName()) and not Weapons.scripted(axe:GetFullName()),'weapons: scripted Tower axes are recognised')
+check(Weapons.scripted('/Game/Levels/Transmission/SubLevels/LVL_6_120_MonsterSixBossA.LVL_6_120_MonsterSixBossA:PersistentLevel.BP_ItemWeapon_BossB'),'weapons: Monster Six fight axes stay unique')
 local w=Weapons.new(api)
 w:update(first,second,0,false)
 local copy=spawned[1]

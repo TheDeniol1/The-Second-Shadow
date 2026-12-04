@@ -156,6 +156,44 @@ function E:routeParts(actor)
  end
  return routed
 end
+-- Monster Six's boss fight follows "the player" through every lookup: who
+-- she sees, and the drag sound of the axe. While only P2 carries a weapon in
+-- her room, every lookup answers P2, as in the first version of P2 events.
+local bossClass='BP_MonsterSixBossPawn_C'
+local bossRange=6000
+function E:boss(pawn,clock)
+ local api=self.api
+ if not pawn:GetFullName():find(tower,1,true) then self.bossActor=nil;return end
+ if not api.live(self.bossActor) and (not self.bossScan or clock<self.bossScan or clock-self.bossScan>=1) then
+  self.bossScan=clock
+  self.bossActor=nil
+  for _,actor in ipairs(FindAllOf(bossClass) or {}) do
+   if api.world(actor,pawn) then self.bossActor=actor;break end
+  end
+ end
+ local actor=self.bossActor
+ if not api.world(actor,pawn) or actor.bHidden then return end
+ local a,b=actor:K2_GetActorLocation(),pawn:K2_GetActorLocation()
+ if (a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2<=bossRange^2 then return actor end
+end
+local function weapon(actor)
+ return actor and actor:GetFullName():find('ItemWeapon',1,true)~=nil
+end
+function E:bossRoute(first,second,clock)
+ local api=self.api
+ local ok,on=pcall(function()
+  if not (api.world(first,second) and weapon(self:heldActor(second,second:GetPlayerPickupInterface()))) then return false end
+  if weapon(self:heldActor(first,first:GetPlayerPickupInterface())) then return false end
+  return self:boss(second,clock)~=nil
+ end)
+ on=ok and on or false
+ if on then api.native:routeMusicBox(true)
+ elseif self.bossHeld and not self.box and not self.lockHeld then api.native:routeMusicBox(false) end
+ if on~=(self.bossHeld==true) then
+  api.log(on and 'Monster Six: P2 lleva el arma; el combate sigue a P2' or 'Monster Six: el combate vuelve a P1')
+ end
+ self.bossHeld=on or nil
+end
 function E:interact(now,hit,clock)
  if not self.enabled then return end
  local api=self.api
@@ -177,6 +215,7 @@ function E:interact(now,hit,clock)
   if self.box~=box then self.boxLogged=false end
   self.box,self.boxReads=box,reads
  end
+ self:bossRoute(first,second,clock or now or 0)
  local address=target and not api.same(target,primary) and target:GetAddress() or nil
  if self.actor==address then return end
  -- Only this object's route: lock routes stay in place.
@@ -202,6 +241,7 @@ function E:setEnabled(on)
   if self.api.native.routeFrames then self.api.native:routeFrames(false) end
   self.frameBase,self.frameLogged,self.frameAt=nil,nil,nil
   self.box,self.swingUntil,self.boxReads,self.boxLogged=nil,nil,nil,nil
+  self.bossHeld,self.bossActor,self.bossScan=nil,nil,nil
   self.api.native:routeActive(false)
  end
 end
