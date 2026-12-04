@@ -241,6 +241,21 @@ function Weapons:follow(entry,source,first,second)
  end
 end
 
+function Weapons.storySix(pawn)
+ local ok,name=pcall(function()return pawn:GetFullName()end)
+ return ok and name:find('BP_SixPawn',1,true)~=nil
+end
+
+function Weapons:dropFromSix(six,pickup)
+ local api=self.api
+ local item=pickup:GetCurrentlyHeldPickup()
+ if not api.live(item) or not api.same(item:GetHolderIfHeld(),six) then return end
+ local actor=item:GetOwner()
+ if not (api.live(actor) and actor:GetFullName():find('ItemWeapon',1,true)) then return end
+ item:ForceDrop()
+ api.log('Armas de P2: Six no puede golpear con '..(actor:GetFullName():match('([^%.:]+)$') or 'el arma')..'; la suelta')
+end
+
 function Weapons:step(first,second,now,paused)
  local api=self.api
  if paused then return end
@@ -248,6 +263,12 @@ function Weapons:step(first,second,now,paused)
  self.scanAt=now
  local canHold,pickup=pcall(function()return second:GetPlayerPickupInterface()end)
  if not canHold or not api.live(pickup) then return end
+ -- The story's own Six has no weapon swing: she never takes one, and no copy
+ -- is made for her. Weapons stay with P1, as in the original game.
+ if Weapons.storySix(second) then
+  self:dropFromSix(second,pickup)
+  return
+ end
  local present={}
  for _,source in ipairs(self:find(first)) do
   local name=source:GetFullName()
