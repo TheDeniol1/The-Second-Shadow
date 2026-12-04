@@ -15,6 +15,5 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 ## Funciones previstas
 
 - **Modo en línea.** Está en desarrollo. [Cómo va a funcionar](EN-LINEA.md).
-- **Logros propios del mod.** Llegan en la v0.9. Conseguir un logro desbloqueará un final adicional.
 - **Reasignar los botones del mando** desde Multijugador.
 - **Audio independiente** para cada vista en pantalla dividida.

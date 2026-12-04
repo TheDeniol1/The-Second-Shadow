@@ -22,6 +22,8 @@ local languages={en={
  ["Cámara"]="Camera",
  ["Mandos"]="Controllers",
  ["Separación peligrosa"]="Dangerous separation",
+ ["Logros"]="Achievements",
+ ["Logros de Steam y logros propios de The Second Shadow."]="Steam achievements and The Second Shadow's own achievements.",
  ["Efectos de interferencia"]="Static effects",
  ["Confirmar"]="Confirm",
  ["Atrás"]="Back",

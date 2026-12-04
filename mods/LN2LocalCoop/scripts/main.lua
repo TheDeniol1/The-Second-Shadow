@@ -44,6 +44,7 @@ local TowerAxe=require('tower_axe_transition')
 local FinalBridge=require('final_bridge')
 local Finale=require('finale_scene')
 local FinaleNative=require('finale_native')
+local SecretEnding=require('secret_ending')
 local ledgeRescue,primaryRecovery
 local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=false}
 local function log(s) print('[LN2LocalCoop] '..s..'\n') end
@@ -200,26 +201,27 @@ state.hats=hats
 local hatsMenu=HatsMenu.new({live=live,log=log})
 state.playAsSix=state.appearance.six=='1'
 -- Botón Multijugador en el menú principal y de pausa del juego: abre el menú del
--- cooperativo (antes F6). Los logros del mod quedan desactivados en esta versión.
+-- cooperativo (antes F6). Los logros del mod se abren desde el menú Multijugador.
 -- F6 solo se activa para pruebas con dev.f6=1 en preferences.ini.
 local devF6=('\n'..savedPreferences..'\n'):match('\ndev%.f6=1\r?\n')~=nil
 local toggleMenu
+local gameMenu
 local okAchievements,errAchievements=pcall(function()
- require('game_menu').install({state=state,log=log,live=live,root=root,p1=p1,focused=function()return native:foreground()end,
-  achievements=false,
+ gameMenu=require('game_menu').install({state=state,log=log,live=live,root=root,p1=p1,focused=function()return native:foreground()end,
   seen=function(cls,full,object)if cls=='WDG_MaskMenu_C' then hatsMenu:learn(full,object)end end,
   multiplayer={
    open=function()if not state.menu then toggleMenu()end end,
    close=function()if state.menu then toggleMenu()end end,
    isOpen=function()return state.menu==true end,
    back=function()
-    if not state.menu or state.menuPage=='home' or state.menuPage=='hatsGame' then return false end
+    if not state.menu or state.menuPage=='home' or state.menuPage=='hatsGame' or state.menuPage=='achievements' then return false end
     controls.capture=nil;if tpControls then tpControls.capture=nil end
     state.menuPage=state.menuPage=='online' and 'play' or 'home'
     return true
    end,
    capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)end,
-   busy=function()return state.menu==true and state.menuPage=='hatsGame'end},
+   busy=function()return state.menu==true and (state.menuPage=='hatsGame' or state.menuPage=='achievements')end,
+   achievementsClosed=function()if state.menu and state.menuPage=='achievements' then state.menuPage='home' end end},
   keyDown=function(key)local code=RescueInput.code(key)return code and native.api and native.api.key_down and native.api.key_down(code)or false end,
   playing=function()local pc=p1();local pawn=pc and pc.Pawn
    return live(pawn) and pawn:GetFullName():find('BP_PlayerPawn_C',1,true)~=nil and not UE.GetGameplayStatics():IsGamePaused(pc)end})
@@ -433,6 +435,7 @@ hunterTrace:install()
 local death=Death.new({live=live,same=same,sameWorld=world,
  alive=function(pawn)return pawn:IsAlive()end,
  begin=function(who,_,lost)
+  state.deaths=(state.deaths or 0)+1 -- logros: cuenta cada muerte o pérdida fuera de cámara
   clearSeparation()
   state.menu=false;state.menuPage='home';controls.capture=nil
   local pc=p1();spawn:invalidate(pc and pc.Pawn)
@@ -507,7 +510,44 @@ local finaleNative=FinaleNative.new({UE=UE,p1=p1,live=live,same=same,world=world
  clear=function(p,from,to)return tpNative:clear(p,nil,from,to)end,
  playPose=function(...)return cinematicNative:playLocalPose(...)end,
  stopPose=function(pawn,clip)cinematicNative:stopLocalPose(pawn,clip,true)end})
-local finale=Finale.new(finaleNative:api())
+local finaleApi=finaleNative:api()
+local finale=Finale.new(finaleApi)
+local secretEnding=SecretEnding.new({live=live,same=same,log=log,
+ animation=function(p)return finaleNative:animation(p)end,
+ holdsWeapon=function(p)return finaleNative:holdsWeapon(p)end,
+ p2Swing=function()return events and events.box=='golpe' end,
+ unlocked=function()
+  local registry=gameMenu and gameMenu.registry
+  return registry and registry:isUnlocked(SecretEnding.achievement) or false
+ end,
+ pull=function(p)return finaleApi.pull(p)end,
+ secretGrab=function(p)return finaleApi.secretGrab(p)end,
+ secretPull=function(p)return finaleApi.secretPull(p)end,
+ secretSixPose=function(kind,p)return finaleApi.secretSixPose(kind,p)end,
+ secretHug=function(p)finaleApi.secretHug(p)end,
+ secretRelease=function(p)finaleApi.secretRelease(p)end,
+ frame=function(p,progress)finaleApi.frameRescue(p);finaleApi.pushIn(progress)end,
+ fade=function(duration)finaleApi.fade(duration)end,
+ card=function()
+  finaleApi.card(state.language=='en' and 'You and Me\nWe are in this together now'
+   or 'Tú y yo\nAhora estamos juntos en esto')
+ end,
+ credits=function()return finaleNative:credits()end,
+ hug=function(p,now)finaleApi.hug(p,now)end,
+ release=function()finaleApi.clearHug();finaleApi.releaseCamera();finaleApi.clearFade()end,
+ restore=function()
+  local f=root and io.open(root..'final_oculto.ini','r')
+  if not f then return false end
+  local text=f:read('*a') or ''
+  f:close()
+  return text:find('armado=1',1,true)~=nil
+ end,
+ store=function(on)
+  local f=root and io.open(root..'final_oculto.ini','w')
+  if not f then return end
+  f:write('# The Second Shadow - final oculto pendiente del puente.\narmado='..(on and '1' or '0')..'\n')
+  f:close()
+ end})
 local television=TVScene.new({live=live,same=same,world=world,log=log,
  enabled=function()return state.enabled end,
  pair=function()
@@ -570,6 +610,8 @@ local function disable(reason)
  state.enabled=false; setSplit(p1(),false); clearSeparation();gamepad:restore(); death:reset();spawn:disable(); driver:stop(); driver:remove(); status(reason or 'Desactivado')
 end
 local function retireDarkSix(pc,lastHit)
+ local okSecret,secretError=pcall(secretEnding.darkSixRetired,secretEnding,state.playAsSix)
+ if not okSecret then log('Final oculto: '..tostring(secretError)) end
  if lastHit then
   local visual=sixAppearance:darkVisual(driver.pawn)
   if pc and world(visual,pc.Pawn) then
@@ -733,6 +775,13 @@ bind(Key.EIGHT,'Eight',function()
  if homeMenu() then
   separation.enabled=not separation.enabled
   clearSeparation();save()
+ end
+end)
+bind(Key.NINE,'Nine',function()
+ local pc=p1()
+ if homeMenu() and pc and gameMenu and gameMenu:openFromMultiplayer(pc) then
+  state.menuPage='achievements'
+  driver:stop()
  end
 end)
 bind(Key.FOUR,'Four',function()
@@ -951,8 +1000,23 @@ LoopInGameThreadWithDelay(16,safe(function()
  local firstPath=pc and live(pc.Pawn) and pc.Pawn:GetFullName()
  local playable=firstPath and firstPath:find('BP_PlayerPawn_C',1,true)
  local playing=spawnNative:playingGame(pc)
+ if state.enabled and playable then
+  local okSecret,secretError=pcall(secretEnding.observe,secretEnding,pc.Pawn,driver.pawn,true,state.playAsSix)
+  if not okSecret then log('Final oculto: '..tostring(secretError)) end
+ end
  local soloFinale,lastHit=spawnNative:sixFinale(pc,playing)
  if soloFinale and state.enabled then retireDarkSix(pc,lastHit) end
+ if secretEnding.armed then
+  local okSecret,secretError=pcall(function()
+   local statics=UE.GetGameplayStatics()
+   return secretEnding:update(playable and pc.Pawn or nil,playing and statics:GetTimeSeconds(pc) or 0,
+    playing,playing and statics:IsGamePaused(pc))
+  end)
+  if not okSecret then
+   log('Final oculto: error, se cancela: '..tostring(secretError))
+   pcall(secretEnding.reset,secretEnding,true)
+  end
+ end
  if finale.route and not playing and spawnNative:gameState(pc)==4 then finale:reset()end
  local trackFinale=state.enabled and not state.playAsSix and (finale.route or (playable and live(driver.pawn)))
  local ending=finale:update(playable and pc.Pawn or nil,driver.pawn,
@@ -978,8 +1042,8 @@ LoopInGameThreadWithDelay(16,safe(function()
  end
  if pc then
   for name,fn in pairs(keys) do
-   -- Con la pantalla de sombreros del juego abierta, las teclas son del juego.
-   local pressed=state.menuPage=='hatsGame' and state.menu and false or ((state.menu or name=='F6') and menuDown or down)(pc,name)
+   -- Con la pantalla de sombreros o de logros abierta, las teclas son del juego.
+   local pressed=(state.menuPage=='hatsGame' or state.menuPage=='achievements') and state.menu and false or ((state.menu or name=='F6') and menuDown or down)(pc,name)
    if pressed and not held[name] then trigger(name,fn) end; held[name]=pressed
   end
   local page=state.menuPage

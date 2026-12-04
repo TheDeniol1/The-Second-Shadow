@@ -23,8 +23,8 @@ WIN64 = 'Helios/Binaries/Win64/'
 # Solo el runtime y los ayudantes compartidos de UE4SS: sin mods de ejemplo, PDB ni documentación.
 UE4SS_INCLUIR = re.compile(r'^(dwmapi\.dll|ue4ss/UE4SS\.dll|ue4ss/(Mods/shared|UE4SS_Signatures|MemberVarLayoutTemplates|VTableLayoutTemplates)/.+)$')
 # Archivos que se generan en el PC de cada jugador y no se publican.
-# Los logros del mod vuelven en la 0.9: su DLL de iconos y su imagen no van en este parche.
-EXCLUIR = {'preferences.ini', 'achievements.ini', 'online-diagnostico.txt', 'ln2_steam_icons.dll', 'logro_propio.png'}
+EXCLUIR = {'preferences.ini', 'achievements.ini', 'achievement_runs.ini', 'final_oculto.ini', 'animaciones.txt',
+           'online-diagnostico.txt'}
 
 
 def sha256(data):

@@ -1,4 +1,14 @@
-# Sin publicar
+# v0.8.2 Alpha
+
+Parche sobre la v0.8.1 Alpha con los logros propios del mod y las mejoras de cámara y controles que tenía preparadas.
+
+## Logros
+
+- **Multijugador → 9 · Logros.** Abre la pantalla de logros encima del menú, con dos pestañas: tus logros de Steam (solo lectura, el mod no los desbloquea) y los 15 logros propios de The Second Shadow. **Q** / **E** o **LB** / **RB** cambian de pestaña y **Esc** o **B** vuelven al menú Multijugador.
+- Los logros se consiguen jugando en cooperativo: completar cada capítulo, terminar el juego, jugar como Six, llamar al compañero, ir de la mano, jugar en pantalla dividida, terminar capítulos sin teletransporte o sin que muera nadie y alguno más. Algunos son ocultos hasta conseguirlos.
+- Cuentan las llamadas de los dos jugadores, y los coleccionables cuentan una sola vez aunque recargues la zona.
+- Los recorridos largos (sin morir, sin teletransporte, contrarreloj) se guardan en `achievement_runs.ini`, así que puedes cerrar el juego y seguir. Empezar una partida nueva los reinicia.
+- El progreso se guarda en `achievements.ini`. Al desbloquear uno sale un aviso en pantalla.
 
 ## Controles
 
@@ -75,7 +85,7 @@ P2 toma el control de la Six de la historia mientras acompaña a Mono y pasa a D
 
 ## Menú del juego
 
-Nuevo botón **Logros** en el menú principal y en el de pausa. La pestaña de Steam muestra tus logros; la de The Second Shadow está vacía por ahora. Estoy preparando los logros propios del mod, y conseguir uno desbloqueará un final adicional.
+Nuevo botón **Logros** en el menú principal y en el de pausa. La pestaña de Steam muestra tus logros; la de The Second Shadow está vacía por ahora. Estoy preparando los logros propios del mod.
 
 ## En desarrollo
 
