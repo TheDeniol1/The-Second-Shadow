@@ -1,8 +1,17 @@
 local Actions=require('mono_actions')
 local Six={};Six.__index=Six
 
+Six.refusal='Six se niega a usar el arma'
+local refusalTime=3
+
+local function weaponOf(c,pickup)
+ local ok,actor=pcall(function()return pickup:GetOwner()end)
+ return ok and c.live(actor) and actor:GetFullName():find('ItemWeapon',1,true)~=nil
+end
+
 function Six.new(c)
- return setmetatable({c=c,actions=Actions.new({
+ local self=setmetatable({c=c},Six)
+ self.actions=Actions.new({
   key=c.key,
   start=function(a,key)a:BlueprintStartAction(key)end,
   hold=function(a,key)a:BlueprintHoldAction(key)end,
@@ -13,10 +22,24 @@ function Six.new(c)
     local pawn=a.mPawnSelf
     local interface=pawn:GetPlayerPickupInterface()
     local pickup=c.live(interface) and interface:GetCurrentlyHeldPickup() or nil
-    if c.live(pickup) and pickup.mCanThrow and c.same(pickup:GetHolderIfHeld(),pawn) then pickup:TryThrow() end
+    if not (c.live(pickup) and c.same(pickup:GetHolderIfHeld(),pawn)) then return end
+    -- The story's Six has no weapon swing: she lets the weapon go instead.
+    if weaponOf(c,pickup) then
+     -- ForceDrop(isThrown): a plain drop, never a throw. A failure only skips it.
+     local ok,err=pcall(function()pickup:ForceDrop(false)end)
+     if not ok then c.log('Jugar como Six: no se pudo soltar el arma: '..tostring(err));return end
+     self.refusedAt=os.clock()
+     c.log('Jugar como Six: Six suelta el arma; no sabe usarla')
+    elseif pickup.mCanThrow then pickup:TryThrow() end
    end
   end,
- })},Six)
+ })
+ return self
+end
+
+function Six:noticeText()
+ local at=self.refusedAt
+ if at and os.clock()>=at and os.clock()-at<refusalTime then return Six.refusal end
 end
 
 function Six:actor()
