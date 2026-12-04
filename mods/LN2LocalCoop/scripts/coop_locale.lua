@@ -266,6 +266,7 @@ local languages={en={
  ["Ayuda de la mano cancelada por un error"]="Hand assist cancelled by an error",
  ["Animaciones de la mano no disponibles"]="Hand animations are unavailable",
  ["Pulsa F1 (P1), F2 (P2) o LB para ofrecer la mano"]="Press F1 (P1), F2 (P2) or LB to offer a hand",
+ ["Esperando al otro jugador en el elevador"]="Waiting for the other player on the elevator",
  ["Ayuda de la mano: pulsa F1 / F2 o LB para retirarla"]="Hand assist: press F1 / F2 or LB to withdraw",
 }}
 
