@@ -44,7 +44,33 @@ remove(tmp)
 local ok=pcall(Registry.new,{defs={{id='a'},{id='a'}}})
 assert(not ok,'duplicate ids are rejected')
 local real=Registry.new({path=nil})
-assert(#real.defs==0 and next(real.byEvent)==nil,'v0.8.0 Alpha ships the mod tab empty while the achievements are in the works')
+local eyes=real.byId.ojos_de_mas
+assert(#real.defs==15 and eyes and eyes.hidden and eyes.unique and eyes.coop and real:target(eyes)==18,
+ 'v0.8.2 ships the 15 own achievements, with the hidden Glitching Remains one counting all 18')
+for _,row in ipairs(real:rows('es'))do
+ if row.id=='ojos_de_mas' then assert(row.title=='Logro oculto','the hidden achievement stays secret until unlocked') end
+end
+assert(real.byId.eco.events[1]=='coop:call','Echo counts the co-op calls of both players')
+
+-- Niños fantasma: cada referencia cuenta una vez, también tras reiniciar.
+remove(tmp)
+local kidsDefs={{id='ojos_de_mas',title={es='Ojos',en='Eyes'},desc={es='D',en='D'},
+ events={'game:FindAllPhantomKids'},target=3,unique=true,coop=true,hidden=true}}
+local function kidsRegistry() return Registry.new({defs=kidsDefs,path=tmp,io=memio,clock=function()return 7 end}) end
+local k=kidsRegistry()
+k:event('game:FindAllPhantomKids',1,{coop=true,ref='PK_Wilderness_01'})
+k:event('game:FindAllPhantomKids',1,{coop=true,ref='PK_Wilderness_01'})
+k:event('game:FindAllPhantomKids',1,{coop=false,ref='PK_School_01'})
+assert(k.progress.ojos_de_mas==1,'a repeated Glitching Remain counts once and solo catches do not count')
+k:event('game:FindAllPhantomKids',1,{coop=true,ref='PK School 02!'})
+local k2=kidsRegistry()
+assert(k2.progress.ojos_de_mas==2 and k2.refs.ojos_de_mas.PK_Wilderness_01 and k2.refs.ojos_de_mas.PKSchool02,
+ 'collected references survive a restart')
+k2:event('game:FindAllPhantomKids',1,{coop=true,ref='PK_Wilderness_01'})
+assert(not k2:isUnlocked('ojos_de_mas'),'a reloaded zone cannot repeat a remain after a restart')
+k2:event('game:FindAllPhantomKids',1,{coop=true,ref='PK_Hospital_01'})
+assert(k2:isUnlocked('ojos_de_mas') and k2:rows('es')[1].title=='Ojos','the last remain unlocks and reveals the achievement')
+remove(tmp)
 
 -- Steam: solo lectura, con textos opcionales y logros ocultos.
 local engine={
@@ -156,5 +182,84 @@ disk['R/logro_eco.png']=true
 assert(GameMenu.iconPath('R/','mod',{unlocked=true,id='eco'},has)=='R/logro_eco.png','unlocked custom rows pick logro_<id>.png automatically')
 assert(GameMenu.iconPath('R/','mod',{unlocked=false,id='eco'},has)=='R/logro_propio.png','locked custom rows always show the shared locked icon')
 assert(rows[1].icon==nil or type(rows[1].icon)=='string','registry rows carry the optional icon field')
+-- Multijugador: botón propio, abre y cierra el menú del cooperativo.
+local mpOpen,mpCapture=false,false
+local mpState={language='es'}
+local mpPressed
+local mp=GameMenu.new({state=mpState,live=live,log=function()end,registry=registry(),achievements=false,
+ keyDown=function(k) return k==mpPressed end,
+ multiplayer={open=function() mpOpen=true end,close=function() mpOpen=false end,
+  isOpen=function() return mpOpen end,capturing=function() return mpCapture end}})
+assert(#mp.entries==1 and mp.entries[1].action=='multiplayer','without achievements only Multiplayer is added')
+assert(mp.entries[1].anchor('WDG_PauseMenu_C')=='ButtonSettings','Multiplayer sits right before Settings')
+assert(mp:t('multiplayer')=='Multijugador','Spanish Multiplayer label')
+mpState.language='en'
+assert(mp:t('multiplayer')=='Multiplayer','English Multiplayer label')
+local tracked=GameMenu.new({state=mpState,live=live,log=function()end,registry=registry(),multiplayer={}})
+assert(#tracked.entries==1 and tracked.entries[1].action=='multiplayer','achievements are tracked but open from Multiplayer, with no extra game-menu button')
+local both=GameMenu.new({state=mpState,live=live,log=function()end,registry=registry(),multiplayer={},achievementsButton=true})
+assert(#both.entries==2 and both.entries[2].action=='open','achievements can still be added after Multiplayer')
+-- Logros desde el menú Multijugador: se cierra el menú Multijugador (su pantalla se
+-- desapila), la de logros queda encima del menú del juego y al cerrarla vuelve Multijugador.
+local mpIsOpen=true
+local events={}
+local fromMp=GameMenu.new({state=mpState,live=function(o) return o~=nil end,log=function()end,registry=registry(),achievements=false,
+ multiplayer={open=function() mpIsOpen=true events[#events+1]='mp-open' end,close=function() mpIsOpen=false events[#events+1]='mp-close' end,
+  isOpen=function() return mpIsOpen end}})
+local host={}
+fromMp.multi={host=host}
+fromMp.closeMultiplayer=function(self) self.multi=nil self.o.multiplayer.close() end
+fromMp.openMultiplayer=function(self,_,h) self.multi={host=h,failed=true,openedAt=os.clock()} self.reopenedOn=h self.o.multiplayer.open() end
+fromMp.openScreen=function(self) events[#events+1]='screen' self.open=true end
+assert(fromMp:openFromMultiplayer({}),'Multiplayer opens the achievements screen')
+assert(events[1]=='mp-close' and events[2]=='screen' and not mpIsOpen,'the Multiplayer screen is closed before the achievements screen opens')
+assert(fromMp.lastHost==host,'the achievements screen sits on the game menu that hosted Multiplayer')
+fromMp.open=false
+fromMp:tick({IsInputKeyDown=function() return false end},.05)
+assert(mpIsOpen and fromMp.reopenedOn==host and not fromMp.fromMulti,'closing the achievements screen reopens Multiplayer on the same game menu')
+local count=#events
+fromMp:tick({IsInputKeyDown=function() return false end},.05)
+assert(#events==count,'Multiplayer is reopened only once')
+local pcStub={IsInputKeyDown=function() return false end,GetWorld=function() return {} end}
+mp.buildShield=function(self) self.shield={widget={},holder={SetKeyboardFocus=function()end}} return self.shield end
+mp.widgetManager=function() return nil end
+mp.queued='multiplayer'
+mp:tick(pcStub,.05)
+assert(mpOpen and mp.multi,'a click on Multiplayer opens the co-op menu')
+mp.multi.checked=true mp.multi.overlay=true
+mpCapture=true mpPressed='Escape'
+mp:tick(pcStub,.05)
+local t1=os.clock() while os.clock()-t1<.25 do end
+mp:tick(pcStub,.05)
+assert(mpOpen,'Esc while assigning a key does not close the menu')
+mpCapture=false mpPressed=nil
+mp:tick(pcStub,.05)
+mpPressed='Escape'
+mp:tick(pcStub,.05)
+mpPressed=nil
+local t2=os.clock() while os.clock()-t2<.25 do end
+mp:tick(pcStub,.05)
+assert(not mpOpen and not mp.multi,'Esc returns to the game menu and closes the co-op menu')
+local onSubpage=true
+mp.o.multiplayer.back=function() if onSubpage then onSubpage=false return true end return false end
+mp.queued='multiplayer'
+mp:tick(pcStub,.05)
+mp.multi.checked=true mp.multi.overlay=true
+mpPressed='Escape' mp:tick(pcStub,.05) mpPressed=nil
+local t3=os.clock() while os.clock()-t3<.25 do end
+mp:tick(pcStub,.05)
+assert(mpOpen and mp.multi and not onSubpage,'Esc on a sub-page goes back one level and keeps the menu open')
+mpPressed='Escape' mp:tick(pcStub,.05) mpPressed=nil
+local t4=os.clock() while os.clock()-t4<.25 do end
+mp:tick(pcStub,.05)
+assert(not mpOpen and not mp.multi,'Esc on the first page returns to the game menu')
+mp.o.multiplayer.back=nil
+mp.queued='multiplayer'
+mp:tick(pcStub,.05)
+assert(mpOpen and mp.multi,'Multiplayer opens again')
+mpOpen=false
+mp:tick(pcStub,.05)
+assert(mp.multi==nil,'closing the co-op menu from inside removes the Multiplayer screen')
 remove(tmp)
 print('PASS: custom achievements, Steam read-only rows, game menu button insertion and screen open/close.')
+print('PASS: Multiplayer button in the game menu opens and closes the co-op menu.')

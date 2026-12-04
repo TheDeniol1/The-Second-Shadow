@@ -91,11 +91,15 @@ static int bind_owner(lua_State *L){
  owner=values[0];player=values[1];pawn=values[2];primary=values[3];primary_pawn=values[4];
  game_thread=GetCurrentThreadId();checked(L);pushbool(L,1);return 1;
 }
+static int slide_ready;
 static int crouch(lua_State *L){
  checked(L);int valid=0;double value=tonum(L,1,&valid);
  if(!valid || !(value>=0.0 && value<=1.0))return luaerr(L,"Crouch amount must be between zero and one");
  typedef void (*Axis)(void*,float);
  ((Axis)(game+0xae0510))((void*)owner,(float)value);
+ /* Helios binds the crouch button twice: AxisSneak (crouch) and ActionSlide,
+  * an axis that writes /FlowControl:Slide. Sprint + slide axis is the slide. */
+ if(slide_ready)((Axis)(game+0xae0460))((void*)owner,(float)value);
  pushbool(L,1);return 1;
 }
 static int six_crouch(lua_State *L){
@@ -125,6 +129,8 @@ static int six_crouch(lua_State *L){
  const float amount=held ? 1.0f : 0.0f;
  typedef void (*SetFloat)(void*,const void*,const float*);
  ((SetFloat)(game+0x99ea90))((void*)board,game+0x3eb7ae0,&amount);
+ /* ActionSlide writes /FlowControl:Slide beside the crouch float. */
+ if(slide_ready)((SetFloat)(game+0x99ea90))((void*)board,game+0x3eb7b70,&amount);
  pushbool(L,1);return 1;
 }
 typedef void (*BlueprintNative)(void*,void*,void*);
@@ -766,9 +772,13 @@ typedef void (*CameraUpdate)(void*,float);
 static void *volatile *camera_update_slot;
 static uintptr_t first_view,second_view,dollhouse_class,zoom_tracks[2];
 static float zoom_request,zoom_applied,original_fov,applied_fov,applied_time;
+/* Shared framing: world offset added to P1's displayed POV location (0x1a20) on follow cameras. */
+static float offset_request[3],offset_original[3],offset_applied[3],offset_time;
+static int offset_active;
 static int camera_mode;
 static int fill_split_view;
-typedef struct { uintptr_t view,controller; float time; unsigned char constrained; } AspectOverride;
+static float fill_aspect;
+typedef struct { uintptr_t view,controller; float time,fov,filled; unsigned char constrained; } AspectOverride;
 static AspectOverride aspect_overrides[2];
 /* Verified object dump: CameraCachePrivate 0x1a10 + POV 0x10 + flags 0x30, mask 1. */
 static void restore_aspect(AspectOverride *saved){
@@ -778,8 +788,9 @@ static void restore_aspect(AspectOverride *saved){
     *(float*)(saved->view+0x1a10)==saved->time){
   unsigned char *flags=(unsigned char*)(saved->view+0x1a50);
   *flags=(*flags&~1u)|saved->constrained;
+  if(saved->filled>0 && *(float*)(saved->view+0x1a38)==saved->filled)*(float*)(saved->view+0x1a38)=saved->fov;
  }
- saved->view=0;
+ saved->view=0;saved->filled=0;
 }
 static void apply_aspect(unsigned char *view,int index){
  if(!fill_split_view || camera_mode!=2 || !owns_second() || !readable((uintptr_t)view,0x1a51))return;
@@ -788,13 +799,31 @@ static void apply_aspect(unsigned char *view,int index){
  saved->controller=*(uintptr_t*)(view+0x218);
  saved->time=*(float*)(view+0x1a10);
  saved->constrained=view[0x1a50]&1;
+ saved->filled=0;
  view[0x1a50]&=~1u;
+ /* POV 0x1a20: FOV 0x18, AspectRatio 0x2c. Unconstrained views keep the horizontal FOV, so a
+    view wider than the authored ratio (horizontal split) loses height. Widen the FOV so the
+    authored vertical field is kept and the extra width shows more of the scene instead. */
+ float ratio=*(float*)(view+0x1a4c),fov=*(float*)(view+0x1a38);
+ if(!saved->constrained || !(fill_aspect>ratio*1.01f) || !(ratio>.5f && ratio<4) || !(fov>5 && fov<120))return;
+ const double half_rad=0.008726646259971648;
+ double filled=atan(tan(fov*half_rad)*fill_aspect/ratio)/half_rad;
+ if(filled>150)filled=150;
+ saved->fov=fov;
+ saved->filled=(float)filled;
+ *(float*)(view+0x1a38)=saved->filled;
 }
 static int camera_fill(lua_State *L){
  int valid=0;long long enabled=toint(L,1,&valid);
  if(!valid || (enabled!=0 && enabled!=1))return luaerr(L,"Expected fill-screen zero or one");
+ double aspect=0;
+ if(gettop(L)>=2){
+  int ok=0;aspect=tonum(L,2,&ok);
+  if(!ok || !(aspect>=0 && aspect<16))return luaerr(L,"Invalid fill-screen aspect");
+ }
  if(game_thread && GetCurrentThreadId()!=game_thread)return luaerr(L,"Camera fill must run on the game thread");
  fill_split_view=(int)enabled;
+ fill_aspect=enabled?(float)aspect:0;
  if(!enabled){restore_aspect(&aspect_overrides[0]);restore_aspect(&aspect_overrides[1]);}
  return 0;
 }
@@ -950,6 +979,16 @@ static void restore_fov(void){
  zoom_applied=0;
 }
 
+static void restore_offset(void){
+ if(offset_active && readable(first_view,0x1a3c)){
+  float *location=(float*)(first_view+0x1a20);
+  if(*(uintptr_t*)(first_view+0x218)==primary && *(float*)(first_view+0x1a10)==offset_time &&
+     location[0]==offset_applied[0] && location[1]==offset_applied[1] && location[2]==offset_applied[2])
+   for(int i=0;i<3;i++)location[i]=offset_original[i];
+ }
+ offset_active=0;
+}
+
 static void camera_update(void *camera,float delta){
  CameraUpdate update=(CameraUpdate)(game+0x52a750);
  if(GetCurrentThreadId()!=game_thread || !second_view){
@@ -969,16 +1008,29 @@ static void camera_update(void *camera,float delta){
   update(camera,delta);return;
  }
  restore_fov();
+ restore_offset();
  restore_aspect(&aspect_overrides[0]);
  update(camera,delta);
  apply_aspect(view,0);
- if(zoom_request<=0 || !owns_second())return;
+ int shift=offset_request[0]!=0 || offset_request[1]!=0 || offset_request[2]!=0;
+ if((zoom_request<=0 && !shift) || !owns_second())return;
  uintptr_t tracks[2];
  int count=camera_tracks(view,tracks);
  int continuous=0;
  for(int i=0;i<count;i++)
   if(tracks[i]==zoom_tracks[0] || tracks[i]==zoom_tracks[1])continuous=1;
  if(!continuous)return;
+ if(shift){
+  float *location=(float*)(view+0x1a20);
+  for(int i=0;i<3;i++){
+   offset_original[i]=location[i];
+   location[i]+=offset_request[i];
+   offset_applied[i]=location[i];
+  }
+  offset_time=*(float*)(view+0x1a10);
+  offset_active=1;
+ }
+ if(zoom_request<=0)return;
  float fov=*(float*)(view+0x1a38);
  if(!(fov>20 && fov<80))return;
  const double half_rad=0.008726646259971648;
@@ -1008,8 +1060,10 @@ static int shared_camera(lua_State *L){
  if(!enabled){
   restore_aspect(&aspect_overrides[0]);restore_aspect(&aspect_overrides[1]);
   restore_fov();
+  restore_offset();
   first_view=second_view=dollhouse_class=zoom_tracks[0]=zoom_tracks[1]=0;
   zoom_request=0;
+  offset_request[0]=offset_request[1]=offset_request[2]=0;
   camera_mode=0;
   clear_split_actors();
   if(camera_update_slot && replace_camera_update(camera_update_slot,(void*)camera_update,game+0x52a750))
@@ -1068,6 +1122,22 @@ static int camera_zoom(lua_State *L){
  zoom_tracks[0]=track;
  zoom_tracks[1]=blend;
  if(zoom_request==0)restore_fov();
+ if(!track){offset_request[0]=offset_request[1]=offset_request[2]=0;restore_offset();}
+ return 0;
+}
+
+/* Offset (world units) for the shared framing; applies on the tracks last given to camera_zoom. */
+static int camera_offset(lua_State *L){
+ float value[3];
+ for(int i=0;i<3;i++){
+  int valid=0;double v=tonum(L,i+1,&valid);
+  if(!valid || !(v>-1000 && v<1000))return luaerr(L,"Invalid shared camera offset");
+  value[i]=(float)v;
+ }
+ if(GetCurrentThreadId()!=game_thread)return 0;
+ if(!zoom_tracks[0])value[0]=value[1]=value[2]=0;
+ for(int i=0;i<3;i++)offset_request[i]=value[i];
+ if(!value[0] && !value[1] && !value[2])restore_offset();
  return 0;
 }
 
@@ -1228,6 +1298,10 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  if(!identity(game,GAME_TIMESTAMP,GAME_IMAGE_SIZE))return luaerr(L,"Unsupported Little Nightmares II build");
  const unsigned char signature[]={0x40,0x53,0x48,0x83,0xec,0x40,0x0f,0x29,0x74,0x24,0x30};
  if(memcmp(game+0xae0510,signature,sizeof(signature))!=0)return luaerr(L,"Native crouch signature does not match");
+ /* The slide handler shares the crouch prologue. Without it P2 still crouches. */
+ const unsigned char slide_key[]={0x48,0x8d,0x15,0x88,0x76,0x3d,0x03};
+ slide_ready=memcmp(game+0xae0460,signature,sizeof(signature))==0
+  && memcmp(game+0xae04e1,slide_key,sizeof(slide_key))==0;
  newtable(L,0,27);
  field(L,"bind",bind_owner);field(L,"crouch",crouch);field(L,"use_item",use_item);
  field(L,"six_crouch",six_crouch);
@@ -1250,6 +1324,7 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  field(L,"camera_tracks",camera_track);
  field(L,"split_camera_scan",split_camera_scan);
  field(L,"camera_zoom",camera_zoom);
+ field(L,"camera_offset",camera_offset);
  field(L,"camera_fill",camera_fill);
  field(L,"gadget",gadget);
  field(L,"raw_move",raw_move);field(L,"key_ids",key_ids);

@@ -1,237 +1,234 @@
-local M={name='The Second Shadow',version='v0.8.0 Alpha'}
+local M={name='The Second Shadow',version='v0.8.2 Alpha'}
 local Bindings=require('coop_bindings')
 local Locale=require('coop_locale')
-local white={R=1,G=1,B=1,A=1}
-local faded={R=.68,G=.68,B=.68,A=1}
-local line={R=1,G=1,B=1,A=.64}
-local panel={R=0,G=0,B=0,A=.86}
-local selection={R=1,G=1,B=1,A=.10}
-local hover={R=1,G=1,B=1,A=.16}
-local cameraModes={'Compartida estable','Compartida original','Dividida horizontal','Dividida vertical'}
-local numberKeys={'One','Two','Three','Four','Five','Six','Seven','Eight'}
-function M.draw(hud,w,h,state,preset,font)
- local s=math.min(w/760,h/768)
- local left,top=(w-660*s)/2,(h-716*s)/2
- local x,y=left+38*s,top+18*s
- local function tr(message,...) return Locale.text(state.language,message,...) end
- local function notice(message) return Locale.notice(state.language,message) end
- local function yes(value) return tr(value and 'Sí' or 'No') end
- local function pretty(key) return tr(Bindings.pretty(key)) end
- local function text(t,dx,dy,size,color) hud:DrawText(tr(t),color or white,x+dx*s,y+dy*s,font,size*s,false) end
- local function rect(color,dx,dy,width,height) hud:DrawRect(color,x+dx*s,y+dy*s,width*s,height*s) end
- local function highlight(dy,height)
-  rect(selection,-12,dy,598,height)
-  rect(white,-12,dy,2,height)
- end
- local function target(action,dy,height,dx,width)
-  dx,width=dx or -12,width or 598
-  if hud.MenuTarget then hud:MenuTarget(action,x+dx*s,y+dy*s,width*s,height*s) end
-  if state.menuHover==action then rect(hover,dx,dy,width,height) end
- end
- local function option(key,label,dy,disabled)
-  if not disabled then target(numberKeys[tonumber(key)],dy-3,39) end
-  rect(selection,0,dy+2,30,28)
-  local color=disabled and faded or white
-  text(key,10,dy+3,.66,color)
-  text(label,44,dy,.95,color)
- end
- local function footer(hint)
-  rect(line,0,608,584,1)
-  if hint then text(hint,0,622,.73,faded)
-  else
-   target('back',616,34,-8,220)
-   text('Retroceso  volver',0,622,.73,faded)
-  end
-  target('close',616,34,470,116)
-  text('F6  cerrar',482,622,.73,faded)
-  text(M.version,482,655,.58,faded)
- end
- hud:DrawRect({R=0,G=0,B=0,A=.46},0,0,w,h)
- hud:DrawRect({R=0,G=0,B=0,A=.38},left+7*s,top+8*s,660*s,716*s)
- hud:DrawRect(panel,left,top,660*s,716*s)
- hud:DrawRect(line,left,top,660*s,s)
- hud:DrawRect(line,left,top+715*s,660*s,s)
- text('Little Nightmares II: '..M.name,0,0,1.42)
- rect(line,0,59,584,1)
- if state.menuPage=='play' then
-  text('Modalidad de juego',0,74,1.25)
-  option('1','Local',145)
-  text(state.enabled and 'Cooperativo activo. Pulsa 1 para retirar al jugador 2.' or
-   'Pulsa 1 para invitar al jugador 2.',44,184,.78,faded)
+local white={R=.93,G=.93,B=.93,A=1}
+local dim={R=.93,G=.93,B=.93,A=.5}
+local off={R=.93,G=.93,B=.93,A=.24}
+local line={R=.93,G=.93,B=.93,A=.7}
+local shade={R=0,G=0,B=0,A=.62}
+local faded=dim
+local cameraModes={'Compartida estable','Encuadre compartido','Dividida horizontal','Dividida vertical'}
+local numberKeys={'One','Two','Three','Four','Five','Six','Seven','Eight','Nine'}
+M.numberKeys=numberKeys
+-- Páginas que se recorren con arriba / abajo y se confirman con Enter o A.
+M.cursorPages={home=true,play=true,camera=true,extras=true,gamepad=true}
+
+-- Filas de una página, como las del menú del juego: texto centrado o etiqueta y valor.
+function M.rows(state)
+ local tr=function(m,...) return Locale.text(state.language,m,...) end
+ local yes=function(v) return tr(v and 'Sí' or 'No') end
+ local page=state.menuPage or 'home'
+ if page=='play' then
   local online=state.online
-  option('2',online and online:tr('En línea') or 'En línea',260,not online)
-  text(online and online:tr('Juega con un amigo de Steam (en pruebas).') or 'En desarrollo',44,298,.78,faded)
-  footer()
-  return
- end
- if state.menuPage=='online' and state.online then
-  state.online:draw({text=function(t,dx,dy,size,dim)text(t,dx,dy,size,dim and faded or white)end,
-   option=option,footer=footer})
-  return
- end
- if state.menuPage=='camera' then
-  text('Modos de cámara',0,74,1.25)
-  local details={
-   'Sigue al jugador 1 y amplía la vista para incluir a ambos.',
-   'La cámara tiene en cuenta a los dos jugadores.',
-   'Jugador 1 arriba y jugador 2 abajo.',
-   'Jugador 1 a la izquierda y jugador 2 a la derecha.',
+  return {
+   {action='One',label='Local',value=tr(state.enabled and 'Activo' or 'Inactivo'),
+    note=state.enabled and 'Cooperativo activo. Confirma para retirar al jugador 2.' or 'Confirma para invitar al jugador 2.'},
+   {action='Two',label=online and online:tr('En línea') or 'En línea',disabled=not online,
+    note=online and online:tr('Juega con un amigo de Steam (en pruebas).') or 'En desarrollo'},
   }
-  for i,name in ipairs(cameraModes) do
-   local selected=i==state.cameraMode
-   if selected then highlight(136+(i-1)*78,67) end
-   target(numberKeys[i],136+(i-1)*78,67)
-   text('['..i..'] '..tr(name),0,140+(i-1)*78,1)
-   text(details[i],24,176+(i-1)*78,.75,faded)
+ elseif page=='camera' then
+  local details={'Sigue al jugador 1 y amplía la vista para incluir a ambos.','Enfoca a ambos jugadores.',
+   'Jugador 1 arriba y jugador 2 abajo.','Jugador 1 a la izquierda y jugador 2 a la derecha.'}
+  local original=state.cameraOriginal
+  local locked='Desactiva Encuadre original para elegir.'
+  local rows={}
+  for i,name in ipairs(cameraModes)do
+   rows[i]={action=numberKeys[i],label=name,chosen=not original and i==(state.cameraMode or 1),disabled=original,
+    note=original and locked or details[i]}
   end
-  target('Five',448,66)
-  text(tr('[5] Llenar pantalla: %s',yes(state.fillScreen)),0,450,.95)
-  text('Quita las barras negras de las dos vistas divididas.',24,486,.72,faded)
-  text('La separación peligrosa se pausa en pantalla dividida.',0,520,.68,faded)
-  footer()
-  return
- end
- if state.menuPage=='extras' then
-  text('Extras',0,74,1.25)
-  target('One',150,41)
-  target('Two',220,70)
-  target('Three',320,70)
-  target('Four',420,70)
-  text(tr('[1] Indicador de estado: %s',tr(state.showStatus and 'Visible' or 'Oculto')),0,155,1)
-  text(tr('[2] Rescate aéreo (experimental): %s',yes(state.airRescue)),0,225,1)
-  text('Permite atrapar al compañero mientras cae.',24,262,.76,faded)
-  text(tr('[3] Ayuda de salto de compañero (experimental): %s',yes(state.jumpAssist)),0,325,.95)
+  rows[5]={action='Five',label='Llenar pantalla',value=yes(state.fillScreen),disabled=original,
+   note=original and locked or 'Quita las barras negras de las dos vistas divididas.'}
+  rows[6]={action='Six',label='Encuadre original',value=yes(original),
+   note='La cámara del juego tal cual. Desactiva las demás opciones de cámara.'}
+  return rows
+ elseif page=='extras' then
   local boostKey=state.controls and state.controls.bindings.boost or 'F4'
-  text(tr('P1 F3 · P2 %s · El compañero pulsa agarre.',pretty(boostKey)),24,362,.76,faded)
-  text(tr('[4] Eventos de P2 (experimental): %s',yes(state.eventRedirect)),0,425,.95)
-  text('Los eventos compatibles siguen a quien los activa.',24,462,.76,faded)
-  if not state.sixLocked then target('Five',500,63) end
-  text(tr('[5] Jugar como Six: %s',yes(state.playAsSix)),0,505,.95,state.sixLocked and faded or white)
-  local detail='Acompaña a Mono como Six.'
-  if state.sixAppearanceFailed then detail='Bloqueado en partida. Apariencia de Six no disponible.'
-  elseif state.sixLocked then detail='Bloqueado durante la partida.' end
-  text(detail,24,537,.76,faded)
-  target('Six',567,36)
-  text(tr('[6] Idioma: %s',state.language=='en' and 'English' or 'Español'),0,570,.95)
-  footer()
-  return
- end
- if state.menuPage=='hats' then
-  local hats=state.hats
-  text('Sombrero del jugador 2',0,74,1.25)
-  local start=math.max(1,math.min(hats.cursor-3,#hats.options-6))
-  for i=start,math.min(start+6,#hats.options) do
-   local option=hats.options[i]
-   local selected=i==hats.cursor
-   local marker=option.id==hats:selected() and tr('  [elegido]') or ''
-   if selected then highlight(142+(i-start)*43,40) end
-   target(i,142+(i-start)*43,40)
-   text(tr(option.label)..marker,0,145+(i-start)*43,.9)
-  end
-  text(hats.cursor..' / '..#hats.options,0,465,.72,faded)
-  if #hats.options>7 then
-   target('hatUp',456,35,308,128)
-   text('Anterior',320,465,.72,faded)
-   target('hatDown',456,35,444,140)
-   text('Siguiente',456,465,.72,faded)
-  end
-  text(notice(hats.hint),0,503,.76)
-  footer()
-  return
- end
- if state.menuPage=='gamepad' then
-  local pad=state.gamepad
-  text('Asignar mando',0,74,1.25)
-  highlight(146+(pad.owner-1)*55,42)
-  target('One',146,42)
-  target('Two',201,42)
-  target('Three',256,42)
-  text('[1] Jugador 1',0,150,1)
-  text('[2] Jugador 2',0,205,1)
-  text('[3] Dos mandos',0,260,1)
+  local sixNote='Acompaña a Mono como Six.'
+  if state.sixAppearanceFailed then sixNote='Bloqueado en partida. Apariencia de Six no disponible.'
+  elseif state.sixLocked then sixNote='Bloqueado durante la partida.' end
+  return {
+   {action='One',label='Indicador de estado',value=tr(state.showStatus and 'Visible' or 'Oculto')},
+   {action='Two',label='Rescate aéreo (experimental)',value=yes(state.airRescue),note='Permite atrapar al compañero mientras cae.'},
+   {action='Three',label='Impulso de compañero (experimental)',value=yes(state.jumpAssist),
+    note=tr('P1 F3 · P2 %s · El compañero pulsa agarre.',tr(Bindings.pretty(boostKey)))},
+   {action='Four',label='Eventos de P2 (experimental)',value=yes(state.eventRedirect),note='Los eventos compatibles siguen a quien los activa.'},
+   {action='Five',label='Jugar como Six',value=yes(state.playAsSix),disabled=state.sixLocked,note=sixNote},
+   {action='Six',label='Idioma',value=state.language=='en' and 'English' or 'Español'},
+  }
+ elseif page=='gamepad' then
+  local pad=state.gamepad or {owner=1}
   local hint='Mando conectado.'
-  if not pad.read then
-   hint='No se puede usar el mando en este momento.'
-  elseif pad.slot==nil then
-   hint='No se detecta ningún mando. Comprueba la conexión.'
-  elseif pad.owner~=1 and not state.enabled then
-   hint='Mando conectado. Activa al jugador 2 con F7.'
-  elseif state.enabled and pad.pendingRoute then
-   hint='Suelta los botones del mando para aplicar el cambio.'
+  if not pad.read then hint='No se puede usar el mando en este momento.'
+  elseif pad.slot==nil then hint='No se detecta ningún mando. Comprueba la conexión.'
+  elseif pad.owner~=1 and not state.enabled then hint='Mando conectado. Activa al jugador 2 con F7.'
+  elseif state.enabled and pad.pendingRoute then hint='Suelta los botones del mando para aplicar el cambio.'
   elseif pad.owner==3 then
    if pad.primarySlot and pad.secondSlot then hint='Un mando para cada jugador.'
    elseif pad.secondSlot then hint='P1 usa el teclado. P2 tiene mando.'
    elseif pad.primarySlot then hint='P1 tiene mando. P2 usa el teclado.' end
   end
-  text(hint,0,319,.8,faded)
-  text('Jugador 2: palanca izquierda para moverse y escalar.',0,350,.78)
-  text('A  saltar     RT  agarrar     LT  agacharse',0,388,.76,faded)
-  text('X  correr    Y  usar o lanzar    B  linterna / control remoto',0,420,.76,faded)
-  text('Cruceta arriba  gritar / llamar al compañero',0,456,.76,faded)
-  text('Botones indicados como en un mando Xbox.',0,496,.68,faded)
-  footer()
-  return
+  return {
+   {action='One',label='Jugador 1',chosen=pad.owner==1,note=hint},
+   {action='Two',label='Jugador 2',chosen=pad.owner==2,note=hint},
+   {action='Three',label='Dos mandos',chosen=pad.owner==3,note=hint},
+  }
  end
- if state.menuPage=='teleport'then
-  local tp=state.tp;local controls=tp.controls
-  text('Teletransporte',0,74,1.25)
-  for i,action in ipairs(controls.actions)do
-   local selected=i==controls.selected
-   local dy=150+(i-1)*55
-   if selected then highlight(dy-4,40) end
-   target(i,dy-4,40)
-   text(action.label,0,dy,.95)
-   text(controls.capture==action.id and '[ ... ]'or('[ '..pretty(controls.bindings[action.id])..' ]'),425,dy,.95,selected and white or faded)
-  end
-  text(notice(controls.hint),0,285,.78)
-  target('Three',344,39)
-  text(tr('[3] Efectos de interferencia: %s',yes(tp.effects)),0,350,.87)
-  text('Para reunirse, ambos deben estar libres y en suelo firme.',0,405,.68,faded)
-  text(tp.notice~=''and notice(tp.notice) or 'Acerca a un jugador al lugar donde está su compañero.',0,440,.68,faded)
-  text('Arriba / abajo  seleccionar     Enter  cambiar',0,505,.70,faded)
-  footer()
-  return
- end
- if state.menuPage=='controls' then
-  local controls=state.controls
-  text('Controles del jugador 2',0,74,1.25)
-  for i,action in ipairs(Bindings.actions)do
-   local selected=i==controls.selected
-   local dy=145+(i-1)*31
-   local value=controls.capture==action.id and '[ ... ]' or ('[ '..pretty(controls.bindings[action.id])..' ]')
-   if selected then highlight(dy-1,30) end
-   target(i,dy-1,30)
-   text(action.label,0,dy,.85)
-   text(value,425,dy,.85,selected and white or faded)
-  end
-  text(notice(controls.hint),0,535,.78,white)
-  text('Arriba / abajo  seleccionar     Enter  cambiar',0,570,.70,faded)
-  footer()
-  return
- end
- text('Coop Mod',0,74,1.35)
- option('1','Modalidad de juego',145)
- option('2',tr('Cámara: %s',tr(cameraModes[state.cameraMode or 1])),190)
- option('3',state.playAsSix and 'Sombrero del jugador 2 (solo Mono)' or 'Sombrero del jugador 2',235,state.playAsSix)
- option('4','Extras',280)
- option('5','Teclado del jugador 2',325)
- option('6','Opciones de teletransporte',370)
  local padOwner=state.gamepad and state.gamepad.owner or 1
- option('7',padOwner==3 and 'Dos mandos' or tr('Mando para el jugador %d',padOwner),415)
- option('8',tr('Separación peligrosa: %s',yes(state.separation.enabled)),460)
- rect(line,0,508,584,1)
- text(state.status,0,520,.8,state.enabled and white or faded)
- text(tr('%s  mover / escaleras    %s  saltar    %s  agarrar',
-  table.concat({pretty(preset.up),pretty(preset.left),pretty(preset.down),pretty(preset.right)},' '),pretty(preset.jump),pretty(preset.grab)),0,555,.68,faded)
- text(tr('%s  agacharse    %s  correr    %s  usar / lanzar    %s  linterna / control',
-  pretty(preset.sneak),pretty(preset.sprint),pretty(preset.use),pretty(preset.gadget)),0,582,.68,faded)
- footer('F7  activar o retirar jugador 2')
- text(tr('%s  gritar / llamar al compañero',pretty(preset.call)),0,655,.75,faded)
+ return {
+  {action='One',label='Modalidad de juego',note=state.status},
+  {action='Two',label='Cámara',value=tr(state.cameraOriginal and 'Encuadre original' or cameraModes[state.cameraMode or 1]),note=state.status},
+  {action='Three',label=state.playAsSix and 'Sombrero del jugador 2 (solo Mono)' or 'Sombrero del jugador 2',disabled=state.playAsSix,note=state.status},
+  {action='Four',label='Extras',note=state.status},
+  {action='Five',label='Teclado del jugador 2',note=state.status},
+  {action='Six',label='Opciones de teletransporte',note=state.status},
+  {action='Seven',label='Mandos',value=padOwner==3 and tr('Dos mandos') or tr('Jugador %d',padOwner),note=state.status},
+  {action='Eight',label='Separación peligrosa',value=yes(state.separation and state.separation.enabled),note=state.status},
+  {action='Nine',label='Logros',note='Logros de Steam y logros propios de The Second Shadow.'},
+ }
+end
+
+local titles={home='Multijugador',play='Modalidad de juego',camera='Modos de cámara',extras='Extras',
+ hats='Sombrero del jugador 2',gamepad='Asignar mando',teleport='Teletransporte',controls='Controles del jugador 2',online='En línea'}
+
+-- Estilo de los menús de Little Nightmares II: fondo oscurecido, título centrado y
+-- subrayado, opciones centradas (la elegida en blanco, el resto atenuadas) y las
+-- indicaciones Confirmar / Atrás abajo a la derecha.
+function M.draw(hud,w,h,state,preset,font)
+ local u=math.min(w/1366,h/768)
+ local cx=w/2
+ local function tr(message,...) return Locale.text(state.language,message,...) end
+ local function notice(message) return Locale.notice(state.language,message) end
+ local function pretty(key) return tr(Bindings.pretty(key)) end
+ local function text(t,x,y,size,color,align)
+  hud:DrawText(tr(t),color or white,x,y,font,size*u,false,align)
+ end
+ local function rect(color,x,y,width,height) hud:DrawRect(color,x,y,width,height) end
+ local function target(action,y,height)
+  if hud.MenuTarget then hud:MenuTarget(action,cx-330*u,y,660*u,height) end
+ end
+ -- Pantalla de sombreros o de logros del propio juego encima: aquí no se dibuja nada.
+ if state.menuPage=='hatsGame' or state.menuPage=='achievements' then return end
+ rect(shade,0,0,w,h)
+ local page=state.menuPage or 'home'
+ local title=tr(titles[page] or 'Multijugador')
+ text(title,cx,62*u,1.5,white,.5)
+ rect(line,cx-90*u,122*u,180*u,2*u)
+ -- Una fila: texto centrado, o etiqueta a la izquierda del centro y valor a la derecha.
+ local rowH,top=50*u,150*u
+ local function row(i,r,selected,count)
+  local y=top+(i-1)*rowH
+  local size=1.12
+  if count and count>8 then y=top+(i-1)*rowH*8/count;size=1.12*math.max(.62,8/count) end
+  local color=r.disabled and off or (selected and white or dim)
+  if not r.disabled then target(r.action,y,rowH) end
+  local label=tr(r.label)..(r.chosen and '  ·' or '')
+  if r.value then
+   text(label,cx-18*u,y,size,color,1)
+   text(r.value,cx+18*u,y,size,r.disabled and off or (selected and white or dim),0)
+  else
+   text(label,cx,y,size,color,.5)
+  end
+  return y
+ end
+ local function prompts(confirm)
+  local y=h-66*u
+  local x=w-60*u
+  local function key(label,action,cap)
+   local width=(#cap*11+26)*u
+   text(label,x,y,.95,white,1)
+   x=x-(#tr(label)*12+16)*u
+   rect(white,x-width,y+8*u,width,1.5*u);rect(white,x-width,y+38*u,width,1.5*u)
+   rect(white,x-width,y+8*u,1.5*u,31*u);rect(white,x,y+8*u,1.5*u,31*u)
+   text(cap,x-width/2,y+12*u,.62,white,.5)
+   if hud.MenuTarget then hud:MenuTarget(action,x-width,y,w-x+width,48*u) end
+   x=x-width-44*u
+  end
+  key('Atrás','back','ESC')
+  if confirm then key('Confirmar','confirm','ENTER') end
+ end
+ local function note(t,y)
+  if t and t~='' then text(notice(t),cx,y or (h-150*u),.7,dim,.5) end
+ end
+
+ if page=='online' and state.online then
+  local x0=cx-260*u
+  state.online:draw({text=function(t,dx,dy,size,faint)text(t,x0+dx*u,top+(dy-140)*u,size,faint and dim or white,0)end,
+   option=function(key,label,dy,disabled)
+    if not disabled then hud:MenuTarget(numberKeys[tonumber(key)],x0-12*u,top+(dy-143)*u,540*u,39*u) end
+    text(label,x0,top+(dy-140)*u,1,disabled and off or white,0)
+   end,
+   footer=function() prompts(false) end})
+  return
+ end
+ if M.cursorPages[page] then
+  local rows=M.rows(state)
+  local cursor=math.max(1,math.min(state.menuCursor or 1,#rows))
+  local selected
+  for i,r in ipairs(rows)do
+   local on=(state.menuHover and state.menuHover==r.action) or (not state.menuHover and i==cursor)
+   if on then selected=r end
+   row(i,r,on)
+  end
+  note(selected and selected.note)
+  if page=='camera' and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) then note('La separación peligrosa se pausa en pantalla dividida.',h-118*u) end
+  if page=='gamepad' then
+   text('Jugador 2: palanca izquierda para moverse y escalar.',cx,top+3.4*rowH,.72,dim,.5)
+   text('A  saltar     RT  agarrar     LT  agacharse',cx,top+3.4*rowH+30*u,.66,dim,.5)
+   text('X  correr    Y  usar o lanzar    B  linterna / control remoto',cx,top+3.4*rowH+56*u,.66,dim,.5)
+   text('Cruceta arriba  gritar / llamar al compañero',cx,top+3.4*rowH+82*u,.66,dim,.5)
+  end
+  if page=='home' then
+   text(tr('%s  mover / escaleras    %s  saltar    %s  agarrar',
+    table.concat({pretty(preset.up),pretty(preset.left),pretty(preset.down),pretty(preset.right)},' '),pretty(preset.jump),pretty(preset.grab)),60*u,h-96*u,.6,dim,0)
+   text(tr('%s  agacharse    %s  correr    %s  usar / lanzar    %s  linterna / control',
+    pretty(preset.sneak),pretty(preset.sprint),pretty(preset.use),pretty(preset.gadget)),60*u,h-72*u,.6,dim,0)
+   text(tr('%s  gritar / llamar al compañero',pretty(preset.call))..'     '..tr('F7  activar o retirar jugador 2'),60*u,h-48*u,.6,dim,0)
+  end
+  prompts(true)
+  return
+ end
+ if page=='hats' then
+  local hats=state.hats
+  local first=math.max(1,math.min(hats.cursor-3,#hats.options-6))
+  local n=0
+  for i=first,math.min(first+6,#hats.options) do
+   n=n+1
+   local option=hats.options[i]
+   row(n,{action=i,label=option.label,chosen=option.id==hats:selected()},i==hats.cursor)
+  end
+  if #hats.options>7 then
+   text(hats.cursor..' / '..#hats.options,cx,top+7.2*rowH,.66,dim,.5)
+  end
+  note(hats.hint)
+  prompts(true)
+  return
+ end
+ if page=='teleport' then
+  local tp=state.tp;local controls=tp.controls
+  for i,action in ipairs(controls.actions)do
+   row(i,{action=i,label=action.label,value=controls.capture==action.id and '...' or pretty(controls.bindings[action.id])},i==controls.selected)
+  end
+  row(3,{action='Three',label='Efectos de interferencia',value=tr(tp.effects and 'Sí' or 'No')},state.menuHover=='Three')
+  note(controls.hint,h-182*u)
+  note(tp.notice~='' and tp.notice or 'Para reunirse, ambos deben estar libres y en suelo firme.')
+  prompts(true)
+  return
+ end
+ if page=='controls' then
+  local controls=state.controls
+  local count=#Bindings.actions
+  for i,action in ipairs(Bindings.actions)do
+   row(i,{action=i,label=action.label,value=controls.capture==action.id and '...' or pretty(controls.bindings[action.id])},i==controls.selected,count)
+  end
+  note(controls.hint)
+  prompts(true)
+  return
+ end
 end
 function M.badge(hud,state,font)
  local message=state.rescueNotice or (state.tp and state.tp.notice~=''and state.tp.notice or state.status)
  hud:DrawRect(state.enabled and white or faded,22,26,2,22)
- hud:DrawText(Locale.notice(state.language,message)..'   [F6]',white,32,23,font,.68,false)
+ hud:DrawText(Locale.notice(state.language,message),white,32,23,font,.68,false)
 end
 function M.static(hud,w,h,frame)
  for i=1,16 do

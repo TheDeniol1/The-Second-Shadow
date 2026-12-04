@@ -1,6 +1,6 @@
 {
   "name": "the-second-shadow",
-  "version": "0.8.0-alpha",
+  "version": "0.8.2-alpha",
   "private": true,
   "scripts": {
     "test": "node tests/run.cjs",

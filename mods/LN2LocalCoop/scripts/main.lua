@@ -13,6 +13,7 @@ local Spawn=require('coop_spawn')
 local SpawnNative=require('spawn_native')
 local UI=require('coop_ui')
 local Menu=require('coop_menu')
+local UISound=require('ui_sound')
 local MenuSession=require('menu_session')
 local NativeInput=require('native_input')
 local Bindings=require('coop_bindings')
@@ -21,6 +22,7 @@ local Teleport=require('coop_teleport')
 local TPNative=require('tp_native')
 local Gamepad=require('coop_gamepad')
 local Hats=require('coop_hats')
+local HatsMenu=require('hats_menu')
 local SixAppearance=require('six_appearance')
 local SixControl=require('six_control')
 local Hoist=require('six_hoist')
@@ -36,12 +38,15 @@ local Events=require('coop_events')
 local SubjectTrace=require('subject_trace')
 local StoryItems=require('coop_story_items')
 local BullyHead=require('coop_bully_head')
+local Weapons=require('coop_weapons')
 local BullyRules=require('coop_bully_rules')
 local MusicBox=require('music_box_transition')
 local TowerAxe=require('tower_axe_transition')
 local FinalBridge=require('final_bridge')
 local Finale=require('finale_scene')
 local FinaleNative=require('finale_native')
+local SecretEnding=require('secret_ending')
+local Lift=require('coop_lift')
 local ledgeRescue,primaryRecovery
 local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=false}
 local function log(s) print('[LN2LocalCoop] '..s..'\n') end
@@ -133,7 +138,9 @@ end
 local camera=Camera.new(native.api,live,log)
 local savedPreferences=''
 if preferences then
- local f=io.open(preferences,'r')
+ -- El ZIP no trae preferences.ini para no pisar tus ajustes al actualizar:
+ -- la primera vez se usan los valores de preferences-default.ini.
+ local f=io.open(preferences,'r') or io.open(root..'preferences-default.ini','r')
  if f then local data=f:read('*a'); f:close()
   local n=tonumber(data:match('preset=(%d+)')); if n and Input.presets[n] then state.preset=n end
   state.showStatus=data:match('showStatus=(%d)')~='0'
@@ -143,6 +150,17 @@ end
 local separation=Separation.new(('\n'..savedPreferences):match('\nseparation=(%d)')=='1')
 state.language=('\n'..savedPreferences..'\n'):match('\nui%.language=en\r?\n') and 'en' or 'es'
 state.cameraMode=tonumber(('\n'..savedPreferences..'\n'):match('\ncamera%.mode=([1234])\r?\n')) or 1
+do
+ local original=('\n'..savedPreferences..'\n'):match('\ncamera%.original=([01])\r?\n')
+ if original then state.cameraOriginal=original=='1'
+ elseif state.cameraMode==2 then
+  -- Older preferences: mode 2 was the game's own camera. Keep it, now as the Original framing switch.
+  state.cameraOriginal,state.cameraMode=true,1
+ end
+end
+-- The mod drives the shared camera in stable (1) and shared framing (2), unless Original is on.
+local function modCamera()return not state.cameraOriginal and (state.cameraMode==1 or state.cameraMode==2)end
+camera.framing=state.cameraMode==2
 state.fillScreen=('\n'..savedPreferences..'\n'):match('\ncamera%.fill=1\r?\n')~=nil
 state.airRescue=('\n'..savedPreferences..'\n'):match('\nrescue%.air=0\r?\n')==nil
 state.jumpAssist=('\n'..savedPreferences..'\n'):match('\nrescue%.jump=0\r?\n')==nil
@@ -173,20 +191,44 @@ local online=Online.new({root=root,log=log,version=Menu.version,
 state.online=Online.enabled and online or nil
 p2Input=function(pc)return online:remoteInput() or localP2Input(pc)end
 state.tp.effects=savedPreferences:match('tp%.effects=(%d)')~='0'
+-- El cooperativo viene encendido y el mod recuerda si lo dejaste apagado.
+state.coopWanted=savedPreferences:match('coop%.enabled=(%d)')~='0'
+local autoCoop=state.coopWanted
 for key,value in ('\n'..savedPreferences):gmatch('\nappearance%.([%w_]+)=([^\r\n]*)')do
  state.appearance[key]=value
 end
 local hats=Hats.new(live,same,state.appearance,log)
 state.hats=hats
+-- Pantalla de sombreros del propio juego para P2; si no se puede abrir se usa la lista.
+local hatsMenu=HatsMenu.new({live=live,log=log})
 state.playAsSix=state.appearance.six=='1'
--- Pestaña Logros en el menú del propio juego (Steam solo lectura + logros del mod).
+-- Botón Multijugador en el menú principal y de pausa del juego: abre el menú del
+-- cooperativo (antes F6). Los logros del mod se abren desde el menú Multijugador.
+-- F6 solo se activa para pruebas con dev.f6=1 en preferences.ini.
+local devF6=('\n'..savedPreferences..'\n'):match('\ndev%.f6=1\r?\n')~=nil
+local toggleMenu
+local gameMenu
 local okAchievements,errAchievements=pcall(function()
- require('game_menu').install({state=state,log=log,live=live,root=root,p1=p1,focused=function()return native:foreground()end,
+ gameMenu=require('game_menu').install({state=state,log=log,live=live,root=root,p1=p1,focused=function()return native:foreground()end,
+  seen=function(cls,full,object)if cls=='WDG_MaskMenu_C' then hatsMenu:learn(full,object)end end,
+  multiplayer={
+   open=function()if not state.menu then toggleMenu()end end,
+   close=function()if state.menu then toggleMenu()end end,
+   isOpen=function()return state.menu==true end,
+   back=function()
+    if not state.menu or state.menuPage=='home' or state.menuPage=='hatsGame' or state.menuPage=='achievements' then return false end
+    controls.capture=nil;if tpControls then tpControls.capture=nil end
+    state.menuPage=state.menuPage=='online' and 'play' or 'home'
+    return true
+   end,
+   capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)end,
+   busy=function()return state.menu==true and (state.menuPage=='hatsGame' or state.menuPage=='achievements')end,
+   achievementsClosed=function()if state.menu and state.menuPage=='achievements' then state.menuPage='home' end end},
   keyDown=function(key)local code=RescueInput.code(key)return code and native.api and native.api.key_down and native.api.key_down(code)or false end,
   playing=function()local pc=p1();local pawn=pc and pc.Pawn
    return live(pawn) and pawn:GetFullName():find('BP_PlayerPawn_C',1,true)~=nil and not UE.GetGameplayStatics():IsGamePaused(pc)end})
 end)
-if not okAchievements then log('Logros no disponibles: '..tostring(errAchievements)) end
+if not okAchievements then log('Botón Multijugador no disponible: '..tostring(errAchievements)) end
 local sixAppearance=SixAppearance.new(live,same,log)
 local hoist=Hoist.new({live=live,same=same,log=log,math=UE.GetKismetMathLibrary})
 local function actionKey(name)
@@ -222,11 +264,14 @@ local function save()
   f:write('preset='..state.preset..'\nshowStatus='..(state.showStatus and '1' or '0')..'\n'..controls:serialize())
   if tpControls then f:write(tpControls:serialize()..'tp.effects='..(state.tp.effects and '1'or'0')..'\n')end
   f:write('pad.owner='..gamepad.owner..'\nseparation='..(separation.enabled and '1' or '0')..'\ncamera.mode='..state.cameraMode..'\n')
+  f:write('camera.original='..(state.cameraOriginal and '1' or '0')..'\n')
   f:write('camera.fill='..(state.fillScreen and '1' or '0')..'\n')
   f:write('ui.language='..state.language..'\n')
   f:write('rescue.air='..(state.airRescue and '1' or '0')..'\n')
   f:write('rescue.jump='..(state.jumpAssist and '1' or '0')..'\n')
   f:write('events.redirect='..(state.eventRedirect and '1' or '0')..'\n')
+  f:write('coop.enabled='..(state.coopWanted==false and '0' or '1')..'\n')
+  if devF6 then f:write('dev.f6=1\n') end
   local appearanceKeys={}
   for key,value in pairs(state.appearance)do
    if type(key)=='string'and key:match('^[%w_]+$')and type(value)=='string'and not value:find('[\r\n]')then appearanceKeys[#appearanceKeys+1]=key end
@@ -297,7 +342,7 @@ local driver=Driver.new({live=live,same=same,sameWorld=world,
    nativeActions:release(nil)
    second:SetActorTickEnabled(false)
    camera:stop()
-   if native.api and state.cameraMode==1 then camera:start() end
+   if native.api and modCamera() then camera:start() end
    syncAppearance(second,pawn,first)
  end,
  park=function(pc)
@@ -376,6 +421,8 @@ spawnNative=SpawnNative.new({live=live,same=same,world=world,driver=driver,p1=p1
  clock=function(pc)return UE.GetGameplayStatics():GetTimeSeconds(pc)end,
  landing=function(...)return finalBridge:destination(...)end,clear=function(...)return tpNative:clear(...)end,
  restartLocal=restartLocalPawn,
+ -- Efecto de TV del TP al aparecer P2 en la introducción de una partida nueva.
+ introEffect=function(pawn,at)tpNative:effects(pawn,at,at,UE.GetGameplayStatics():GetRealTimeSeconds(pawn),true)end,
  storySix=function(pawn)
   if not state.playAsSix then return false end
   local story=sixAppearance:storyPawn(pawn)
@@ -390,6 +437,7 @@ hunterTrace:install()
 local death=Death.new({live=live,same=same,sameWorld=world,
  alive=function(pawn)return pawn:IsAlive()end,
  begin=function(who,_,lost)
+  state.deaths=(state.deaths or 0)+1 -- logros: cuenta cada muerte o pérdida fuera de cámara
   clearSeparation()
   state.menu=false;state.menuPage='home';controls.capture=nil
   local pc=p1();spawn:invalidate(pc and pc.Pawn)
@@ -457,14 +505,101 @@ local bullyHead=BullyHead.new({live=live,same=same,world=world,native=native,log
   local ok,err=pcall(hats.hideForSix,hats,driver.pc,driver.pawn,p1())
   if not ok then log('Cabeza de P2: mascara en modo Six: '..tostring(err)) end
  end})
+local weapons=Weapons.new({live=live,same=same,world=world,log=log})
 local bullyRules=BullyRules.new({live=live,same=same,world=world,native=native,log=log})
+local pawnClass
+local lift=Lift.new({log=log,
+ base=function(p)
+  local ok,b=pcall(function()return p:GetMovementBase()end)
+  if ok and live(b)then return b end
+ end,
+ key=function(c)return c:GetAddress()end,
+ at=function(o)
+  if not live(o)then return nil end
+  if o.K2_GetComponentLocation then return o:K2_GetComponentLocation()end
+  return o:K2_GetActorLocation()
+ end,
+ physics=function(c)
+  local ok,on=pcall(function()return c:IsSimulatingPhysics(FName('None'))end)
+  return ok and on==true
+ end,
+ pawnFloor=function(c)
+  pawnClass=live(pawnClass)and pawnClass or StaticFindObject('/Script/Engine.Pawn')
+  local owner=c:GetOwner()
+  return not live(owner)or (live(pawnClass)and owner:IsA(pawnClass))
+ end,
+ name=function(c)
+  local owner=live(c)and c:GetOwner()
+  return live(owner)and owner:GetFullName()or (live(c)and c:GetFullName()or '-')
+ end,
+ -- The floor's actor and the actors it hangs from stop ticking their timelines.
+ freeze=function(c)
+  local list,actor={},c:GetOwner()
+  while live(actor)and #list<4 do
+   list[#list+1]={actor=actor,dilation=actor.CustomTimeDilation}
+   actor.CustomTimeDilation=0
+   actor=actor:GetAttachParentActor()
+  end
+  return #list>0 and list or nil
+ end,
+ unfreeze=function(list)
+  for _,entry in ipairs(list or {})do
+   if live(entry.actor)then entry.actor.CustomTimeDilation=entry.dilation or 1 end
+  end
+ end,
+ sequences=function()return cinematicTrace.sequences end,
+ pause=function(actor)
+  local player=live(actor)and actor.SequencePlayer
+  if live(player)and player:IsPlaying()then player:Pause();return true end
+ end,
+ resume=function(actor)
+  local player=live(actor)and actor.SequencePlayer
+  if live(player)and player:IsPaused()then player:Play()end
+ end})
 cinematics=Cinematics.new(cinematicNative:api())
 cinematicNative:install()
 local finaleNative=FinaleNative.new({UE=UE,p1=p1,live=live,same=same,world=world,driver=driver,log=log,
  clear=function(p,from,to)return tpNative:clear(p,nil,from,to)end,
  playPose=function(...)return cinematicNative:playLocalPose(...)end,
  stopPose=function(pawn,clip)cinematicNative:stopLocalPose(pawn,clip,true)end})
-local finale=Finale.new(finaleNative:api())
+local finaleApi=finaleNative:api()
+local finale=Finale.new(finaleApi)
+local secretEnding=SecretEnding.new({live=live,same=same,log=log,
+ animation=function(p)return finaleNative:animation(p)end,
+ holdsWeapon=function(p)return finaleNative:holdsWeapon(p)end,
+ p2Swing=function()return events and events.box=='golpe' end,
+ unlocked=function()
+  local registry=gameMenu and gameMenu.registry
+  return registry and registry:isUnlocked(SecretEnding.achievement) or false
+ end,
+ pull=function(p)return finaleApi.pull(p)end,
+ secretGrab=function(p)return finaleApi.secretGrab(p)end,
+ secretPull=function(p)return finaleApi.secretPull(p)end,
+ secretSixPose=function(kind,p)return finaleApi.secretSixPose(kind,p)end,
+ secretHug=function(p)finaleApi.secretHug(p)end,
+ secretRelease=function(p)finaleApi.secretRelease(p)end,
+ frame=function(p,progress)finaleApi.frameRescue(p);finaleApi.pushIn(progress)end,
+ fade=function(duration)finaleApi.fade(duration)end,
+ card=function()
+  finaleApi.card(state.language=='en' and 'You and Me\nWe are in this together now'
+   or 'Tú y yo\nAhora estamos juntos en esto')
+ end,
+ credits=function()return finaleNative:credits()end,
+ hug=function(p,now)finaleApi.hug(p,now)end,
+ release=function()finaleApi.clearHug();finaleApi.releaseCamera();finaleApi.clearFade()end,
+ restore=function()
+  local f=root and io.open(root..'final_oculto.ini','r')
+  if not f then return false end
+  local text=f:read('*a') or ''
+  f:close()
+  return text:find('armado=1',1,true)~=nil
+ end,
+ store=function(on)
+  local f=root and io.open(root..'final_oculto.ini','w')
+  if not f then return end
+  f:write('# The Second Shadow - final oculto pendiente del puente.\narmado='..(on and '1' or '0')..'\n')
+  f:close()
+ end})
 local television=TVScene.new({live=live,same=same,world=world,log=log,
  enabled=function()return state.enabled end,
  pair=function()
@@ -515,7 +650,9 @@ local function disable(reason)
  pcall(subjects.setEnabled,subjects,false)
  storyItems:reset()
  bullyHead:reset()
+ weapons:reset()
  bullyRules:reset()
+ lift:reset('co-op desactivado')
  musicBox:reset()
   towerAxe:reset()
  television:reset()
@@ -527,6 +664,8 @@ local function disable(reason)
  state.enabled=false; setSplit(p1(),false); clearSeparation();gamepad:restore(); death:reset();spawn:disable(); driver:stop(); driver:remove(); status(reason or 'Desactivado')
 end
 local function retireDarkSix(pc,lastHit)
+ local okSecret,secretError=pcall(secretEnding.darkSixRetired,secretEnding,state.playAsSix)
+ if not okSecret then log('Final oculto: '..tostring(secretError)) end
  if lastHit then
   local visual=sixAppearance:darkVisual(driver.pawn)
   if pc and world(visual,pc.Pawn) then
@@ -538,6 +677,7 @@ local function retireDarkSix(pc,lastHit)
  disable(sixFinaleStatus)
 end
 local function toggle()
+ autoCoop=false -- una elección del jugador manda sobre el encendido automático
  local pc=p1()
  local playing=spawnNative:playingGame(pc)
  local soloFinale,lastHit=spawnNative:sixFinale(pc,playing)
@@ -545,8 +685,8 @@ local function toggle()
   if state.enabled then retireDarkSix(pc,lastHit) else status(sixFinaleStatus) end
   return
  end
- if state.enabled then disable() else
-  state.enabled=true
+ if state.enabled then disable();state.coopWanted=false;save() else
+  state.enabled=true;state.coopWanted=true;save()
   local early=not playing or not(pc and live(pc.Pawn)and pc.Pawn:GetFullName():find('BP_PlayerPawn_C',1,true))
   spawn:enable(early);status('Esperando una partida')
   if state.tp.effects then pcall(function()tpNative:prepareEffects()end)end
@@ -564,6 +704,7 @@ local function safe(fn)
    events:setEnabled(false)
    pcall(storyItems.reset,storyItems)
    pcall(bullyHead.reset,bullyHead)
+   pcall(weapons.reset,weapons)
    pcall(bullyRules.reset,bullyRules)
    musicBox:reset()
     towerAxe:reset()
@@ -583,6 +724,7 @@ RegisterHook('/Script/Helios.SpawningSystemsLibrary:RespawnPlayer',safe(function
   events:setEnabled(false)
   pcall(storyItems.reset,storyItems)
   pcall(bullyHead.reset,bullyHead)
+  pcall(weapons.reset,weapons)
   pcall(bullyRules.reset,bullyRules)
   musicBox:reset()
   towerAxe:reset()
@@ -616,14 +758,19 @@ local function canSelectSix(pc)
  return spawnNative:gameState(pc)==4 -- EHeliosGameState::MainMenu
   and not (live(pc.Pawn) and pc.Pawn:GetFullName():find('BP_PlayerPawn_C',1,true))
 end
-local function selectCamera(mode)
- if state.cameraMode==mode then return end
- state.cameraMode=mode
+local function applyCamera()
  camera:stop()
- if mode~=3 and mode~=4 then setSplit(p1(),false) end
- if mode==1 and state.enabled and native:ready() then camera:start() end
+ camera.framing=state.cameraMode==2
+ if state.cameraOriginal or (state.cameraMode~=3 and state.cameraMode~=4) then setSplit(p1(),false) end
+ if modCamera() and state.enabled and native:ready() then camera:start() end
  clearSeparation()
  save()
+end
+local function selectCamera(mode)
+ -- With Original framing on, the other camera options stay locked.
+ if state.cameraOriginal or state.cameraMode==mode then return end
+ state.cameraMode=mode
+ applyCamera()
 end
 local function assignGamepad(owner)
  if state.menu and state.menuPage=='gamepad' then
@@ -631,10 +778,11 @@ local function assignGamepad(owner)
   save()
  end
 end
-bind(Key.F6,'F6',function()
+toggleMenu=function()
  state.menu=not state.menu;state.menuPage='home';controls.capture=nil;tpControls.capture=nil
  driver:stop(); log(state.menu and 'Menu abierto' or 'Menu cerrado')
-end)
+end
+if devF6 then bind(Key.F6,'F6',toggleMenu) end
 bind(Key.F7,'F7',function()if not state.menu or homeMenu() or playMenu() or state.menuPage=='gamepad' then toggle()end end)
 bind(Key.ONE,'One',function()
  if homeMenu() then state.menuPage='play';driver:stop()
@@ -661,8 +809,12 @@ end)
 bind(Key.THREE,'Three',function()
  local pc=p1()
  if homeMenu() and pc and not state.playAsSix then
-  state.menuPage='hats'
-  hats:open(function(key) return menuDown(pc,key) end)
+  if hatsMenu:open(pc,hats:selected()) then
+   state.menuPage='hatsGame'
+  else
+   state.menuPage='hats'
+   hats:open(function(key) return menuDown(pc,key) end)
+  end
   driver:stop()
  elseif cameraMenu() then selectCamera(3)
  elseif extrasMenu() then state.jumpAssist=not state.jumpAssist;save()
@@ -681,6 +833,14 @@ bind(Key.EIGHT,'Eight',function()
   clearSeparation();save()
  end
 end)
+bind(Key.NINE,'Nine',function()
+ local pc=p1()
+ if homeMenu() and pc and gameMenu and gameMenu:openFromMultiplayer(pc) then
+  -- El menú Multijugador se cierra mientras está abierta la pantalla de logros
+  -- y se vuelve a abrir al salir de ella.
+  driver:stop()
+ end
+end)
 bind(Key.FOUR,'Four',function()
  if homeMenu() then state.menuPage='extras';driver:stop()
  elseif cameraMenu() then selectCamera(4)
@@ -688,7 +848,10 @@ bind(Key.FOUR,'Four',function()
  end
 end)
 bind(Key.FIVE,'Five',function()
- if cameraMenu() then state.fillScreen=not state.fillScreen;save();return end
+ if cameraMenu() then
+  if not state.cameraOriginal then state.fillScreen=not state.fillScreen;save() end
+  return
+ end
  local pc=p1()
  if extrasMenu() then
   if canSelectSix(pc) then
@@ -702,6 +865,11 @@ bind(Key.FIVE,'Five',function()
  if homeMenu() and pc then state.menuPage='controls';controls:open(function(name)return menuDown(pc,name)end);driver:stop() end
 end)
 bind(Key.SIX,'Six',function()
+ if cameraMenu() then
+  state.cameraOriginal=not state.cameraOriginal
+  applyCamera()
+  return
+ end
  if extrasMenu() then
   state.language=state.language=='en' and 'es' or 'en'
   save()
@@ -715,11 +883,33 @@ bind(Key.SIX,'Six',function()
   driver:stop()
  end
 end)
+local navHeld,lastMenuPage,homeCursor={},nil,1
+local uiSound,soundState=UISound.new(live,log),{}
+-- El mando también recorre las listas (sombreros, teclas, teletransporte).
+local padAlias={Up={'Gamepad_DPad_Up','Gamepad_LeftStick_Up'},Down={'Gamepad_DPad_Down','Gamepad_LeftStick_Down'},
+ Enter={'Gamepad_FaceButton_Bottom'}}
+local function menuKey(pc,name,capturing)
+ if menuDown(pc,name) then return true end
+ if capturing then return false end
+ for _,alias in ipairs(padAlias[name] or {})do if menuDown(pc,alias) then return true end end
+ return false
+end
 local function menuClick(action,config,pc)
- if action=='close'then keys.F6()
+ if action=='confirm' then
+  -- Botón «Confirmar» de las indicaciones: la fila elegida de la página.
+  if Menu.cursorPages[state.menuPage] then
+   local row=Menu.rows(state)[state.menuCursor or 1]
+   if row and not row.disabled then action=row.action else return end
+  elseif config and not config.capture then config:beginCapture(config.selected) return
+  elseif state.menuPage=='hats' then
+   if hats:choose(driver.pc,driver.pawn,pc) then save() end
+   return
+  else return end
+ end
+ if action=='close' or (action=='back' and state.menuPage=='home') then toggleMenu()
  elseif action=='back'then
   controls.capture,tpControls.capture=nil,nil
-  state.menuPage='home'
+  state.menuPage=state.menuPage=='online' and 'play' or 'home'
  elseif type(action)=='number'then
   if config and not config.capture then config:beginCapture(action)
   elseif state.menuPage=='hats' then
@@ -755,6 +945,7 @@ local function inspect()
  subjects:mark()
  storyItems:mark()
  bullyHead:mark()
+ weapons:mark()
  inputState()
  local pc=p1(); log(Menu.version..' | '..state.status..' | spawn='..spawn.phase)
  if camera.active then
@@ -853,6 +1044,10 @@ end
 local requestCountdown=0
 LoopInGameThreadWithDelay(16,safe(function()
  local pc=p1()
+ if autoCoop and pc then
+  autoCoop=false
+  if not state.enabled then toggle();log('Cooperativo encendido al iniciar (preferencia guardada)') end
+ end
  local now=pc and UE.GetGameplayStatics():GetRealTimeSeconds(pc)or os.clock()
  local fg=native:foreground()
  online:update()
@@ -863,8 +1058,23 @@ LoopInGameThreadWithDelay(16,safe(function()
  local firstPath=pc and live(pc.Pawn) and pc.Pawn:GetFullName()
  local playable=firstPath and firstPath:find('BP_PlayerPawn_C',1,true)
  local playing=spawnNative:playingGame(pc)
+ if state.enabled and playable then
+  local okSecret,secretError=pcall(secretEnding.observe,secretEnding,pc.Pawn,driver.pawn,true,state.playAsSix)
+  if not okSecret then log('Final oculto: '..tostring(secretError)) end
+ end
  local soloFinale,lastHit=spawnNative:sixFinale(pc,playing)
  if soloFinale and state.enabled then retireDarkSix(pc,lastHit) end
+ if secretEnding.armed then
+  local okSecret,secretError=pcall(function()
+   local statics=UE.GetGameplayStatics()
+   return secretEnding:update(playable and pc.Pawn or nil,playing and statics:GetTimeSeconds(pc) or 0,
+    playing,playing and statics:IsGamePaused(pc))
+  end)
+  if not okSecret then
+   log('Final oculto: error, se cancela: '..tostring(secretError))
+   pcall(secretEnding.reset,secretEnding,true)
+  end
+ end
  if finale.route and not playing and spawnNative:gameState(pc)==4 then finale:reset()end
  local trackFinale=state.enabled and not state.playAsSix and (finale.route or (playable and live(driver.pawn)))
  local ending=finale:update(playable and pc.Pawn or nil,driver.pawn,
@@ -890,16 +1100,49 @@ LoopInGameThreadWithDelay(16,safe(function()
  end
  if pc then
   for name,fn in pairs(keys) do
-   local pressed=((state.menu or name=='F6') and menuDown or down)(pc,name)
+   -- Con la pantalla de sombreros o de logros abierta, las teclas son del juego.
+   local pressed=(state.menuPage=='hatsGame' or state.menuPage=='achievements') and state.menu and false or ((state.menu or name=='F6') and menuDown or down)(pc,name)
    if pressed and not held[name] then trigger(name,fn) end; held[name]=pressed
   end
   local page=state.menuPage
   local choice=ui:menuPointer(pc,state,state.menu and menuDown(pc,'LeftMouseButton'),fg,native.api and native.api.menu_pointer)
+  if state.menu and page~=lastMenuPage then
+   -- Al volver a la primera página se recupera la opción de la que se salió.
+   if lastMenuPage=='home' then homeCursor=state.menuCursor end
+   state.menuCursor=page=='home' and homeCursor or 1
+   lastMenuPage=page
+  elseif not state.menu then lastMenuPage,homeCursor=nil,1 end
+  if state.menu and fg and Menu.cursorPages[page] then
+   -- Arriba / abajo y Enter (o cruceta / palanca y A), como en el menú del juego.
+   local rows=Menu.rows(state)
+   if state.menuHover then
+    for i,row in ipairs(rows)do if row.action==state.menuHover then state.menuCursor=i end end
+   end
+   local function edge(name,pressed)
+    local was=navHeld[name];navHeld[name]=pressed
+    return pressed and not was
+   end
+   local function any(...)for _,key in ipairs({...})do if menuDown(pc,key) then return true end end return false end
+   local cursor=math.max(1,math.min(state.menuCursor or 1,#rows))
+   local step=(edge('down',any('Down','Gamepad_DPad_Down','Gamepad_LeftStick_Down')) and 1 or 0)
+    -(edge('up',any('Up','Gamepad_DPad_Up','Gamepad_LeftStick_Up')) and 1 or 0)
+   if step~=0 then
+    for _=1,#rows do
+     cursor=(cursor-1+step)%#rows+1
+     if not rows[cursor].disabled then break end
+    end
+   end
+   state.menuCursor=cursor
+   if edge('confirm',any('Enter','Gamepad_FaceButton_Bottom')) and not choice then
+    local row=rows[cursor]
+    if row and not row.disabled then choice=row.action end
+   end
+  end
   local config=state.menuPage=='controls'and controls or state.menuPage=='teleport'and tpControls
   if state.menu and config and fg then
    local result=config:tick(function(name)
     if name=='LeftMouseButton' and (state.menuHover=='back' or state.menuHover=='close') then return false end
-    return menuDown(pc,name)
+    return menuKey(pc,name,config.capture~=nil)
    end)
    if result=='saved' then save()
    elseif result=='back' then state.menuPage='home' end
@@ -909,12 +1152,42 @@ LoopInGameThreadWithDelay(16,safe(function()
   end
   if state.menu and state.menuPage=='online' and fg
    and online:menuTick(function(key)return menuDown(pc,key)end)=='back' then state.menuPage='play' end
+  if state.menu and state.menuPage=='hatsGame' then
+   local result=hatsMenu:tick()
+   if result~=nil then
+    if result then
+     hats.preferences.hat=result
+     log('Sombrero P2 guardado: '..result)
+     if live(driver.pawn) then hats:sync(driver.pc,driver.pawn,pc) end
+     save()
+    end
+    state.menuPage='home'
+   end
+  elseif not state.menu and hatsMenu:active() then
+   -- Menú cerrado con la pantalla abierta: se devuelve a P1 su sombrero.
+   hatsMenu:restore();hatsMenu.session=nil
+  end
   if state.menu and state.menuPage=='hats' and fg then
-   local result=hats:tick(function(key) return menuDown(pc,key) end)
+   local result=hats:tick(function(key) return menuKey(pc,key) end)
    if result=='back' then state.menuPage='home'
    elseif result=='apply' and hats:choose(driver.pc,driver.pawn,pc) then save() end
   end
-  if state.menu and state.menuPage==page and choice then menuClick(choice,config,pc) end
+  -- Sonidos del menú del juego: al pasar el mouse por otra opción o moverse con
+  -- flechas / cruceta, y al confirmar.
+  local sPage=state.menu and state.menuPage or nil
+  local sSel=sPage and table.concat({tostring(state.menuCursor),tostring(hats.cursor),tostring(controls.selected),
+   tostring(tpControls and tpControls.selected)},'|')
+  if sPage and sPage==soundState.page and fg then
+   local hover=state.menuHover
+   if (hover and hover~=soundState.hover) or (not hover and not soundState.hover and sSel~=soundState.sel) then
+    uiSound:play('focus',pc)
+   end
+  end
+  soundState={page=sPage,hover=state.menuHover,sel=sSel}
+  if state.menu and state.menuPage==page and choice then
+   if choice~='close' then uiSound:play('click',pc) end
+   menuClick(choice,config,pc)
+  end
  end
  teleport:poll(function(key)return pc and down(pc,key)end,tpControls.bindings,state.enabled and not state.menu and fg)
  requestCountdown=requestCountdown-1
@@ -1036,6 +1309,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  else television:reset() end
  if storyPair and playing then
   storyItems:update(pc.Pawn,nativeSix or driver.pawn,firstPath,now,eventsPaused,eventPair)
+  weapons:update(pc.Pawn,nativeSix or driver.pawn,now,eventsPaused)
  else storyItems:reset() end
  local watchBox=eventPair and playing
   and firstPath:find('/Game/Levels/Transmission/PLVL_Transmission.',1,true)
@@ -1050,6 +1324,10 @@ LoopInGameThreadWithDelay(16,safe(function()
   bullyHead:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
   bullyRules:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
  else bullyRules:reset() end
+ local liftOk,liftError=pcall(lift.update,lift,storyPair and playing and not ending and not musicBoxLocked
+  and {now=now,first=pc.Pawn,second=nativeSix or driver.pawn,paused=eventsPaused} or nil)
+ if not liftOk and lift.error~=tostring(liftError)then log('Elevador: '..tostring(liftError))end
+ lift.error=not liftOk and tostring(liftError)or nil
  subjects:setEnabled(eventPair and playing and state.eventRedirect,now)
  if subjects.enabled then
   local held=function(pawn)
@@ -1077,13 +1355,13 @@ LoopInGameThreadWithDelay(16,safe(function()
  cinematicTrace:update(now,playing and playable and finalBridge:watchEnding(pc.Pawn))
  tpNative:update(now)
  state.tp.notice=teleport.notice
- state.rescueNotice=ledgeRescue:noticeText()
- local split=not cameraBlocked and (state.cameraMode==3 or state.cameraMode==4) and state.enabled and spawn.phase=='active' and not spawn.pending and not death.pending
+ state.rescueNotice=ledgeRescue:noticeText() or lift:noticeText()
+ local split=not cameraBlocked and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) and state.enabled and spawn.phase=='active' and not spawn.pending and not death.pending
   and pc and world(pc,driver.pc) and world(pc.Pawn,driver.pawn) and same(driver.pc.Pawn,driver.pawn)
   and live(pc.PlayerCameraManager) and live(driver.pc.PlayerCameraManager)
   and pc.Pawn:IsAlive() and driver.pawn:IsAlive() and (waitingForBoarding or not pc:IsMoveInputIgnored())
  if setSplit(pc,not not split) then clearSeparation() end
- if state.split then camera:syncSplit(now,pc,state.fillScreen)
+ if state.split then camera:syncSplit(now,pc,state.fillScreen,state.cameraMode==3)
  elseif camera.split then camera:stop() end
  local first,second
  if not cinematicBlocked and state.enabled and spawn.phase=='active' and not spawn.pending and not death.pending
@@ -1111,7 +1389,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  end
  state.sixLocked=extrasMenu() and not canSelectSix(pc)
  local view,lost,side=ui:sync(pc,state,controls.bindings,first,second)
- camera:update(now,view)
+ camera:update(now,view,pc)
  if not(separation.enabled and view and fg and playing and not musicBox:protectsSeparation()
    and not towerAxe:protectsSeparation() and not cinematics:protectsSeparation()
    and not television:protectsSeparation()) then view=nil end
@@ -1144,6 +1422,9 @@ LoopInGameThreadWithDelay(16,safe(function()
   ledgeRescue:reset()
   sixControl:restore()
   spawn:update(nil,false,false,false,0)
+  if pc and spawnNative:gameState(pc)==4 and spawn:rearm() then
+   log('Menú principal con cooperativo activo: P2 esperará la introducción de la próxima partida')
+  end
   driver:remove(); status('Esperando una partida'); return
  end
  spawn:observe(pc.Pawn)
@@ -1223,4 +1504,4 @@ LoopInGameThreadWithDelay(16,safe(function()
  status(rescuing and 'Ayuda de la mano: pulsa F1 / F2 o LB para retirarla' or (waitingForBoarding and 'P2: acércate a la balsa')
   or (native.api and 'Cooperativo activado' or 'Jugador 2 activo; algunas acciones no están disponibles'))
 end))
-log(Menu.name..' · '..Menu.version..' | F6 menú | F7 activar cooperativo')
+log(Menu.name..' · '..Menu.version..' | Multijugador en el menú del juego'..(devF6 and ' (F6 de pruebas activo)' or '')..' | F7 activar cooperativo')

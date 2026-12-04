@@ -1,3 +1,70 @@
+# En desarrollo
+
+## Elevadores
+
+- **Los elevadores esperan a los dos jugadores.** Si un elevador que arranca solo al subirte se pone en marcha con un solo jugador encima, se queda quieto con el aviso «Esperando al otro jugador en el elevador» y sigue en cuanto el otro jugador se sube. Si el otro está lejos, puede usar el teletransporte para reunirse.
+- Funciona con cualquier plataforma que estaba quieta, tenía a un jugador encima y empieza a subir o bajar sola. Las balsas y lo que se mueve de lado, los objetos con físicas y los viajes que empezaron con los dos a bordo no se tocan.
+- Si los dos jugadores se alejan mucho, el elevador sigue su camino. Si algún elevador no se puede detener, el mod lo deja ir y lo anota en el registro.
+
+## Armas
+
+- **Un arma para cada jugador.** Cada arma que el juego deja en el suelo (hachas, martillos, tuberías, palos…) aparece duplicada a su lado, con la misma forma y los mismos ajustes, para que cada jugador pueda coger la suya. El mod las encuentra todas por su componente de arma al cargar cada zona, sin una lista arma por arma.
+- Si un jugador gasta o rompe su copia, no vuelve a aparecer hasta el siguiente punto de control. Tras un punto de control, si el juego devuelve el arma a un jugador, el otro recibe la suya a su lado.
+- Las dos hachas de la Torre que abren su escena siguen siendo únicas.
+
+# v0.8.2 Alpha
+
+Parche sobre la v0.8.1 Alpha con los logros propios del mod y las mejoras de cámara y controles que tenía preparadas.
+
+## Logros
+
+- **Multijugador → 9 · Logros.** Abre la pantalla de logros encima del menú, con dos pestañas: tus logros de Steam (solo lectura, el mod no los desbloquea) y los 15 logros propios de The Second Shadow. **Q** / **E** o **LB** / **RB** cambian de pestaña y **Esc** o **B** vuelven al menú Multijugador.
+- Los logros se consiguen jugando en cooperativo: completar cada capítulo, terminar el juego, jugar como Six, llamar al compañero, ir de la mano, jugar en pantalla dividida, terminar capítulos sin teletransporte o sin que muera nadie y alguno más. Algunos son ocultos hasta conseguirlos.
+- Cuentan las llamadas de los dos jugadores, y los coleccionables cuentan una sola vez aunque recargues la zona.
+- Los recorridos largos (sin morir, sin teletransporte, contrarreloj) se guardan en `achievement_runs.ini`, así que puedes cerrar el juego y seguir. Empezar una partida nueva los reinicia.
+- El progreso se guarda en `achievements.ini`. Al desbloquear uno sale un aviso en pantalla.
+
+## Controles
+
+- **P2 ya puede barrerse.** Corre y pulsa agacharse (**P** en el teclado, **LT** en el mando) para deslizarte como P1. Requiere la DLL nativa recompilada.
+
+## Cámara
+
+- **Encuadre compartido** (Multijugador → 2 → 2) sustituye a «Compartida original». Enfoca a ambos jugadores: la cámara se desplaza con suavidad hacia el punto entre los dos y abre el encuadre si hace falta.
+- **Encuadre original** (Multijugador → 2 → 6) es ahora un Sí/No. Con Sí queda la cámara del juego tal cual y se desactivan las demás opciones de cámara; la flecha del compañero fuera de cuadro sigue. Si tenías elegida la «Compartida original», se activa sola.
+- **Cámara compartida estable más suave.** Empieza a abrirse cuando el jugador más lejano pasa de más o menos el 65% del encuadre, en lugar del 83%, y sigue una curva suave. Si P2 sale de la zona de cámara o se oculta, el encuadre vuelve poco a poco en lugar de cortar de golpe.
+- **Llenar pantalla en dividida horizontal.** Ya no hace zoom ni deja fuera de cuadro lo que hay arriba y abajo. Cada vista conserva la altura original de la cámara y el espacio extra de los lados muestra más escena. La dividida vertical se queda igual.
+
+# v0.8.1 Alpha
+
+Parche sobre la v0.8.0 Alpha pública para que el mod sea más fácil de instalar y se sienta parte del juego. No trae las novedades de la v0.9, que siguen en preparación.
+
+## Instalar solo descomprimiendo
+
+- El ZIP ya trae **UE4SS**. Ya no hay que descargarlo aparte ni usar PowerShell.
+- En Steam, **Administrar → Ver archivos locales**, arrastra la carpeta **Helios** del ZIP y listo. Para actualizar se hace igual.
+- El ZIP no trae `preferences.ini`, así que tus ajustes se conservan al actualizar. La primera vez se usan los valores de `preferences-default.ini`.
+
+## Botón Multijugador en el menú del juego
+
+- **El cooperativo viene encendido.** Se apaga o enciende en **Multijugador → Jugar → Local**, y el mod recuerda cómo lo dejaste.
+- **F6 desaparece.** Todo su menú está ahora en el botón **Multijugador** del menú principal y del menú de pausa, justo antes de Ajustes.
+- El menú tiene el aspecto de los menús del juego: título centrado y subrayado, opciones centradas que se iluminan al elegirlas, la descripción de la opción abajo y las indicaciones **Confirmar** y **Atrás** abajo a la derecha.
+- Se maneja con **flechas** o **cruceta** y **Enter** o **A**, además del mouse. **Esc**, **B** o **Retroceso** vuelven un nivel y, desde la primera página, al menú del juego. Mientras asignas una tecla, Esc solo cancela la asignación.
+- El indicador de estado ya no muestra «[F6]».
+- Al pasar el mouse por una opción o moverte con flechas o cruceta suena el mismo sonido que en los botones del juego, y al confirmar suena el clic del juego.
+- **Sombreros de P2** abre la pantalla de sombreros del propio juego, con su cuadrícula y sus sombreros desbloqueados (también los de mods de sombreros). Lo que elijas ahí es para P2, y P1 conserva su sombrero. Si esa pantalla no se puede abrir, se usa la lista de antes.
+- Para pruebas, `dev.f6=1` en `preferences.ini` vuelve a activar la tecla F6.
+
+## Otros cambios
+
+- Corregido: al empezar una partida nueva con el cooperativo ya activo (por ejemplo, tras volver al menú principal), P2 aparecía lejos de P1. Ahora espera la introducción y aparece a la izquierda de P1 con el efecto de TV del teletransporte.
+- Corregido: mientras P1 busca suelo libre para P2, P2 ya no aparece encima de P1 (ni con el modelo de Mono en Jugar como Six): queda oculto hasta tener sitio y aparece con el efecto de TV del teletransporte.
+
+- El botón **Logros** se retira hasta la v0.9, cuando llegarán los logros propios del mod.
+- Nueva guía para [jugar a distancia con Remote Play Together](docs/JUGAR-A-DISTANCIA.md).
+- README en inglés.
+
 # v0.8.0 Alpha
 
 Esta versión lleva el cooperativo más allá del Bosque y te recomiendo jugarla con **Jugar como Six**: P2 controla a la Six de la historia, con sus escenas y su ropa originales, y es la forma más fiel y estable de jugar el mod. Revisa los [fallos pendientes](docs/PENDIENTES.md) antes de empezar.
@@ -32,7 +99,7 @@ P2 toma el control de la Six de la historia mientras acompaña a Mono y pasa a D
 
 ## Menú del juego
 
-Nuevo botón **Logros** en el menú principal y en el de pausa. La pestaña de Steam muestra tus logros; la de The Second Shadow está vacía por ahora. Estoy preparando los logros propios del mod, y conseguir uno desbloqueará un final adicional.
+Nuevo botón **Logros** en el menú principal y en el de pausa. La pestaña de Steam muestra tus logros; la de The Second Shadow está vacía por ahora. Estoy preparando los logros propios del mod.
 
 ## En desarrollo
 

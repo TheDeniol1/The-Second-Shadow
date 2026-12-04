@@ -316,31 +316,41 @@ StaticFindObject=function(path)
 end
 local view={edge=1.04,firstLocation={X=0,Y=0,Z=0},secondLocation={X=80,Y=0,Z=10}}
 camera:start()
-for i=0,20 do camera:update(i*.05,view) end
+for i=0,30 do camera:update(i*.05,view) end
 check(math.abs(math.deg(2*math.atan(math.tan(math.rad(30))*(1+lastZoom)))-80)<.001,
  'near the edge, zoom opens gradually to 80 degrees from the normal 60')
 view.edge=.8
-camera:update(1.05,view)
+camera:update(1.55,view)
 check(lastZoom>0,'the measured lens expansion cannot immediately close the frame')
-view.edge=.65
-for i=22,49 do camera:update(i*.05,view) end
+view.edge=.5
+for i=32,69 do camera:update(i*.05,view) end
 check(lastZoom==0,'zoom returns smoothly after both players move inward')
 view.edge=1.05
-camera:update(2.5,view);camera:update(2.55,view)
+camera:update(3.5,view);camera:update(3.55,view)
 check(lastZoom>0,'zoom reopens after the players approach the edge')
 blend=42
 view.secondLocation.X=110
-camera:update(2.6,view)
+camera:update(3.6,view)
 check(lastZoom>0,'adding a follow camera retains zoom for players in adjacent volumes')
 track,blend=42,nil
 view.firstLocation.X=80
-camera:update(2.65,view)
+camera:update(3.65,view)
 check(lastZoom>0,'zoom continues when the adjacent follow camera takes over')
 view.secondLocation.X=280
-camera:update(2.7,view)
-check(lastZoom==0,'zoom clears when P2 enters another zone')
+local beforeLeaving=lastZoom
+camera:update(3.7,view)
+check(lastZoom>0 and lastZoom<beforeLeaving,'zoom eases back instead of snapping when P2 enters another zone')
+for i=75,99 do camera:update(i*.05,view) end
+check(lastZoom==0,'zoom finishes closing while P2 stays in another zone')
+view.secondLocation.X=80;view.edge=1.05
+camera:update(5,view);camera:update(5.05,view)
+check(lastZoom>0,'zoom reopens after P2 returns')
+view.edge=nil
+camera:update(5.1,view)
+check(lastZoom>0,'a hidden player eases the lens back instead of snapping')
+view.edge=1.05
 track=nil
-camera:update(2.75,view);camera:update(2.80,view)
+camera:update(5.15,view);camera:update(5.2,view)
 check(lastZoom==0,'a fixed shot uses the original lens')
 camera:stop()
 check(table.concat(cameraModes,',')=='1,0','shared camera is enabled and restored with the mod lifecycle')
@@ -352,13 +362,70 @@ camera.api.split_camera_scan=function(world,blendClass)
  scans=scans+1
 end
 local fillCalls={}
-camera.api.camera_fill=function(value)fillCalls[#fillCalls+1]=value end
+do
+local fillAspects={}
+camera.api.camera_fill=function(value,aspect)fillCalls[#fillCalls+1]=value;fillAspects[#fillAspects+1]=aspect or 'nil' end
 camera:syncSplit(3,follow,true)
 camera:syncSplit(3.1,follow,false)
+check(fillAspects[1]==0 and fillAspects[2]=='nil','vertical split fill keeps the native lens')
+local layoutLib={GetViewportSize=function(_,pc)check(pc==follow,'viewport size comes from P1');return {X=1920,Y=1080}end}
+local findBeforeLayout=StaticFindObject
+StaticFindObject=function(path)
+ if path=='/Script/UMG.Default__WidgetLayoutLibrary' then return layoutLib end
+ return findBeforeLayout(path)
+end
+local liveBeforeLayout=camera.live
+camera.live=function(o)return o==layoutLib or liveBeforeLayout(o)end
+fillCalls,fillAspects={},{}
+camera:syncSplit(3.2,follow,true,true)
+check(fillCalls[1]==1 and math.abs(fillAspects[1]-32/9)<1e-6,'horizontal split fill sends one half-height view aspect')
+camera.live=liveBeforeLayout
+StaticFindObject=findBeforeLayout
+for i=#fillCalls,1,-1 do fillCalls[i]=nil end
+fillCalls[1],fillCalls[2]=1,0
+end
 check(scans==1,'split refreshes the camera scan at most twice per second')
 camera:stop()
 check(table.concat(fillCalls,',')=='1,0,0','fill screen updates immediately despite scan throttling and restores on stop')
 check(table.concat(cameraModes,',')=='1,0,2,0','split camera state is scoped to split mode')
+do
+ -- Shared framing: the view moves towards the point between both players, eases back and resets on cuts.
+ local offset={0,0,0}
+ camera.api.camera_offset=function(x,y,z)offset={x,y,z} end
+ local lib={valid=true,InverseTransformLocation=function(_,o,p)return {X=p.X-o,Y=p.Y,Z=p.Z}end,
+  GetRightVector=function()return {X=1,Y=0,Z=0}end,GetUpVector=function()return {X=0,Y=0,Z=1}end}
+ local findBefore=StaticFindObject
+ StaticFindObject=function(path)
+  if path:find('KismetMathLibrary',1,true) then return lib end
+  return findBefore(path)
+ end
+ local pc={PlayerCameraManager={valid=true,GetCameraRotation=function()return {} end}}
+ local liveBefore=camera.live
+ camera.live=function(o)return o==lib or o==pc.PlayerCameraManager or liveBefore(o)end
+ camera.mathLib=nil;camera.framing=true;track,blend=41,nil
+ camera:start()
+ local framed={edge=.5,firstLocation={X=0,Y=0,Z=0},secondLocation={X=80,Y=0,Z=10}}
+ for i=0,80 do camera:update(10+i*.05,framed,pc) end
+ check(math.abs(offset[1]-40)<1 and offset[2]==0 and math.abs(offset[3]-5)<.2,
+  'shared framing centres the view between both players on the camera plane')
+ check(lastZoom==0,'shared framing does not open the lens while both players fit')
+ framed.secondLocation={X=600,Y=0,Z=0}
+ local before=offset[1]
+ camera:update(14.1,framed,pc)
+ check(offset[1]>0 and offset[1]<before,'framing eases back when P2 leaves the camera zone')
+ for i=1,80 do camera:update(14.1+i*.05,framed,pc) end
+ check(offset[1]==0 and offset[3]==0,'framing returns fully to the follow camera')
+ framed.secondLocation={X=80,Y=0,Z=10}
+ for i=0,20 do camera:update(20+i*.05,framed,pc) end
+ check(offset[1]>0,'framing resumes when both players are back')
+ track=nil
+ camera:update(21.1,framed,pc)
+ check(offset[1]==0 and offset[2]==0 and offset[3]==0,'a fixed shot drops the framing at once')
+ camera:stop();camera.framing=false
+ camera.live=liveBefore
+ StaticFindObject=findBefore
+ camera.api.camera_offset=nil
+end
 FindAllOf=oldFindAll
 StaticFindObject=originalFind
 print('PASS: shared camera gates, opening cap, edge hysteresis and cleanup.')
@@ -482,6 +549,34 @@ check(not spawn:update(replacement,true,false,false,80),'reload before the first
 replacement.alive=false;spawn:observe(replacement);replacement.alive=true
 spawn:update(replacement,true,false,false,81);plan=nil
 check(spawn:update(replacement,true,false,false,81.4),'death observed by the outer loop releases a reused primary pawn')
+-- Co-op left on, back to the main menu, then New Game: the intro is queued again.
+do
+check(not spawn.early,'mid-game spawn consumed the pre-game flag')
+local seenEarly
+sApi.plan=function(_,early)seenEarly=early;return plan end
+check(spawn:rearm() and not spawn:rearm(),'main menu re-arms the introduction once')
+plan={sleep='introIdle',wake='introWake',intro=true};primaryFinished=false
+local newGame=pawn(true)
+spawn:update(newGame,true,false,false,90);spawn:update(newGame,true,false,false,90.4)
+check(seenEarly==true and spawn.phase=='intro_wait' and hidden,'new game after the main menu waits for P1 introduction')
+spawn:disable();check(not spawn:rearm(),'rearm does nothing while co-op is off')
+end
+-- New game intro: P2 lands to the camera's left of P1 with the TV effect.
+do
+local SN=require('spawn_native')
+local moved,fx
+local p2i={valid=true,CharacterMovement={},K2_SetActorLocationAndRotation=function(_,at)moved=at end}
+local p1i={valid=true}
+local cam={valid=true,GetCameraRotation=function()return {Yaw=0}end}
+local pci={valid=true,Pawn=p1i,PlayerCameraManager=cam}
+local lanesSeen
+local sn=SN.new({live=live,same=function(a,b)return a==b end,driver={pawn=p2i},p1=function()return pci end,log=function()end,
+ clear=function()return true end,
+ landing=function(_,_,origin,_,lanes)lanesSeen=lanes;return {X=origin.X+lanes[1][1],Y=origin.Y+lanes[1][2],Z=origin.Z}end,
+ introEffect=function(_,at)fx=at end})
+sn:placeIntro({location={X=0,Y=0,Z=0},rotation={Yaw=0}})
+check(moved and math.abs(moved.X)<1e-6 and moved.Y<-100 and fx==moved,'intro places P2 to the left of P1 with the TV effect')
+end
 local SpawnNative=require('spawn_native')
 local nativeMode=5
 StaticFindObject=function()return {valid=true,GetHeliosGameState=function()return nativeMode end}end
@@ -583,6 +678,8 @@ do
    self.at=at;moves=moves+1;return true
   end
   p.IsAlive=function(self)return self.alive end
+  p.SetActorHiddenInGame=function(self,v)self.hiddenNow=v end
+  p.SetActorEnableCollision=function(self,v)self.collides=v end
   p.CapsuleComponent={valid=true,GetScaledCapsuleRadius=function()return 32 end}
   p.CharacterMovement={valid=true,K2_FindFloor=findFloor}
   return p
@@ -602,6 +699,7 @@ do
  end
  local join=instance()
  check(not join:prepareJoin(secondPC,second,firstPC) and moves==0,'an open offset without floor is rejected')
+ check(second.hiddenNow==true and second.collides==false,'P2 stays hidden while P1 looks for clear ground')
  support='left';clear=false;now=.3
  check(not join:prepareJoin(secondPC,second,firstPC) and moves==0,'a wall between players is also rejected')
  clear=true;canMove=false;now=.6
@@ -609,6 +707,7 @@ do
  canMove=true;now=.9
  check(not join:prepareJoin(secondPC,second,firstPC) and moves==1 and second.at.Y==-100,
   'search the other side of P1 when the preferred side has no floor')
+ check(second.hiddenNow==false and second.collides==true,'P2 shows up once it has a clear spot')
  now=1.05;check(not join:prepareJoin(secondPC,second,firstPC),'check the placed pawn before enabling input')
  now=1.2;check(join:prepareJoin(secondPC,second,firstPC) and moves==1,'a stable landing keeps its placement')
 
@@ -1028,6 +1127,7 @@ dofile('tests/coop_call.lua')
 dofile('tests/six_appearance.lua')
 dofile('tests/six_control.lua')
 dofile('tests/six_hoist.lua')
+dofile('tests/hats_menu.lua')
 dofile('tests/main_hooks.lua')
 dofile('tests/teleport.lua')
 dofile('tests/gamepad.lua')
@@ -1043,10 +1143,13 @@ dofile('tests/coop_events.lua')
 dofile('tests/subject_trace.lua')
 dofile('tests/coop_story_items.lua')
 dofile('tests/coop_bully_head.lua')
+dofile('tests/coop_weapons.lua')
 dofile('tests/coop_bully_rules.lua')
 dofile('tests/music_box_transition.lua')
 dofile('tests/tower_axe_transition.lua')
 dofile('tests/achievements.lua')
+dofile('tests/secret_ending.lua')
+dofile('tests/coop_lift.lua')
 local marker=require('camera_marker')
 local frame={left=100,top=0,right=1266,bottom=768}
 assert(not marker.place(frame,683,384,nil,nil,1),'visible player has no arrow')

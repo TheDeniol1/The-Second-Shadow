@@ -1,11 +1,14 @@
--- Pestaña "Logros" dentro del menú del propio juego (menú principal y pausa).
--- Añade un botón al ButtonPanel de WDG_MainMenu y WDG_PauseMenu y abre una pantalla
--- con dos pestañas: logros de Steam (solo lectura) y logros de The Second Shadow.
+-- Botones del mod dentro del menú del propio juego (menú principal y pausa).
+-- Añade botones al ButtonPanel de WDG_MainMenu y WDG_PauseMenu:
+--  · Multijugador: abre el menú del cooperativo (antes F6) encima del menú del juego.
+--  · Logros (opcional): pantalla con logros de Steam (solo lectura) y de The Second Shadow.
 local Registry=require('coop_achievements')
+local Runs=require('achievement_runs')
 local M={}
 M.__index=M
 
 local HOSTS={WDG_MainMenu_C='ButtonCredits',WDG_PauseMenu_C='ButtonExit'} -- botón Logros va antes de este
+local MULTIPLAYER_ANCHOR='ButtonSettings' -- Multijugador va justo antes de Ajustes
 local FONT='/Game/Localization/Fonts/WesternAlphabet/Amorie-Modella-Bold_Font.Amorie-Modella-Bold_Font'
 -- Solo blanco, como el menú del juego; el estado se marca con opacidad y texto.
 local WHITE={R=1,G=1,B=1,A=1}
@@ -15,6 +18,7 @@ local PLACEHOLDER='logro_propio.png'       -- icono provisional de los logros de
 
 local TEXT={
  button={es='Logros',en='Achievements'},
+ multiplayer={es='Multijugador',en='Multiplayer'},
  title={es='LOGROS',en='ACHIEVEMENTS'},
  steam={es='Steam',en='Steam'},
  mod={es='The Second Shadow',en='The Second Shadow'},
@@ -29,9 +33,6 @@ local TEXT={
   en='Q / E or LB / RB  switch tab     Arrows  scroll     Esc  back'},
  toast={es='Logro desbloqueado: %s',en='Achievement unlocked: %s'},
  empty={es='No se pudieron leer los logros de Steam.',en='Could not read the Steam achievements.'},
- soon={es='Próximamente',en='Coming soon'},
- soonNote={es='Estamos preparando los logros propios del mod. Desbloquear uno abrirá un final adicional.',
-  en="The mod's own achievements are in the works. Unlocking one will open an additional ending."},
 }
 M.TEXT=TEXT
 
@@ -68,14 +69,21 @@ end
 function M.new(o)
  local self=setmetatable({o=o,state=o.state,live=o.live,log=o.log or function()end,
   injected={},buttons={},hooked={},tab='steam',open=false,keys={},enumNames={}},M)
+ -- Botones que se añaden a cada menú, en orden. Sin opciones: solo Logros (compatibilidad).
+ self.entries={}
+ if o.multiplayer then self.entries[#self.entries+1]={key='multiplayer',action='multiplayer',anchor=function() return MULTIPLAYER_ANCHOR end} end
+ -- Desde la v0.8.2 los logros se abren desde el menú Multijugador; el botón propio
+ -- en el menú del juego solo se añade con achievementsButton=true.
+ if o.achievements~=false and o.achievementsButton then self.entries[#self.entries+1]={key='button',action='open',anchor=function(cls) return HOSTS[cls] end} end
  self.registry=o.registry or Registry.new({path=o.root and (o.root..'achievements.ini'),log=self.log,
   notify=function(d) self:toast(d) end})
+ self.runs=o.runs or Runs.new({path=o.root and (o.root..'achievement_runs.ini'),log=self.log})
  return self
 end
 
 function M:lang() return self.state.language=='en' and 'en' or 'es' end
 function M:t(key) return Registry.pick(TEXT[key],self:lang()) end
-function M:ctx() return {coop=self.state.enabled==true,six=self.state.playAsSix==true} end
+function M:ctx(ref) return {coop=self.state.enabled==true,six=self.state.playAsSix==true,ref=ref} end
 
 -------------------------------------------------------------------- Steam (solo lectura)
 function M:steamSystem()
@@ -158,6 +166,18 @@ function M:steamEngine(pc)
  return engine
 end
 
+-- Deja constancia en UE4SS.log de los eventos de logro que manda el juego, para
+-- comprobar en una partida real que llegan los de cada capítulo y el del final.
+local NOTED={CompleteWilderness=true,CompleteSchool=true,CompleteHospital=true,CompletePaleCity=true,GameComplete=true}
+function M:noteGameEvent(name)
+ self.noted=self.noted or {}
+ if NOTED[name] or not self.noted[name] then
+  self.noted[name]=true
+  local ctx=self:ctx()
+  self.log('Logros: evento del juego '..tostring(name)..' (coop='..tostring(ctx.coop)..', six='..tostring(ctx.six)..')')
+ end
+end
+
 function M:hookGameAchievements()
  if self.gameHooks then return end
  self.gameHooks=true
@@ -171,9 +191,12 @@ function M:hookGameAchievements()
   local ok,err=pcall(RegisterHook,path,function(_,a,b)
    local name=nameOf(a)
    if not name then return end
-   local amount=amountOf and amountOf(b) or 1
-   local okE,errE=pcall(self.registry.event,self.registry,'game:'..name,amount,self:ctx())
+   local amount,ref=1,nil
+   if amountOf then amount,ref=amountOf(b) end
+   self:noteGameEvent(name)
+   local okE,errE=pcall(self.registry.event,self.registry,'game:'..name,amount or 1,self:ctx(ref))
    if not okE then self.log('Logros: evento '..name..' '..tostring(errE)) end
+   if Runs.CHAPTERS[name] then self:chapterDone(name) end
    self.dirtyScreen=true
   end)
   if not ok then self.log('Logros: no se pudo enganchar '..path..' '..tostring(err)) end
@@ -183,7 +206,10 @@ function M:hookGameAchievements()
   local ok,v=pcall(function() return b:get() end)
   return ok and tonumber(v) or 1
  end)
- hook('/Script/Helios.AchievementSystem:IncrementAchievementReference')
+ -- La referencia identifica qué coleccionable se recogió (cada niño fantasma tiene la suya).
+ hook('/Script/Helios.AchievementSystem:IncrementAchievementReference',function(b)
+  return 1,str(b)
+ end)
 end
 
 -------------------------------------------------------------------- Botón en el menú del juego
@@ -343,39 +369,44 @@ function M:inject(menu)
  local cls=className(menu)
  if not (cls and HOSTS[cls]) then return end
  self.injected[key]={menu=menu,failed=true}
- local function step(n) self.log('Logros: paso '..n..' ('..cls..')') end
+ local function step(n) self.log('Menú del juego: paso '..n..' ('..cls..')') end
+ local added={}
  local ok,err=pcall(function()
   step('1 panel')
   local panel=menu.ButtonPanel
   assert(self.live(panel),'sin ButtonPanel')
   local tree=menu.WidgetTree
   assert(self.live(tree),'sin WidgetTree')
-  step('2 boton')
-  local btn=StaticConstructObject(StaticFindObject('/Script/Helios.HeliosButton'),tree)
-  assert(self.live(btn),'no se creó el botón')
-  step('3 texto')
-  local text=self:makeText(tree,nil,self:t('button'),30,WHITE)
-  self:matchGameText(menu,text)
-  step('4 contenido')
-  btn:SetContent(text)
-  step('5 panel')
-  local anchor
-  pcall(function() anchor=menu[HOSTS[cls]] end)
-  local okInsert,errInsert=pcall(M.insertBefore,panel,btn,self.live(anchor) and anchor or nil,self.live)
-  if not okInsert then
-   self.log('Logros: inserción ordenada falló ('..tostring(errInsert)..'), se añade al final')
-   local parent
-   pcall(function() parent=btn:GetParent() end)
-   if not self.live(parent) then panel:AddChild(btn) end
+  for _,entry in ipairs(self.entries)do
+   step('2 boton '..entry.key)
+   local btn=StaticConstructObject(StaticFindObject('/Script/Helios.HeliosButton'),tree)
+   assert(self.live(btn),'no se creó el botón')
+   local text=self:makeText(tree,nil,self:t(entry.key),30,WHITE)
+   self:matchGameText(menu,text)
+   btn:SetContent(text)
+   local anchor
+   pcall(function() anchor=menu[entry.anchor(cls)] end)
+   local okInsert,errInsert=pcall(M.insertBefore,panel,btn,self.live(anchor) and anchor or nil,self.live)
+   if not okInsert then
+    self.log('Menú del juego: inserción ordenada falló ('..tostring(errInsert)..'), se añade al final')
+    local parent
+    pcall(function() parent=btn:GetParent() end)
+    if not self.live(parent) then panel:AddChild(btn) end
+   end
+   added[#added+1]={button=btn,text=text,key=entry.key,action=entry.action}
+   self.buttons[btn:GetAddress()]=entry.action
+   self.hostOf=self.hostOf or {}
+   self.hostOf[btn:GetAddress()]=menu
   end
-  step('6 listo')
-  self.injected[key]={menu=menu,button=btn,text=text,language=self:lang()}
-  self.buttons[btn:GetAddress()]='open'
-  self.hostOf=self.hostOf or {}
-  self.hostOf[btn:GetAddress()]=menu
-  self.log('Logros: botón añadido a '..cls)
+  self.injected[key]={menu=menu,added=added,language=self:lang()}
+  -- Nueva partida reinicia los logros de capítulo y el contrarreloj como Six.
+  pcall(function()
+   local newGame=menu.ButtonNewGame
+   if self.live(newGame) then self.buttons[newGame:GetAddress()]='newgame' end
+  end)
+  self.log('Menú del juego: '..#added..' botón(es) añadidos a '..cls)
  end)
- if not ok then self.log('Logros: no se pudo añadir el botón a '..tostring(cls)..': '..tostring(err)) end
+ if not ok then self.log('Menú del juego: no se pudo añadir el botón a '..tostring(cls)..': '..tostring(err)) end
 end
 
 function M:hookHost(cls)
@@ -391,6 +422,21 @@ end
 function M:watchMenus()
  pcall(NotifyOnNewObject,'/Script/Helios.HeliosMenuWidget',function(o)
   local cls=className(o)
+  -- Registro de los menús del juego que se abren (una vez por clase), para
+  -- poder reutilizarlos, por ejemplo la pantalla de sombreros.
+  self.seenClasses=self.seenClasses or {}
+  if cls and not self.seenClasses[cls] then
+   self.seenClasses[cls]=true
+   local full=''
+   pcall(function() full=o:GetFullName() end)
+   if not full:find('Default__',1,true) then self.log('Menú del juego visto: '..cls..' | '..full) end
+   if self.o.seen then pcall(self.o.seen,cls,full,o) end
+  end
+  if cls and not HOSTS[cls] and self.seenClasses[cls]==true then
+   self.seenClasses[cls]='dumped'
+   self.probe=self.probe or {}
+   self.probe[#self.probe+1]={menu=o,cls=cls,at=os.clock()}
+  end
   if not (cls and HOSTS[cls]) then return end
   local name=''
   pcall(function() name=o:GetFullName() end)
@@ -610,12 +656,10 @@ function M:refresh(pc)
  end
  if total==0 and self.tab=='steam' then
   s.summary:SetText(FText(self:t('empty')))
- elseif total==0 then
-  s.summary:SetText(FText(self:t('soon')))
  else
   s.summary:SetText(FText(string.format(self:t('summary'),done,total)))
  end
- s.note:SetText(FText(self:t(self.tab=='steam' and 'steamNote' or (total==0 and 'soonNote' or 'modNote'))))
+ s.note:SetText(FText(self:t(self.tab=='steam' and 'steamNote' or 'modNote')))
  for i,data in ipairs(rows)do
   local r=self:row(i)
   local status=data.unlocked and self:t('unlocked') or (data.progress or self:t('locked'))
@@ -668,6 +712,20 @@ function M:openScreen(pc)
  if not ok then self.log('Logros: no se pudo abrir la pantalla: '..tostring(err)) self.open=false end
 end
 
+-- Abre la pantalla de logros desde el menú Multijugador. Primero se cierra el menú
+-- Multijugador (se desapila su pantalla), así la de logros queda directamente encima
+-- del menú del juego, como cuando tenía su propio botón. Al cerrarla se vuelve a abrir
+-- el menú Multijugador sobre el mismo menú del juego.
+function M:openFromMultiplayer(pc)
+ local host=(self.multi and self.multi.host) or self.lastHost
+ if self.multi then self:closeMultiplayer() end
+ self.lastHost=host
+ self:openScreen(pc)
+ self.fromMulti=self.open and {host=host} or nil
+ if not self.open and self.o.multiplayer then self:openMultiplayer(pc,host) end
+ return self.open
+end
+
 function M:inViewport()
  local s=self.screen
  if not (s and self.live(s.widget)) then return false end
@@ -677,6 +735,7 @@ end
 function M:closeScreen()
  if not self.open then return end
  self.open=false
+ self.log('Logros: pantalla cerrada (capa propia='..tostring(self.overlay==true)..', visible='..tostring(self:inViewport())..')')
  local s=self.screen
  if not (s and self.live(s.widget)) then return end
  if self.overlay then
@@ -713,6 +772,131 @@ function M:toast(d)
  end
  if not ok then self.log(text) end
  self.dirtyScreen=true
+end
+
+-------------------------------------------------------------------- Multijugador
+-- El menú del cooperativo se dibuja en su propia capa (coop_ui). Aquí se apila en el
+-- menú del juego una pantalla vacía que recibe el foco: así el menú del juego queda
+-- debajo, no reacciona a Enter ni a las flechas y su «volver» (Esc / B) nos cierra.
+function M:buildShield(pc)
+ local lib=StaticFindObject('/Script/UMG.Default__WidgetBlueprintLibrary')
+ local w=lib:Create(pc,StaticFindObject('/Script/Helios.HeliosMenuWidget'),pc)
+ assert(self.live(w),'no se pudo crear la pantalla de Multijugador')
+ local tree=w.WidgetTree
+ if not self.live(tree) then
+  tree=StaticConstructObject(StaticFindObject('/Script/UMG.WidgetTree'),w)
+  w.WidgetTree=tree
+ end
+ local root=StaticConstructObject(StaticFindObject('/Script/UMG.CanvasPanel'),tree)
+ tree.RootWidget=root
+ -- Botón invisible que solo guarda el foco del teclado y del mando.
+ local holder=StaticConstructObject(StaticFindObject('/Script/Helios.HeliosButton'),tree)
+ pcall(function() holder:SetRenderOpacity(0) end)
+ root:AddChildToCanvas(holder)
+ self.shield={widget=w,holder=holder}
+ return self.shield
+end
+
+function M:openMultiplayer(pc,host)
+ local mp=self.o.multiplayer
+ if self.multi or not mp then return end
+ local ok,err=pcall(function()
+  if not (self.shield and self.live(self.shield.widget)) then self:buildShield(pc) end
+  self.multi={host=host,world=pc:GetWorld()}
+  self:pushShield()
+ end)
+ if not ok then self.log('Multijugador: no se apiló la pantalla ('..tostring(err)..'), se abre igual') self.multi={openedAt=os.clock(),host=host,checked=true,failed=true} end
+ self.keys.mpBack=true -- ignora la tecla que siga pulsada al abrir
+ mp.open()
+ self.log('Multijugador: menú abierto')
+end
+
+function M:pushShield()
+ local m=self.multi
+ local manager=self:widgetManager()
+ m.pushed=false
+ if manager then m.pushed=pcall(function() manager:PushMenuWidget(self.shield.widget) end) end
+ m.openedAt,m.checked,m.overlay=os.clock(),false,false
+ pcall(function() self.shield.holder:SetKeyboardFocus() end)
+end
+
+function M:closeMultiplayer()
+ local m=self.multi
+ if not m then return end
+ self.multi=nil
+ local w=self.shield and self.shield.widget
+ if self.live(w) then
+  if m.overlay then pcall(function() w:RemoveFromParent() end)
+  elseif shown(w) then
+   local manager=self:widgetManager()
+   local ok=manager and self.live(m.world) and pcall(function() manager:PopMenuWidget(m.world) end)
+   if not ok then pcall(function() w:RemoveFromParent() end) end
+  end
+ end
+ if m.hidden and self.live(m.host) then pcall(function() m.host:SetVisibility(m.hidden) end) end
+ if self.live(m.host) then pcall(function() m.host:SetKeyboardFocus() end) end
+ local mp=self.o.multiplayer
+ if mp and mp.isOpen() then mp.close() end
+ self.log('Multijugador: menú cerrado')
+end
+
+function M:tickMultiplayer(pc)
+ local m,mp=self.multi,self.o.multiplayer
+ -- Cerrado desde dentro (botón de cerrar, muerte, error): se quita la pantalla.
+ if not mp.isOpen() then self:closeMultiplayer() return end
+ -- Otra pantalla del juego encima (sombreros de P2): se deja al juego.
+ if mp.busy and mp.busy() then
+  m.wasBusy=true
+  local okPad,padBack=pcall(function() return pc:IsInputKeyDown({KeyName=FName('Gamepad_FaceButton_Right')}) end)
+  self.keys.mpBack=(self.o.keyDown and self.o.keyDown('Escape')) or (okPad and padBack) or false
+  m.backAt=nil
+  return
+ end
+ if m.wasBusy then
+  m.wasBusy=nil
+  m.handledAt=os.clock()
+  pcall(function() self.shield.holder:SetKeyboardFocus() end)
+ end
+ if m.failed then
+ elseif not m.checked and os.clock()-m.openedAt>.35 then
+  m.checked=true
+  if not shown(self.shield.widget) then
+   -- El juego no mostró la pantalla apilada: capa propia y menú del juego oculto.
+   pcall(function() self.shield.widget:AddToViewport(9400) end)
+   m.overlay=true
+   if self.live(m.host) then
+    local okV,v=pcall(function() return m.host:GetVisibility() end)
+    m.hidden=okV and v or 4
+    pcall(function() m.host:SetVisibility(2) end)
+   end
+   pcall(function() self.shield.holder:SetKeyboardFocus() end)
+  end
+ elseif m.checked and not m.overlay and os.clock()-m.openedAt>.6 and not shown(self.shield.widget) then
+  -- El juego quitó la pantalla con su propio «volver». En un submenú solo se
+  -- vuelve a la primera página y se apila de nuevo; en la primera página se cierra.
+  local recent=m.handledAt and os.clock()-m.handledAt<1
+  if recent or (mp.back and mp.back()) then
+   m.backAt,m.handledAt=nil,os.clock()
+   self.keys.mpBack=true
+   pcall(function() self:pushShield() end)
+   return
+  end
+  m.overlay=true -- nada que desapilar
+  self:closeMultiplayer()
+  return
+ end
+ -- Esc o B: volver al menú del juego (salvo mientras se asigna una tecla).
+ local o=self.o
+ local function key(k) return o.keyDown and o.keyDown(k) or false end
+ local okPad,padBack=pcall(function() return pc:IsInputKeyDown({KeyName=FName('Gamepad_FaceButton_Right')}) end)
+ local back=key('Escape') or (okPad and padBack)
+ if mp.capturing and mp.capturing() then self.keys.mpBack=back return end
+ if self:edge('mpBack',back) then m.backAt=os.clock() end
+ if m.backAt and os.clock()-m.backAt>.2 then
+  m.backAt=nil
+  -- Como en el juego: Esc / B vuelven un nivel; en la primera página, al menú del juego.
+  if mp.back and mp.back() then m.handledAt=os.clock() else self:closeMultiplayer() end
+ end
 end
 
 -------------------------------------------------------------------- Bucle
@@ -756,7 +940,11 @@ function M:input(pc)
 end
 
 function M:act(action,pc)
- if action=='open' then self:openScreen(pc)
+ if action=='multiplayer' then self:openMultiplayer(pc,self.lastHost)
+ elseif action=='newgame' then
+  self.runs:onNewGame(self.state.playAsSix==true)
+  self.log('Logros: nueva partida (como Six='..tostring(self.state.playAsSix==true)..')')
+ elseif action=='open' then self:openScreen(pc)
  elseif action=='back' then self:closeScreen()
  elseif action=='tab:steam' then self.tab='steam' self:refresh(pc)
  elseif action=='tab:mod' then self.tab='mod' self:refresh(pc)
@@ -765,8 +953,36 @@ function M:act(action,pc)
  end
 end
 
+-- Vuelca el árbol de widgets de un menú del juego al registro (solo diagnóstico).
+function M:dumpTree(menu,cls)
+ local lines={}
+ local function walk(w,depth)
+  if not self.live(w) or depth>8 or #lines>200 then return end
+  local name,wc='?','?'
+  pcall(function() name=w:GetFName():ToString() end)
+  wc=className(w) or '?'
+  local text=''
+  pcall(function() text=' "'..w:GetText():ToString()..'"' end)
+  lines[#lines+1]=string.rep('  ',depth)..wc..' '..name..text
+  local okC,count=pcall(function() return w:GetChildrenCount() end)
+  if okC and count then for i=0,count-1 do walk(w:GetChildAt(i),depth+1) end end
+  local okContent,content=pcall(function() return w:GetContent() end)
+  if okContent and self.live(content) then walk(content,depth+1) end
+ end
+ pcall(function() walk(menu.WidgetTree.RootWidget,0) end)
+ self.log('Árbol de '..cls..':\n'..table.concat(lines,'\n'))
+end
+
 function M:tick(pc,dt)
  local state=self.state
+ if self.probe then
+  local keep={}
+  for _,p in ipairs(self.probe)do
+   if self.live(p.menu) and shown(p.menu) and os.clock()-p.at>1 then pcall(self.dumpTree,self,p.menu,p.cls)
+   elseif self.live(p.menu) and os.clock()-p.at<30 then keep[#keep+1]=p end
+  end
+  self.probe=#keep>0 and keep or nil
+ end
  -- Menús nuevos pendientes de recibir el botón (respaldo si el hook OnSetupMenu no llega).
  if self.pending then
   local keep={}
@@ -791,15 +1007,18 @@ function M:tick(pc,dt)
  -- Idioma del botón.
  for key,entry in pairs(self.injected)do
   if entry.failed then
-  elseif not self.live(entry.button) then self.injected[key]=nil
-  elseif entry.language~=self:lang() then entry.text:SetText(FText(self:t('button'))) entry.language=self:lang() end
+  elseif not (entry.added[1] and self.live(entry.added[1].button)) then self.injected[key]=nil
+  elseif entry.language~=self:lang() then
+   for _,b in ipairs(entry.added)do pcall(function() b.text:SetText(FText(self:t(b.key))) end) end
+   entry.language=self:lang()
+  end
  end
  -- Respaldo para clics: IsPressed del botón inyectado.
  for _,entry in pairs(self.injected)do
-  if entry.button then
-  local ok,pressed=pcall(function() return entry.button:IsPressed() end)
-  local id='press'..entry.button:GetAddress()
-  if ok and self:edge(id,pressed) then self.queued=self.queued or 'open' self.lastHost=entry.menu end
+  for _,b in ipairs(entry.added or {})do
+   local ok,pressed=pcall(function() return b.button:IsPressed() end)
+   local id='press'..b.button:GetAddress()
+   if ok and self:edge(id,pressed) then self.queued=self.queued or b.action self.lastHost=entry.menu end
   end
  end
  if self.queued then local a=self.queued self.queued=nil self:act(a,pc) end
@@ -815,21 +1034,172 @@ function M:tick(pc,dt)
   end
   if self.dirtyScreen or self.shownRevision~=self.registry.revision then self:refresh(pc) end
  end
+ if self.fromMulti and not self.open then
+  -- Pantalla de logros cerrada: se vuelve al menú Multijugador.
+  local from=self.fromMulti
+  self.fromMulti=nil
+  local mp=self.o.multiplayer
+  if mp and not mp.isOpen() then self:openMultiplayer(pc,from.host) end
+  if mp and mp.achievementsClosed then mp.achievementsClosed() end
+ end
+ if self.multi then self:tickMultiplayer(pc) end
+ if self.o.achievements==false then return end
  -- Logros propios basados en el estado del mod.
+ self:trackCall(state.call)
  local playing=self.o.playing and self.o.playing()
  if playing and state.enabled then
   self.registry:event('coop:active',1,self:ctx())
   if state.split and dt and dt>0 and dt<5 then self.registry:event('split:seconds',dt,self:ctx()) end
  end
+ self:trackRuns(pc,dt,playing)
  self.flushTimer=(self.flushTimer or 0)+(dt or 0)
- if self.flushTimer>30 then self.flushTimer=0 self.registry:flush() end
+ if self.flushTimer>30 then self.flushTimer=0 self.registry:flush() self.runs:flush() end
+end
+
+-------------------------------------------------------------------- Logros de capítulo
+function M:fire(event,amount)
+ self.registry:event(event,amount or 1,self:ctx())
+ self.dirtyScreen=true
+end
+
+function M:chapterDone(name)
+ local ok,events=pcall(self.runs.onComplete,self.runs,name,self:ctx())
+ if not ok then self.log('Logros: capítulo '..tostring(name)..' '..tostring(events)) return end
+ for _,e in ipairs(events)do self:fire(e) end
+end
+
+local function statics() return StaticFindObject('/Script/Engine.Default__GameplayStatics') end
+
+-- Nivel persistente actual, por ejemplo PLVL_Wilderness.
+function M:levelName(pc)
+ local ok,name=pcall(function() return statics():GetCurrentLevelName(pc,true):ToString() end)
+ return ok and name or nil
+end
+
+local function vec(a,b) return {X=b.X-a.X,Y=b.Y-a.Y,Z=b.Z-a.Z} end
+local function len(v) return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
+
+-- Cono de luz: ¿el punto queda dentro del haz (ángulo y alcance)?
+function M.inBeam(origin,forward,target,coneDegrees,range)
+ local d=vec(origin,target)
+ local dist=len(d)
+ if dist<1 or dist>range then return false end
+ local f=len(forward)
+ if f<1e-6 then return false end
+ local cos=(d.X*forward.X+d.Y*forward.Y+d.Z*forward.Z)/(dist*f)
+ return cos>=math.cos(math.rad(coneDegrees))
+end
+
+function M:sixPawn()
+ if self.live(self.six) then return self.six end
+ if os.clock()-(self.sixSearch or 0)<2 then return nil end
+ self.sixSearch=os.clock()
+ for _,cls in ipairs({'BP_SixPawn_C','BP_SixPawn_WithCoat_C'})do
+  local ok,six=pcall(FindFirstOf,cls)
+  if ok and self.live(six) then self.six=six return six end
+ end
+ return nil
+end
+
+-- Linterna de P2: un SpotLight cuyo actor es P2 o va enganchado a P2.
+function M:p2Light(p2)
+ local key=p2:GetAddress()
+ if self.live(self.light) and self.lightOwner==key then return self.light end
+ self.light=nil
+ if os.clock()-(self.lightSearch or 0)<2 then return nil end
+ self.lightSearch=os.clock()
+ local ok,lights=pcall(FindAllOf,'SpotLightComponent')
+ if not ok or not lights then return nil end
+ for _,spot in ipairs(lights)do
+  local found=pcall(function()
+   local owner=spot:GetOwner()
+   local parent=self.live(owner) and owner:GetAttachParentActor() or nil
+   if (self.live(owner) and owner:GetAddress()==key) or (self.live(parent) and parent:GetAddress()==key) then
+    self.light,self.lightOwner=spot,key
+    if not self.lightLogged then self.lightLogged=true self.log('Logros: linterna de P2 encontrada en '..owner:GetFullName()) end
+   end
+  end)
+  if self.light then break end
+ end
+ return self.light
+end
+
+function M:beamOnSix(pc)
+ local state=self.state
+ if state.playAsSix or not state.enabled then return false end
+ local p2
+ pcall(function() local c=statics():GetPlayerController(pc,1) p2=c and c.Pawn end)
+ if not self.live(p2) then return false end
+ local light=self:p2Light(p2)
+ local six=self:sixPawn()
+ if not (light and six) then return false end
+ local ok,hit=pcall(function()
+  if not light:IsVisible() or (tonumber(light.Intensity) or 0)<=0 then return false end
+  local range=tonumber(light.AttenuationRadius) or 0
+  if range<=0 then range=1500 end
+  local cone=tonumber(light.OuterConeAngle) or 30
+  return M.inBeam(light:K2_GetComponentLocation(),light:GetForwardVector(),six:K2_GetActorLocation(),cone,range)
+ end)
+ return ok and hit==true
+end
+
+function M:trackRuns(pc,dt,playing)
+ local state,runs=self.state,self.runs
+ -- Capítulo actual (una vez por segundo).
+ self.levelTimer=(self.levelTimer or 0)+(dt or 0)
+ if self.levelTimer>1 then
+  self.levelTimer=0
+  local name=self:levelName(pc)
+  if name and name~=self.lastLevel then self.lastLevel=name self.log('Logros: nivel '..name) end
+  runs:onLevel(name)
+ end
+ -- Teletransporte con la tecla: el aviso de éxito dice "se reunió".
+ local notice=state.tp and state.tp.notice or ''
+ if notice~=self.lastNotice then
+  if notice:find('se reuni',1,true) then runs:onTeleport() self.log('Logros: teletransporte usado en este capítulo') end
+  self.lastNotice=notice
+ end
+ -- Muertes (main.lua cuenta cada muerte o pérdida fuera de cámara en state.deaths).
+ local deaths=state.deaths or 0
+ if self.lastDeaths and deaths>self.lastDeaths and state.enabled then
+  runs:onDeath()
+  self.log('Logros: muerte en cooperativo, se reinicia "El bueno, el malo y el intermedio"')
+ end
+ self.lastDeaths=deaths
+ -- Contrarreloj como Six (solo tiempo jugando, sin pausa ni menús).
+ runs:tick(dt,playing,state.enabled and state.playAsSix==true)
+ if not (playing and state.enabled) then runs:beamTick(0,false) return end
+ -- De la mano (solo con P2 como Six: es la única pareja que se da la mano).
+ if state.playAsSix and dt and dt>0 and dt<5 then
+  local ok,holding=pcall(function() return pc.Pawn.PlayerHandholdingInterface:IsHoldingHands() end)
+  if ok and holding then self:fire('coop:hands',dt) end
+ end
+ -- Linterna de P2 (como Mono) apuntando a Six, comprobado cada 0,1 s.
+ self.beamTimer=(self.beamTimer or 0)+(dt or 0)
+ if self.beamTimer>=.1 then
+  local step=self.beamTimer
+  self.beamTimer=0
+  if runs:beamTick(step,self:beamOnSix(pc)) then self:fire('run:beam') end
+ end
+end
+
+-- Llamadas en cooperativo: main.lua pone state.call en 1 (P1) o 2 (P2) cuando
+-- empieza una llamada y lo mantiene unos 2,5 s. Cada inicio cuenta una vez.
+function M:trackCall(call)
+ if call and call~=self.lastCall then
+  self.registry:event('coop:call',1,self:ctx())
+  self.dirtyScreen=true
+ end
+ self.lastCall=call
 end
 
 function M.install(o)
  local self=M.new(o)
- self:hookGameAchievements()
+ if o.achievements~=false then
+  self:hookGameAchievements()
+  pcall(function() self:loadIconHelper() end)
+ end
  self:watchMenus()
- pcall(function() self:loadIconHelper() end)
  local last=os.clock()
  -- Mismo hilo que el bucle principal del mod: LoopAsync ejecuta Lua en otro hilo
 -- a la vez que el juego y corrompía el estado de Lua (cierres del juego).
@@ -841,9 +1211,9 @@ function M.install(o)
    local pc=o.p1 and o.p1()
    if pc then self:tick(pc,dt) end
   end)
-  if not ok and err~=self.lastError then self.lastError=err self.log('Logros: '..tostring(err)) end
+  if not ok and err~=self.lastError then self.lastError=err self.log('Menú del juego: '..tostring(err)) end
  end)
- self.log('Logros: pestaña del menú del juego lista')
+ self.log('Menú del juego: botones listos')
  return self
 end
 

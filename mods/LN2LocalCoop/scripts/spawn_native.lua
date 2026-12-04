@@ -120,6 +120,9 @@ function N:prepareJoin(pc,pawn,primary)
  local stays=not destination and pawn:IsAlive() and supportedPosition()
  if not (destination or stays) then
   if not attempt.reported then c.log('Aparicion de P2: esperando suelo libre cerca de P1');attempt.reported=true end
+  -- Mientras P1 busca sitio, P2 no se ve ni choca: no se solapa con P1 y no se
+  -- llega a ver el modelo de Mono antes de aplicar el aspecto de Six.
+  self:joinHidden(pawn,true)
   return false
  end
  if not pawn:IsAlive() then
@@ -129,9 +132,25 @@ function N:prepareJoin(pc,pawn,primary)
   return false
  end
  if not stays and pawn:K2_SetActorLocation(destination,false,{},true)==false then return false end
+ self:joinHidden(pawn,false)
  attempt.placed,attempt.placedAt=pawn,now
  c.log('Aparicion de P2: sitio libre junto a P1 verificado')
  return false
+end
+function N:joinHidden(pawn,hidden)
+ local c=self.c
+ if hidden then
+  if c.same(self.joinHiddenPawn,pawn) then return end
+  self.joinHiddenPawn=pawn
+  pcall(function() pawn:SetActorHiddenInGame(true);pawn:SetActorEnableCollision(false) end)
+ elseif self.joinHiddenPawn then
+  local p=self.joinHiddenPawn;self.joinHiddenPawn=nil
+  if c.live(p) then
+   pcall(function() p:SetActorHiddenInGame(false);p:SetActorEnableCollision(true) end)
+   -- Aparece con el efecto de TV del TP, no de golpe (solo si llegó a esperar).
+   if pawn and c.introEffect then pcall(function() c.introEffect(p,p:K2_GetActorLocation()) end) end
+  end
+ end
 end
 function N:born(first)
  self.origin=first:K2_GetActorLocation();self.rotation=first:K2_GetActorRotation()
@@ -156,8 +175,12 @@ function N:posePlan(first,early)
     local sleepAsset,wakeAsset=find(idle),find(wake)
     if c.live(sleepAsset)and c.live(wakeAsset)then
      c.log('Reaparicion P2 a partir de la pose nativa de P1')
+     -- From P1's current pose (i==2) use where P1 lies now: in a new game the
+     -- intro moves P1 from the nightmare hallway to the TV after it was born.
+     local now=i==2
      return {sleep=sleepAsset,wake=wakeAsset,intro=early and not not side,
-      immediate=false,location=self.origin,rotation=self.rotation}
+      immediate=false,location=now and first:K2_GetActorLocation() or self.origin,
+      rotation=now and first:K2_GetActorRotation() or self.rotation}
     end
    end
   end
@@ -208,11 +231,54 @@ function N:plan(first,early,now)
  if pose then self.cachedPlan=pose;return pose end
  -- An actor whose spawn data is absent may intentionally start standing. If
  -- the checkpoint actor itself is not loaded yet, wait rather than guessing.
- if now-self.searchSince<3 then self.cachedPlan={defer=true};return self.cachedPlan end
+ -- A new game spends a while in the nightmare hallway and the TV intro before
+ -- P1 lies down in the Wilderness: wait for that pose instead of giving up.
+ local limit=3
+ if early then
+  local okN,full=pcall(function() return first:GetFullName() end)
+  if okN and type(full)=='string' and full:find('/Game/Levels/Wilderness/',1,true) then limit=90 end
+ end
+ if now-self.searchSince<limit then self.cachedPlan={defer=true};return self.cachedPlan end
  -- A standing spawn may have no matching actor. Never leave controls locked
  -- indefinitely once the native primary and its components are stable.
  c.log('Checkpoint sin actor cercano; P2 conserva la aparicion normal')
  self.cachedPlan=nil;return nil
+end
+-- Partida nueva: P2 aparece a la izquierda de P1 (vista de la cámara) y no
+-- encima, con el efecto de TV del teletransporte. Solo en esta introducción.
+function N:introSpot(plan)
+ local c=self.c;local pawn=c.driver.pawn;local pc=c.p1()
+ local first=pc and pc.Pawn
+ if not (c.live(first) and c.live(pawn) and c.live(pc.PlayerCameraManager) and c.landing) then return end
+ local yaw=math.rad(pc.PlayerCameraManager:GetCameraRotation().Yaw)
+ -- Izquierda de la pantalla = -derecha de la cámara; derecha = (-sen, cos).
+ local lx,ly=math.sin(yaw),-math.cos(yaw)
+ local fx,fy=math.cos(yaw),math.sin(yaw)
+ local lanes={}
+ for _,d in ipairs({{110,0},{150,0},{80,0},{110,40},{110,-40},{-110,0}})do
+  lanes[#lanes+1]={lx*d[1]+fx*d[2],ly*d[1]+fy*d[2]}
+ end
+ local origin=plan.location
+ local from={X=origin.X,Y=origin.Y,Z=origin.Z+4}
+ -- Suelo buscado con el movimiento de P1, como en la aparición normal: el de P2
+ -- está detenido mientras espera oculto.
+ local ok,at=pcall(c.landing,first,pawn,origin,function(spot)return c.clear(pawn,first,from,spot)end,lanes)
+ if ok and at then return at end
+ if not ok then c.log('Introducción: búsqueda de suelo falló: '..tostring(at)) end
+ -- Sin suelo verificado: al lado, a la misma altura que P1, si la cápsula cabe.
+ for _,lane in ipairs(lanes)do
+  local spot={X=origin.X+lane[1],Y=origin.Y+lane[2],Z=origin.Z}
+  local okC,free=pcall(c.clear,pawn,first,from,spot)
+  if okC and free then return spot end
+ end
+end
+function N:placeIntro(plan)
+ local c=self.c;local pawn=c.driver.pawn
+ local at=self:introSpot(plan)
+ pawn:K2_SetActorLocationAndRotation(at or plan.location,plan.rotation,false,{},true)
+ if at then c.log(string.format('Introducción: P2 aparece a la izquierda de P1 (%.0f, %.0f, %.0f)',at.X,at.Y,at.Z))
+ else c.log('Introducción: sin sitio libre a la izquierda; P2 aparece junto a P1') end
+ if c.introEffect then pcall(c.introEffect,pawn,at or plan.location) end
 end
 function N:hide(hidden)
  local c=self.c;local p=c.driver.pawn
@@ -236,6 +302,7 @@ function N:cancel()
   self:hide(false)
   if self:ownsPose(p) then p.mAnimationOverrideComponent:StopAnimationSequenceOverride(true)end
  end
+ self:joinHidden(nil,false)
  self.owned=nil
  self.joinAttempt=nil
 end
@@ -283,7 +350,7 @@ function N:api()
     and not c.same(ac.mCurrentAnimStateAsset,plan.wake)
   end,
   hide=function(hidden)self:hide(hidden)end,
-  placeIntro=function(plan)c.driver.pawn:K2_SetActorLocationAndRotation(plan.location,plan.rotation,false,{},true)end,
+  placeIntro=function(plan)self:placeIntro(plan)end,
   complete=function()self.owned=nil end,
   cancel=function()self:cancel()end}
 end

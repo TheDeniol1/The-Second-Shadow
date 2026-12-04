@@ -9,7 +9,9 @@ const harness=`
 #include <stdint.h>
 #include <string.h>
 #include <assert.h>
+#include <math.h>
 static int fill_split_view=1,camera_mode=2,owned=1;
+static float fill_aspect;
 static int readable(uintptr_t p,unsigned long n){return p!=0;}
 static int owns_second(void){return owned;}
 ${source.slice(start,end)}
@@ -34,14 +36,30 @@ int main(void){
  view[0x1a50]=1;camera_mode=1;apply_aspect(view,0);assert(view[0x1a50]==1);
  camera_mode=2;fill_split_view=0;apply_aspect(view,0);assert(view[0x1a50]==1);
  fill_split_view=1;owned=0;apply_aspect(view,0);assert(view[0x1a50]==1);
+ // Horizontal split fill: a 32:9 view keeps the 16:9 vertical field by widening the lens.
+ owned=1;*(uintptr_t*)(controller+0x2b0)=(uintptr_t)view;*(float*)(view+0x1a10)=3;
+ view[0x1a50]=1;*(float*)(view+0x1a4c)=16.f/9;*(float*)(view+0x1a38)=60;fill_aspect=32.f/9;
+ apply_aspect(view,0);
+ float wide=*(float*)(view+0x1a38),expect=(float)(2*atan(2*tan(30*0.017453292519943295))*57.29577951308232);
+ assert(view[0x1a50]==0 && fabsf(wide-expect)<.01f && wide>98 && wide<99);
+ restore_aspect(&aspect_overrides[0]);
+ assert(view[0x1a50]==1 && *(float*)(view+0x1a38)==60);
+ // The game moved the lens itself this frame: never overwrite it with the saved value.
+ apply_aspect(view,0);*(float*)(view+0x1a38)=45;restore_aspect(&aspect_overrides[0]);
+ assert(*(float*)(view+0x1a38)==45);
+ // Vertical split (taller than authored) and already unconstrained views keep their lens.
+ fill_aspect=8.f/9;*(float*)(view+0x1a38)=60;view[0x1a50]=1;apply_aspect(view,0);
+ assert(*(float*)(view+0x1a38)==60);restore_aspect(&aspect_overrides[0]);
+ fill_aspect=32.f/9;view[0x1a50]=0;apply_aspect(view,0);
+ assert(*(float*)(view+0x1a38)==60);restore_aspect(&aspect_overrides[0]);
  return 0;
 }`;
 const base=path.join(os.tmpdir(),'ln2-aspect-'+process.pid);
 try{
  fs.writeFileSync(base+'.c',harness);
- cp.execFileSync((process.env.TCC || 'tcc'),['-o',base+'.exe',base+'.c'],{stdio:'inherit'});
+ cp.execFileSync((process.env.TCC || 'tcc'),['-o',base+'.exe',base+'.c'].concat(process.platform==='win32'?[]:['-lm']),{stdio:'inherit'});
  cp.execFileSync(base+'.exe',[],{stdio:'inherit'});
- console.log('PASS: native aspect flags, both views, restoration, fresh frames and ownership gates.');
+ console.log('PASS: native aspect flags, horizontal fill lens, both views, restoration, fresh frames and ownership gates.');
 }finally{
  for(const ext of ['.c','.exe'])if(fs.existsSync(base+ext))fs.unlinkSync(base+ext);
 }

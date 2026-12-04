@@ -27,7 +27,7 @@ local english={
  ['Conectado con %s']='Connected to %s',
  ['Conexión perdida con %s. Reintentando…']='Lost connection to %s. Retrying…',
  ['Ping %d ms']='Ping %d ms',
- ['Tu amigo también debe elegirte en F6 → 1 → 2.']='They must also pick you in F6 → 1 → 2.',
+ ['Tu amigo también debe elegirte en Multijugador → 1 → 2.']='They must also pick you in Multiplayer → 1 → 2.',
  ['Activa P2 con F7 para que tu amigo lo controle.']='Turn on P2 with F7 so your friend can control it.',
  ['Tu mando o tus teclas de P2 se envían al anfitrión.']='Your controller or P2 keys are sent to the host.',
  ['[8] Desconectar']='[8] Disconnect',
@@ -289,7 +289,7 @@ function M:draw(ui)
   ui.text(role,0,140,.95,true)
   ui.text(line,0,180,1)
   if self.rtt and self.phase=='connected' then ui.text(t('Ping %d ms',math.floor(self.rtt*1000+.5)),0,220,.8,true) end
-  if self.phase=='waiting' then ui.text(t('Tu amigo también debe elegirte en F6 → 1 → 2.'),0,260,.75,true) end
+  if self.phase=='waiting' then ui.text(t('Tu amigo también debe elegirte en Multijugador → 1 → 2.'),0,260,.75,true) end
   ui.text(t(self.role==Proto.HOST and 'Activa P2 con F7 para que tu amigo lo controle.'
    or 'Tu mando o tus teclas de P2 se envían al anfitrión.'),0,300,.75,true)
   ui.text(t('[8] Desconectar'),0,380,.95)

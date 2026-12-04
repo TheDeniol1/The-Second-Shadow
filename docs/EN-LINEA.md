@@ -1,11 +1,11 @@
 # Modo en línea (en desarrollo)
 
-En la v0.8.0 Alpha la opción **F6 → 1 → 2 · En línea** aparece como «En desarrollo» y todavía no hace nada. El ZIP no incluye el adaptador de red. Te cuento cómo lo estoy preparando para que sepas qué viene.
+En la v0.8.2 Alpha la opción **Multijugador → 1 → 2 · En línea** aparece como «En desarrollo» y todavía no hace nada. El ZIP no incluye el adaptador de red. Te cuento cómo lo estoy preparando para que sepas qué viene.
 
 ## Cómo va a funcionar
 
 - **Una sola partida real.** Quien crea la partida (el anfitrión) juega normalmente en su PC. Su amigo (el invitado) controla a P2 en esa partida.
-- **Con tus amigos de Steam.** Desde **F6 → 1 → 2**, el anfitrión elige **Crear partida** y el invitado **Unirse a un amigo**. Cada uno elige al otro de la lista de amigos que están jugando a Little Nightmares II. No hace falta abrir puertos: la conexión va por la red de Steam.
+- **Con tus amigos de Steam.** Desde **Multijugador → 1 → 2**, el anfitrión elige **Crear partida** y el invitado **Unirse a un amigo**. Cada uno elige al otro de la lista de amigos que están jugando a Little Nightmares II. No hace falta abrir puertos: la conexión va por la red de Steam.
 - **Controles del invitado.** El mando o las teclas de P2 del invitado se envían al anfitrión y mueven a P2 allí, igual que en el cooperativo local.
 - **Imagen.** El anfitrión enviará la imagen del juego al invitado como un vídeo en directo, para que el invitado vea la partida desde su PC.
 

@@ -17,6 +17,7 @@ pc.IsInputKeyDown=function(_,key)return pressed[key.KeyName]or false end
 pawn.GetFullName=function()return 'BP_PlayerPawn_C test' end
 local viewport=obj(5);viewport.World=world
 local driver={stop=function()end,remove=function()removals=removals+1 end}
+local menuOptions
 local stubs={UEHelpers={GetGameViewportClient=function()return viewport end,
  GetGameplayStatics=function()return {GetPlayerController=function()return pc end,GetRealTimeSeconds=function()return clock end,
   IsGamePaused=function()return paused end,SetGamePaused=function(_,_,value)paused=value;return true end}end},
@@ -26,6 +27,7 @@ local stubs={UEHelpers={GetGameViewportClient=function()return viewport end,
  installCheckpointWatch=function()end,
  api=function()return {cancel=function()end,cleanup=function()driver:remove()end,
  live=context.live,same=context.same}end}end},
+ game_menu={install=function(o)menuOptions=o;return {openFromMultiplayer=function()achievementsOpened=(achievementsOpened or 0)+1;return true end,registry={isUnlocked=function()return false end}}end},
  coop_ui={new=function()return {sync=function(_,_,state)view=state end,menuPointer=function()
   local choice=mouseChoice;mouseChoice=nil;return choice
  end}end}}
@@ -50,6 +52,15 @@ local env=setmetatable({io={open=open},FName=function(name)return name end,
  SetInputMode_GameAndUIEx=function()end,SetInputMode_GameOnly=function()end,SetFocusToGameViewport=function()end}end},
  {__index=_G})
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+-- Public builds: no F6 key; the game's own menu gets a Multiplayer button instead.
+assert(keys.F6==nil,'public builds do not bind F6')
+assert(menuOptions and menuOptions.multiplayer and menuOptions.achievements~=false and not menuOptions.achievementsButton,
+ 'achievements are tracked and open from Multiplayer, not from a button in the game menu')
+-- The rest of this test drives the menu through the Multiplayer button.
+keys.F6=function()
+ local mp=menuOptions.multiplayer
+ if mp.isOpen() then mp.close() else mp.open() end
+end
 keys.F7()
 local callback=assert(hooks['/Script/Helios.SpawningSystemsLibrary:RespawnPlayer'])
 local context={get=function()return pc end}
@@ -63,6 +74,9 @@ assert(saved and saved:find('tp.toP1=F11',1,true)and saved:find('tp.toP2=F10',1,
 assert(saved:find('bind.up=I',1,true),'saving TP keys must preserve P2 controls')
 keys.THREE()
 assert(saved:find('tp.effects=0',1,true),'effect toggle uses the production preference writer')
+-- Logros: la novena opción de la primera página abre la pantalla de logros encima.
+view.menuPage='home';keys.NINE()
+assert(achievementsOpened==1,'Multiplayer row 9 opens the achievements screen')
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
 keys.F6();keys.SIX();loop()
 assert(view.tp.controls.bindings.toP1=='F11'and view.tp.controls.bindings.toP2=='F10','fresh mod instance restores saved TP directions')
@@ -90,7 +104,21 @@ assert(view.separation.enabled,'offscreen loss preference survives restart')
 clock=7;keys.F6();keys.TWO();loop()
 assert(view.menuPage=='camera' and view.cameraMode==1,'F6 2 opens camera modes with stabilized sharing by default')
 clock=8;keys.TWO();loop()
-assert(view.cameraMode==2 and saved:find('camera.mode=2',1,true),'camera menu selects and saves original sharing')
+assert(view.cameraMode==2 and saved:find('camera.mode=2',1,true) and saved:find('camera.original=0',1,true),
+ 'camera menu selects and saves shared framing')
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop()
+assert(view.cameraMode==2 and not view.cameraOriginal,'shared framing is not mistaken for the old original mode')
+clock=8.2;keys.F6();keys.TWO();keys.SIX();loop()
+assert(view.cameraOriginal and saved:find('camera.original=1',1,true) and view.cameraMode==2,
+ 'camera option 6 turns on Original framing and keeps the chosen mode')
+keys.THREE();keys.FIVE();loop()
+assert(view.cameraMode==2 and not view.fillScreen and not view.split,'Original framing locks the other camera options')
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop()
+assert(view.cameraOriginal,'Original framing survives restart')
+clock=8.4;keys.F6();keys.TWO();keys.SIX();loop()
+assert(not view.cameraOriginal and saved:find('camera.original=0',1,true),'camera option 6 turns Original framing off')
 keys.THREE();loop()
 assert(view.cameraMode==3 and not view.split and saved:find('camera.mode=3',1,true),
  'split is selected without dividing the viewport before P2 is ready')
@@ -220,8 +248,6 @@ paused,pc.bShowMouseCursor=false,false
 world=obj(7);viewport.World=world
 clock=1;keys.F6();loop()
 assert(view.menu and paused,'F6 accepts a new press after loading a world with a reset clock')
-clock=1.1;keys.F6();loop()
-assert(view.menu,'same-world duplicate presses are still filtered')
 clock=1.4;keys.F6();loop()
 assert(not view.menu and not paused,'F6 closes again in the new world')
 clock=2;keys.F6();keys.FOUR();loop()
@@ -264,6 +290,47 @@ assert(view.menuPage=='gamepad' and view.gamepad.owner==3 and saved:find('pad.ow
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
 loop()
 assert(view.gamepad.owner==3,'two-controller assignment survives a fresh instance')
+-- Game-style navigation: arrows / D-pad move, Enter / A confirm, Back returns one level.
+if view.menu then keys.F6() end
+keys.F6();loop()
+assert(view.menu and view.menuPage=='home' and view.menuCursor==1,'Multiplayer opens on the first option')
+pressed={Down=true};loop();pressed={};loop()
+assert(view.menuCursor==2,'Down moves to the next option')
+pressed={Gamepad_FaceButton_Bottom=true};loop();pressed={};loop()
+assert(view.menuPage=='camera' and view.menuCursor==1,'A confirms the selected option and opens its page')
+pressed={Gamepad_DPad_Up=true};loop();pressed={};loop()
+assert(view.menuCursor==6,'Up wraps to the last option')
+assert(menuOptions.multiplayer.back(),'Back is handled on a sub-page');loop()
+assert(view.menuPage=='home' and view.menuCursor==2,'Back returns to the option it came from')
+assert(not menuOptions.multiplayer.back(),'Back on the first page lets the game menu close it')
+mouseChoice='back';loop()
+assert(not view.menu,'the Back prompt on the first page closes the menu')
+-- Testers can turn the F6 key back on, and saving keeps the flag.
+local devKeys=keys
+keys={}
+saved=(saved or '')..'dev.f6=1\n'
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+assert(keys.F6,'dev.f6=1 binds F6 for testing')
+clock=30;keys.F6();loop()
+assert(view.menu,'the F6 test key opens the menu')
+clock=30.1;keys.F6();loop()
+assert(view.menu,'same-world duplicate F6 presses are still filtered')
+keys.EIGHT();loop()
+assert(saved:find('dev.f6=1',1,true),'saving preferences keeps the F6 test flag')
+keys=devKeys
+-- Co-op is on by default and the mod remembers the player's choice.
+saved='coop.enabled=0\n'
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop();loop()
+assert(not view.enabled,'co-op stays off when the player left it off')
+saved='preset=1\n'
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop()
+assert(view.enabled,'co-op starts on by default')
+clock=clock+1;keys.F7();loop()
+assert(not view.enabled and saved:find('coop.enabled=0',1,true),'turning co-op off is remembered')
+clock=clock+1;keys.F7();loop()
+assert(view.enabled and saved:find('coop.enabled=1',1,true),'turning it back on is remembered')
 for _,line in ipairs(logs)do assert(not line:find('Error:',1,true),table.concat(logs,'\n'))end
 print('PASS: production entry point forwards native hook arguments and deduplicates reload notifications.')
 print('PASS: production TP menu capture, preference writer and restoration in a fresh mod instance.')
@@ -274,3 +341,6 @@ print('PASS: F6 pause ownership and mouse navigation.')
 print('PASS: F6 accepts presses after a world change and clock reset.')
 print('PASS: Extras language selection by keyboard and mouse, including persistence.')
 print('PASS: Six selection only at the main menu, disabled hats, and persistence.')
+print('PASS: game-style menu navigation with arrows, D-pad, Enter, A and Back.')
+print('PASS: co-op on by default, remembered when turned off or on.')
+print('PASS: public builds open the menu from the game menu Multiplayer button; F6 only with dev.f6=1.')

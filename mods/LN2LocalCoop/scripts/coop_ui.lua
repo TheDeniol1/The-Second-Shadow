@@ -300,12 +300,12 @@ function UI:sync(pc,state,preset,first,second)
  local signature
  if state.menu then
   local pad=state.gamepad or {}
-  signature=table.concat({'menu',state.menuPage or 'home',state.cameraMode or 1,tostring(state.fillScreen),
+  signature=table.concat({'menu',state.menuPage or 'home',state.cameraMode or 1,tostring(state.fillScreen),tostring(state.cameraOriginal),
    state.controls and state.controls.revision or 0,tp.controls and tp.controls.revision or 0,
    tostring(tp.effects),tp.notice or '',tp.flashFrame or '',pad.owner or 1,tostring(pad.slot),tostring(pad.routed),
    state.hats and state.hats.revision or 0,tostring(state.separation.enabled),state.status,tostring(state.enabled),
    preset.name,tostring(state.showStatus),tostring(state.airRescue),tostring(state.jumpAssist),tostring(state.eventRedirect),
-   tostring(state.sixLocked),tostring(state.playAsSix),tostring(state.sixAppearanceFailed),state.menuHover or '',state.language or 'es',size},'|')
+   tostring(state.sixLocked),tostring(state.playAsSix),tostring(state.sixAppearanceFailed),state.menuHover or '',state.menuCursor or 1,state.language or 'es',size},'|')
  else
   local badge=state.showStatus and (state.rescueNotice or (tp.notice and tp.notice~='' and tp.notice) or state.status)or ''
   signature=table.concat({'badge',tostring(state.showStatus),tostring(state.enabled),badge,tp.flashFrame or '',
@@ -346,7 +346,7 @@ function UI:sync(pc,state,preset,first,second)
   if not row.visible or row.visibility~=visibility then
    row.object:SetVisibility(visibility);row.visible,row.visibility=true,visibility
   end
-  return row.object
+  return row.object,row
  end
  local hud={}
  local targets={page=state.menuPage,width=w,height=h}
@@ -357,8 +357,11 @@ function UI:sync(pc,state,preset,first,second)
   local image=add('Image',x,y,width,height)
   image:SetColorAndOpacity(color)
  end
- function hud:DrawText(text,color,x,y,_,scale)
-  local block=add('TextBlock',x,y,w,h)
+ function hud:DrawText(text,color,x,y,_,scale,_,align)
+  local block,row=add('TextBlock',x,y,w,h)
+  -- align: 0 izquierda (por defecto), .5 centrado, 1 derecha, respecto a x.
+  align=align or 0
+  if row.align~=align then row.slot:SetAlignment({X=align,Y=0});row.align=align end
   block:SetText(FText(text))
   block:SetColorAndOpacity({SpecifiedColor=color,ColorUseRule=0})
   block:SetFont({FontObject=owner.font,Size=math.max(10,math.floor(32*scale)),TypefaceFontName=FName('None')})

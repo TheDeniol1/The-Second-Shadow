@@ -14,7 +14,7 @@ StaticConstructObject=function(class)
  return object
 end
 
-local slot={SetPosition=noop,SetSize=noop,SetAutoSize=noop,SetZOrder=noop}
+local slot={SetPosition=noop,SetSize=noop,SetAutoSize=noop,SetZOrder=noop,SetAlignment=noop}
 local world={GetAddress=function() return 1 end}
 local pc={GetWorld=function() return world end}
 local ui=UI.new(function(value) return value~=nil end,menu,noop)
@@ -36,25 +36,29 @@ end
 
 ui:sync(pc,state,preset)
 local menuObjects=#objects
-assert(visibleText('[2] Rescate aéreo (experimental): No'),'Extras initially shows disabled')
+assert(visibleText('Extras') and visibleText('Rescate aéreo (experimental)') and visibleText('No') and not visibleText('Sí'),
+ 'Extras uses the game layout: centered title, label and value, everything off at first')
+assert(not visibleText('[2] Rescate aéreo (experimental): No'),'option numbers are no longer shown')
 state.airRescue,state.jumpAssist,state.eventRedirect=true,true,true
 ui:sync(pc,state,preset)
-assert(visibleText('[2] Rescate aéreo (experimental): Sí'),'Extras refreshes aerial rescue')
-assert(visibleText('[3] Ayuda de salto de compañero (experimental): Sí'),'Extras refreshes jump assist')
-assert(visibleText('[4] Eventos de P2 (experimental): Sí'),'Extras refreshes P2 events')
+assert(visibleText('Sí') and visibleText('Impulso de compañero (experimental)') and visibleText('Eventos de P2 (experimental)'),'Extras refreshes the toggles')
 assert(#objects==menuObjects,'Extras reuses its widgets')
-assert(visibleText('[5] Jugar como Six: No') and visibleText('Acompaña a Mono como Six.'),'Extras shows the Six mode description')
+assert(visibleText('Confirmar') and visibleText('Atrás') and visibleText('ESC'),'Confirm / Back prompts like the game menus')
+state.menuCursor=5
+ui:sync(pc,state,preset)
+assert(visibleText('Jugar como Six') and visibleText('Acompaña a Mono como Six.'),'the selected option shows its description')
 state.sixLocked=true
 ui:sync(pc,state,preset)
 assert(visibleText('Bloqueado durante la partida.'),'Extras refreshes the lock when a game begins')
 state.language='en'
 ui:sync(pc,state,preset)
-assert(visibleText('[6] Language: English') and visibleText('[2] Midair rescue (experimental): Yes'),
+assert(visibleText('Language') and visibleText('English') and visibleText('Midair rescue (experimental)') and visibleText('Yes'),
  'the cached menu redraws immediately in English')
 assert(visibleText('Locked during gameplay.'),'the locked entry is localized')
 state.language='es'
 ui:sync(pc,state,preset)
-assert(visibleText('[6] Idioma: Español'),'the same Extras option returns to Spanish')
+assert(visibleText('Idioma') and visibleText('Español'),'the same Extras option returns to Spanish')
+state.menuCursor=nil
 local cursor={X=0,Y=0}
 ui.layoutLib.GetMousePositionOnViewport=function()return cursor end
 ui.layoutLib.GetViewportWidgetGeometry=function()return {} end
@@ -90,7 +94,7 @@ ui:sync(pc,state,preset)
 assert(#objects==flashObjects,'subsequent flash frames reuse the image pool')
 state.tp.flashFrame=nil
 ui:sync(pc,state,preset)
-assert(visibleText('Cooperativo   [F6]') and not visibleText('Extras'),'closing the menu leaves only the badge')
+assert(visibleText('Cooperativo') and not visibleText('Cooperativo   [F6]') and not visibleText('Extras'),'closing the menu leaves only the badge')
 local visibleImages=0
 for _,object in ipairs(objects)do
  if object.class=='/Script/UMG.Image' and object.visibility==3 then visibleImages=visibleImages+1 end
@@ -150,19 +154,21 @@ for _,viewport in ipairs({{1366,768},{800,600},{600,950},{2560,1080}})do
    assert(x>=0 and y>=0 and x+width<=w+.001 and y+height<=h+.001,'menu geometry stays within the viewport')
    rects[#rects+1]={x=x,y=y,width=width,height=height}
   end,
-  DrawText=function(_,label,_,x,y) texts[label]={x=x,y=y} end
+  DrawText=function(_,label,_,x,y,_,_,_,align) texts[label]={x=x,y=y,align=align or 0} end
  }
  menu.draw(hud,w,h,{menuPage='camera',cameraMode=4},{})
- local panel=rects[3]
- assert(math.abs(panel.x+panel.width/2-w/2)<.001,'menu panel stays centered')
- local footer=texts['Retroceso  volver']
- assert(footer.y<panel.y+panel.height and footer.y>texts['[4] Dividida vertical'].y,'footer stays below the camera options inside the panel')
+ local title=texts['Modos de cámara']
+ assert(title.align==.5 and math.abs(title.x-w/2)<.001,'the title is centered like the game menus')
+ local option=texts['Compartida estable']
+ assert(option.align==.5 and math.abs(option.x-w/2)<.001,'options are centered')
+ local back=texts['Atrás']
+ assert(back.align==1 and back.x<=w and back.y<h and back.y>option.y,'Back prompt sits bottom right, below the options')
 end
 
 StaticFindObject,StaticConstructObject,FText,FName=find,construct,ftext,fname
 print('PASS: Extras toggles refresh, UMG widgets are reused, and finished TP flash images are hidden.')
 print('PASS: shared call markers and receiver-only split captions.')
-print('PASS: centered camera menu and footer fit standard, narrow, and ultrawide viewports.')
+print('PASS: game-style menu (centered title and options, bottom-right prompts) fits standard, narrow, and ultrawide viewports.')
 print('PASS: menu mouse targets, viewport scaling, and click release.')
 local locale=require('coop_locale')
 assert(locale.notice('en','Guardado: Raton lateral 1')=='Saved: Mouse Button 4','binding feedback localizes key names')
