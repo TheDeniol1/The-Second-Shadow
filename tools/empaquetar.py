@@ -24,7 +24,9 @@ WIN64 = 'Helios/Binaries/Win64/'
 UE4SS_INCLUIR = re.compile(r'^(dwmapi\.dll|ue4ss/UE4SS\.dll|ue4ss/(Mods/shared|UE4SS_Signatures|MemberVarLayoutTemplates|VTableLayoutTemplates)/.+)$')
 # Archivos que se generan en el PC de cada jugador y no se publican.
 EXCLUIR = {'preferences.ini', 'achievements.ini', 'achievement_runs.ini', 'final_oculto.ini', 'animaciones.txt',
-           'online-diagnostico.txt'}
+           'online-diagnostico.txt',
+           # Herramienta de pruebas para saltar entre zonas: solo para desarrollo.
+           'zonas_debug.lua', 'zonas_catalogo.txt'}
 
 
 def sha256(data):

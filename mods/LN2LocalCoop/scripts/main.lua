@@ -1041,8 +1041,28 @@ local function confirmCheckpoint(first)
  local restarting=death:confirmReload(first)
  if spawning or restarting then log('Punto de control: el juego confirmo la reaparicion de P1') end
 end
+-- Herramienta de pruebas para saltar entre zonas (F4). Solo existe en copias de
+-- desarrollo: tools/empaquetar.py no mete zonas_debug.lua en el ZIP público.
+local devZones
+do
+ local f=root and io.open(root..'zonas_debug.lua','r')
+ if f then
+  f:close()
+  local ok,err=pcall(function()
+   devZones=require('zonas_debug').install({log=log,live=live,p1=p1,root=root,bind=bind,
+    down=function(key)local pc=p1();return pc and down(pc,key)end,
+    gameplay=function()local pc=p1();return pc and spawnNative:playingGame(pc) and not UE.GetGameplayStatics():IsGamePaused(pc)end})
+  end)
+  if not ok then log('Zonas de prueba no disponibles: '..tostring(err)) end
+ end
+end
 local requestCountdown=0
 LoopInGameThreadWithDelay(16,safe(function()
+ if devZones then
+  local ok,err=pcall(devZones.tick,devZones)
+  if not ok and devZones.tickError~=err then log('Zonas de prueba: '..tostring(err)) end
+  devZones.tickError=not ok and err or nil
+ end
  local pc=p1()
  if autoCoop and pc then
   autoCoop=false
