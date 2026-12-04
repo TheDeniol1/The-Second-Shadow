@@ -5,11 +5,7 @@
 -- so each player can carry one. The level's weapon stays the game's own: the
 -- copy never joins the save system or the cross-level object list.
 local Weapons={};Weapons.__index=Weapons
--- Known weapons are checked each second; that touches only them. The search of
--- every loaded object for new weapons runs less often, since it walks the
--- whole object list.
 local scan=1.0
-local search=5.0
 local spacing=60
 local lift=20
 local maxSpawns=2
@@ -249,17 +245,7 @@ function Weapons:step(first,second,now,paused)
  local canHold,pickup=pcall(function()return second:GetPlayerPickupInterface()end)
  if not canHold or not api.live(pickup) then return end
  local present={}
- local sources
- if not self.searchAt or now<self.searchAt or now-self.searchAt>=search then
-  self.searchAt=now
-  sources=self:find(first)
- else
-  sources={}
-  for _,entry in pairs(self.sources) do
-   if api.live(entry.source) and self:inWorld(entry.source,first) then sources[#sources+1]=entry.source end
-  end
- end
- for _,source in ipairs(sources) do
+ for _,source in ipairs(self:find(first)) do
   local name=source:GetFullName()
   local address=source:GetAddress()
   present[address]=true
@@ -304,7 +290,7 @@ function Weapons:reset()
  for _,entry in pairs(self.sources) do
   pcall(self.release,self,entry,'reinicio')
  end
- self.sources,self.copies,self.scanAt,self.searchAt={},{},nil,nil
+ self.sources,self.copies,self.scanAt={},{},nil
 end
 
 function Weapons:mark()
