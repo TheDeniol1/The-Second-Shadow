@@ -22,6 +22,15 @@ end
 function E.new(api)
  return setmetatable({api=api,enabled=false,classes={}},E)
 end
+-- An actor of a streamed sublevel (the Tower's axes) can report the
+-- sublevel's own world; its level's OwningWorld is the players' world.
+function E:sameWorld(actor,pawn)
+ local api=self.api
+ if api.world(actor,pawn) then return true end
+ if not (api.live(actor) and api.live(pawn)) then return false end
+ local ok,owner=pcall(function()return actor:GetOuter().OwningWorld end)
+ return ok and api.same(owner,pawn:GetWorld()) or false
+end
 function E:activeGrab(pawn)
  local api=self.api
  if not api.live(pawn) or not api.live(pawn.Mesh) then return end
@@ -43,7 +52,7 @@ function E:heldActor(pawn,iface)
  local item=iface:GetCurrentlyHeldPickup()
  if api.live(item) and api.same(item:GetHolderIfHeld(),pawn) then
   local actor=item:GetOwner()
-  if api.world(actor,pawn) then return actor end
+  if self:sameWorld(actor,pawn) then return actor end
  end
 end
 function E:grabTarget(pawn,iface)
@@ -56,7 +65,7 @@ function E:grabTarget(pawn,iface)
    local component=iface[kind[2]]
    if api.live(component) then
     local actor=component:GetOwner()
-    if api.world(actor,pawn) then return actor end
+    if self:sameWorld(actor,pawn) then return actor end
    end
    return
   end
@@ -71,7 +80,7 @@ function E:heldObject(pawn)
   local ok,component=pcall(function()return iface[field]end)
   if ok and api.live(component) then
    local actor=component:GetOwner()
-   if api.world(actor,pawn) then return actor end
+   if self:sameWorld(actor,pawn) then return actor end
   end
  end
  local ok,actor=pcall(self.heldActor,self,pawn,iface)
