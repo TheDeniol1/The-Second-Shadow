@@ -712,12 +712,17 @@ function M:openScreen(pc)
  if not ok then self.log('Logros: no se pudo abrir la pantalla: '..tostring(err)) self.open=false end
 end
 
--- Abre la pantalla de logros desde el menú Multijugador. El menú sigue abierto
--- debajo (como con la pantalla de sombreros) y se avisa al cerrar la pantalla.
+-- Abre la pantalla de logros desde el menú Multijugador. Primero se cierra el menú
+-- Multijugador (se desapila su pantalla), así la de logros queda directamente encima
+-- del menú del juego, como cuando tenía su propio botón. Al cerrarla se vuelve a abrir
+-- el menú Multijugador sobre el mismo menú del juego.
 function M:openFromMultiplayer(pc)
- if self.multi and self.live(self.multi.host) then self.lastHost=self.multi.host end
+ local host=(self.multi and self.multi.host) or self.lastHost
+ if self.multi then self:closeMultiplayer() end
+ self.lastHost=host
  self:openScreen(pc)
- self.fromMulti=self.open
+ self.fromMulti=self.open and {host=host} or nil
+ if not self.open and self.o.multiplayer then self:openMultiplayer(pc,host) end
  return self.open
 end
 
@@ -730,6 +735,7 @@ end
 function M:closeScreen()
  if not self.open then return end
  self.open=false
+ self.log('Logros: pantalla cerrada (capa propia='..tostring(self.overlay==true)..', visible='..tostring(self:inViewport())..')')
  local s=self.screen
  if not (s and self.live(s.widget)) then return end
  if self.overlay then
@@ -1029,8 +1035,11 @@ function M:tick(pc,dt)
   if self.dirtyScreen or self.shownRevision~=self.registry.revision then self:refresh(pc) end
  end
  if self.fromMulti and not self.open then
+  -- Pantalla de logros cerrada: se vuelve al menú Multijugador.
+  local from=self.fromMulti
   self.fromMulti=nil
   local mp=self.o.multiplayer
+  if mp and not mp.isOpen() then self:openMultiplayer(pc,from.host) end
   if mp and mp.achievementsClosed then mp.achievementsClosed() end
  end
  if self.multi then self:tickMultiplayer(pc) end

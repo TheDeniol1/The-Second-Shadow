@@ -780,7 +780,8 @@ end)
 bind(Key.NINE,'Nine',function()
  local pc=p1()
  if homeMenu() and pc and gameMenu and gameMenu:openFromMultiplayer(pc) then
-  state.menuPage='achievements'
+  -- El menú Multijugador se cierra mientras está abierta la pantalla de logros
+  -- y se vuelve a abrir al salir de ella.
   driver:stop()
  end
 end)

@@ -199,17 +199,27 @@ local tracked=GameMenu.new({state=mpState,live=live,log=function()end,registry=r
 assert(#tracked.entries==1 and tracked.entries[1].action=='multiplayer','achievements are tracked but open from Multiplayer, with no extra game-menu button')
 local both=GameMenu.new({state=mpState,live=live,log=function()end,registry=registry(),multiplayer={},achievementsButton=true})
 assert(#both.entries==2 and both.entries[2].action=='open','achievements can still be added after Multiplayer')
--- Logros desde el menú Multijugador: al cerrar la pantalla se avisa para volver a la primera página.
-local closedCalls=0
-local fromMp=GameMenu.new({state=mpState,live=live,log=function()end,registry=registry(),achievements=false,
- multiplayer={achievementsClosed=function() closedCalls=closedCalls+1 end,isOpen=function() return false end}})
-fromMp.openScreen=function(self) self.open=true end
-assert(fromMp:openFromMultiplayer({}) and fromMp.fromMulti,'Multiplayer opens the achievements screen')
+-- Logros desde el menú Multijugador: se cierra el menú Multijugador (su pantalla se
+-- desapila), la de logros queda encima del menú del juego y al cerrarla vuelve Multijugador.
+local mpIsOpen=true
+local events={}
+local fromMp=GameMenu.new({state=mpState,live=function(o) return o~=nil end,log=function()end,registry=registry(),achievements=false,
+ multiplayer={open=function() mpIsOpen=true events[#events+1]='mp-open' end,close=function() mpIsOpen=false events[#events+1]='mp-close' end,
+  isOpen=function() return mpIsOpen end}})
+local host={}
+fromMp.multi={host=host}
+fromMp.closeMultiplayer=function(self) self.multi=nil self.o.multiplayer.close() end
+fromMp.openMultiplayer=function(self,_,h) self.multi={host=h,failed=true,openedAt=os.clock()} self.reopenedOn=h self.o.multiplayer.open() end
+fromMp.openScreen=function(self) events[#events+1]='screen' self.open=true end
+assert(fromMp:openFromMultiplayer({}),'Multiplayer opens the achievements screen')
+assert(events[1]=='mp-close' and events[2]=='screen' and not mpIsOpen,'the Multiplayer screen is closed before the achievements screen opens')
+assert(fromMp.lastHost==host,'the achievements screen sits on the game menu that hosted Multiplayer')
 fromMp.open=false
 fromMp:tick({IsInputKeyDown=function() return false end},.05)
-assert(closedCalls==1 and not fromMp.fromMulti,'closing the achievements screen tells the Multiplayer menu once')
+assert(mpIsOpen and fromMp.reopenedOn==host and not fromMp.fromMulti,'closing the achievements screen reopens Multiplayer on the same game menu')
+local count=#events
 fromMp:tick({IsInputKeyDown=function() return false end},.05)
-assert(closedCalls==1,'the close notice is not repeated')
+assert(#events==count,'Multiplayer is reopened only once')
 local pcStub={IsInputKeyDown=function() return false end,GetWorld=function() return {} end}
 mp.buildShield=function(self) self.shield={widget={},holder={SetKeyboardFocus=function()end}} return self.shield end
 mp.widgetManager=function() return nil end
