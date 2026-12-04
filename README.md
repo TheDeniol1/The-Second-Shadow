@@ -38,7 +38,7 @@ El menú está en español e inglés. Puedes cambiar las teclas de P2, ponerle s
 ## Lo que sigue
 
 - **Logros del mod.** Ya hay una pestaña de **Logros** en el menú del juego. Ahí puedes ver los de Steam y, por ahora, la pestaña de The Second Shadow está vacía. Estoy preparando los del mod y uno en específico va a desbloquear un final adicional.
-- **Modo en línea.** Por ahora solo aparece como «En desarrollo» en **F6 → 1 → 2**. [Cómo va a funcionar](docs/EN-LINEA.md).
+- **Modo en línea.** Por ahora solo aparece como «En desarrollo» en **F6 → 1 → 2**. [Cómo va a funcionar](docs/EN-LINEA.md). Mientras tanto, pueden [usar Remote Play Together](#jugar-en-línea-mientras-tanto-temporal).
 - **Correcciones.** Tengo anotados los fallos que conozco, incluidos los que pueden frenar el progreso. [Lista de pendientes](docs/PENDIENTES.md).
 
 ## Descargar e instalar
@@ -52,6 +52,29 @@ En los archivos adjuntos de la release, baja **`The-Second-Shadow-v0.8.0-alpha.z
 3. Si quieres que los dos salgan desde la intro, activa a P2 antes de empezar una partida nueva.
 
 Antes de jugar, échale un ojo a las [limitaciones de la alpha](docs/LIMITACIONES.md) y a los [fallos pendientes](docs/PENDIENTES.md). Si quieres ver todas las teclas y opciones, están en la [guía de controles](docs/CONTROLES.md).
+
+## Jugar en línea mientras tanto (temporal)
+
+> **Esto es temporal.** Sirve mientras termino el modo en línea propio del mod. Cuando esté listo, quito esta sección.
+
+Mientras tanto pueden jugar a distancia con **Steam Remote Play Together**. Tú corres el juego con el mod y Steam le transmite la imagen a tu amigo, que juega como P2 con su mando o teclado. Tu amigo no necesita tener Little Nightmares II ni el mod, solo Steam o la app gratuita Steam Link.
+
+Little Nightmares II no trae Remote Play Together, así que el truco es abrirlo desde otro juego de tu biblioteca que sí lo tenga. En su página de la tienda sale como **Remote Play Together**. Conviene que sea uno ligero, porque solo lo usas para abrir el otro.
+
+1. Instala ese juego. Steam no deja darle a Jugar si no está instalado.
+2. En tu biblioteca, haz clic derecho sobre él y entra a **Propiedades → General → Opciones de lanzamiento**. Pega esto, cambiando la ruta por la de tu instalación:
+
+   ```
+   "C:\Program Files (x86)\Steam\steamapps\common\Little Nightmares II\Helios\Binaries\Win64\Little Nightmares II.exe" %command%
+   ```
+
+3. Dale a **Jugar** en ese juego. En lugar de él se abre Little Nightmares II con el mod, pero Steam cree que estás jugando al otro.
+4. Pulsa **Shift+Tab**, busca a tu amigo y elige **Invitar a Remote Play Together**. Si no tiene Steam, puedes mandarle un enlace de invitado desde ahí mismo.
+5. Cuando se conecte, revisa en ese menú que tenga permiso para usar mando o teclado. Luego pulsa **F7** para activar a P2.
+
+Al terminar, borra las opciones de lanzamiento para que ese juego vuelva a abrir normal.
+
+Ten en cuenta que esto no es algo que Valve soporte de forma oficial y una actualización de Steam lo puede romper. El retraso y la calidad de imagen dependen de tu conexión, sobre todo de la subida. Si al darle Jugar se abre Little Nightmares II por su cuenta y la invitación no aparece, crea junto a `Little Nightmares II.exe` un archivo `steam_appid.txt` que solo diga `860510` y vuelve a intentarlo.
 
 ## Si algo falla
 
