@@ -30,10 +30,24 @@ function C:stop()
  self.split,self.splitScanAt,self.splitReady=nil,nil,nil
 end
 
-function C:syncSplit(now,pc,fill)
+-- Aspect of one horizontal split view (full width, half height). The native side widens the lens
+-- only when this is wider than the game's own ratio, so the filled view keeps its original height.
+function C:splitAspect(pc)
+ self.layoutLib=self.layoutLib or StaticFindObject('/Script/UMG.Default__WidgetLayoutLibrary')
+ if not self.live(self.layoutLib) then self.layoutLib=nil;return 0 end
+ local ok,size=pcall(function()return self.layoutLib:GetViewportSize(pc)end)
+ if not ok or not size or not (size.X>0 and size.Y>0) then return 0 end
+ local aspect=size.X/(size.Y/2)
+ return aspect<16 and aspect or 0
+end
+
+function C:syncSplit(now,pc,fill,horizontal)
  if not self.split then self:start(true) end
  if not self.active then return end
- if self.api.camera_fill then self.api.camera_fill(fill and 1 or 0) end
+ if self.api.camera_fill then
+  if fill then self.api.camera_fill(1,horizontal and self:splitAspect(pc) or 0)
+  else self.api.camera_fill(0) end
+ end
  if self.splitScanAt and now>=self.splitScanAt and now-self.splitScanAt<.5 then return end
  self.splitScanAt=now
  self.blendClass=self.blendClass or StaticFindObject('/Script/CameraSystemRuntime.CameraBlendVolume')

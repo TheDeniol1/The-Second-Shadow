@@ -352,9 +352,28 @@ camera.api.split_camera_scan=function(world,blendClass)
  scans=scans+1
 end
 local fillCalls={}
-camera.api.camera_fill=function(value)fillCalls[#fillCalls+1]=value end
+do
+local fillAspects={}
+camera.api.camera_fill=function(value,aspect)fillCalls[#fillCalls+1]=value;fillAspects[#fillAspects+1]=aspect or 'nil' end
 camera:syncSplit(3,follow,true)
 camera:syncSplit(3.1,follow,false)
+check(fillAspects[1]==0 and fillAspects[2]=='nil','vertical split fill keeps the native lens')
+local layoutLib={GetViewportSize=function(_,pc)check(pc==follow,'viewport size comes from P1');return {X=1920,Y=1080}end}
+local findBeforeLayout=StaticFindObject
+StaticFindObject=function(path)
+ if path=='/Script/UMG.Default__WidgetLayoutLibrary' then return layoutLib end
+ return findBeforeLayout(path)
+end
+local liveBeforeLayout=camera.live
+camera.live=function(o)return o==layoutLib or liveBeforeLayout(o)end
+fillCalls,fillAspects={},{}
+camera:syncSplit(3.2,follow,true,true)
+check(fillCalls[1]==1 and math.abs(fillAspects[1]-32/9)<1e-6,'horizontal split fill sends one half-height view aspect')
+camera.live=liveBeforeLayout
+StaticFindObject=findBeforeLayout
+for i=#fillCalls,1,-1 do fillCalls[i]=nil end
+fillCalls[1],fillCalls[2]=1,0
+end
 check(scans==1,'split refreshes the camera scan at most twice per second')
 camera:stop()
 check(table.concat(fillCalls,',')=='1,0,0','fill screen updates immediately despite scan throttling and restores on stop')

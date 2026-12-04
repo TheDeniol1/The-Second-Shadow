@@ -52,7 +52,7 @@ En algunas escenas el juego mueve a Six por su cuenta; P2 recupera el control al
 - **Multijugador → 2 → 2 · Compartida original.** Usa el comportamiento original que toma en cuenta a ambos jugadores.
 - **Multijugador → 2 → 3 · Dividida horizontal.** P1 arriba, P2 abajo, con seguimiento independiente y el audio anclado a la cámara de P1.
 - **Multijugador → 2 → 4 · Dividida vertical.** P1 a la izquierda, P2 a la derecha, con seguimiento independiente y el audio anclado a la cámara de P1.
-- **Multijugador → 2 → 5 · Llenar pantalla.** Quita las barras negras de cada vista en ambas orientaciones. Al desactivarlo se recupera el encuadre original. El modo de cámara y esta opción se guardan.
+- **Multijugador → 2 → 5 · Llenar pantalla.** Quita las barras negras de cada vista en ambas orientaciones. En la horizontal se conserva la altura original de la cámara y se ve más escena a los lados, sin zoom. Al desactivarlo se recupera el encuadre original. El modo de cámara y esta opción se guardan.
 
 En cámara compartida, una flecha señala a cualquiera que quede fuera del cuadro. Si la separación peligrosa está activa, una ausencia prolongada causa distorsión, interferencia y latidos, y puede reiniciar el checkpoint. El efecto se pausa en pantalla dividida.
 

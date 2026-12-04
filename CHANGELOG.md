@@ -1,3 +1,9 @@
+# Sin publicar
+
+## Cámara
+
+- **Llenar pantalla en dividida horizontal.** Ya no hace zoom ni deja fuera de cuadro lo que hay arriba y abajo. Cada vista conserva la altura original de la cámara y el espacio extra de los lados muestra más escena. La dividida vertical se queda igual.
+
 # v0.8.1 Alpha
 
 Parche sobre la v0.8.0 Alpha pública para que el mod sea más fácil de instalar y se sienta parte del juego. No trae las novedades de la v0.9, que siguen en preparación.
