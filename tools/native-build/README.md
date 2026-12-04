@@ -15,7 +15,7 @@ npm run test:subject
 | --- | --- | --- |
 | `ln2_native.c` | `ln2_native_29.dll` | Controles de P2, cámara dividida, mandos, teletransporte, escenas y Eventos de P2. |
 | `ln2_steam_icons.c` | `ln2_steam_icons.dll` | Lee de Steam los iconos de tus logros para la pestaña Logros. Solo lectura: no desbloquea nada. |
-| `ln2_online.c` | ninguna en esta versión | Adaptador del modo en línea, en desarrollo. No se compila ni se incluye en la v0.8.0 Alpha. |
+| `ln2_online.c` | ninguna en esta versión | Adaptador del modo en línea, en desarrollo. No se compila ni se incluye en la v0.9.0 Alpha. |
 
 La prueba nativa acepta la ruta del compilador en la variable TCC. `npm run test:subject` compila las funciones de Eventos de P2 con el compilador de C del sistema y marcos falsos. El compilador se obtiene por separado; no se redistribuye en el repositorio.
 

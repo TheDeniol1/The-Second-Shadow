@@ -172,20 +172,11 @@ function L:watchCars(s,keys,now,bases)
   if not car then
    car={key=key,actor=actor,parts={},at={},stillSince=now,name=api.name(actor)}
    self.cars[key]=car
-   local count=0
    for _,part in ipairs(api.parts(actor) or {})do
-    car.parts[api.key(part)]=part;count=count+1
+    car.parts[api.key(part)]=part
    end
-   api.log('Elevador: '..car.name..' encontrado con '..count..' piezas')
   end
   local inside={self:inside(car,s.first,keys[1]),self:inside(car,s.second,keys[2])}
-  for i=1,2 do
-   if inside[i]~=(car.inside and car.inside[i]) then
-    local base=bases and bases[i]
-    api.log('Elevador: P'..i..(inside[i] and ' dentro de ' or ' fuera de ')..car.name
-     ..' | suelo '..(base and api.name(base) or 'ninguno'))
-   end
-  end
   car.inside=inside
   local mover,best
   for partKey,part in pairs(car.parts)do
@@ -208,8 +199,6 @@ function L:watchCars(s,keys,now,bases)
    if not car.moving then
     local rested=now-car.stillSince>=L.still
     car.moving={since=now,rested=rested,shared=inside[1] and inside[2],part=mover}
-    api.log('Elevador: '..car.name..' empieza a moverse | P1 '..(inside[1] and 'dentro' or 'fuera')
-     ..' | P2 '..(inside[2] and 'dentro' or 'fuera')..' | parado '..string.format('%.1f',now-car.stillSince)..' s')
    end
    local m=car.moving
    local alone=inside[1]~=inside[2]

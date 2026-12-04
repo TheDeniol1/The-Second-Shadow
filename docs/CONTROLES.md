@@ -1,4 +1,4 @@
-# The Second Shadow · v0.8.2 Alpha
+# The Second Shadow · v0.9.0 Alpha
 
 Aquí tienes las teclas y opciones que puedes usar en **The Second Shadow**. Al activar el cooperativo empiezas con dos Monos. Te recomiendo cambiar a **Jugar como Six** desde el menú principal del juego: es la forma más fiel y, por ahora, la más estable de jugar el mod.
 

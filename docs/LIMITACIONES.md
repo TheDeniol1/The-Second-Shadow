@@ -8,6 +8,8 @@ Mi recomendación es jugar con **Jugar como Six** (**Multijugador → 4 → 5** 
 
 Fuera de los tramos que he probado puede haber fallos de cámara, escenas en las que P2 se quede quieto o bloqueos de progreso. Si te pasa, volver al último punto de control suele recuperar a los dos jugadores. La lista de fallos que ya conozco está en [pendientes](PENDIENTES.md).
 
+Con **Jugar como Six**, Six no usa armas: si P2 intenta golpear, la suelta. El apuntado y la cámara propia de P2 solo funcionan cuando P2 juega como Mono.
+
 El agarre en el aire, el impulso de compañero y los Eventos de P2 siguen siendo experimentales. Los puedes activar o desactivar en **Multijugador → 4**.
 
 ## Qué admite esta versión
