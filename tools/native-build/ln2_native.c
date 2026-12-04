@@ -91,11 +91,15 @@ static int bind_owner(lua_State *L){
  owner=values[0];player=values[1];pawn=values[2];primary=values[3];primary_pawn=values[4];
  game_thread=GetCurrentThreadId();checked(L);pushbool(L,1);return 1;
 }
+static int slide_ready;
 static int crouch(lua_State *L){
  checked(L);int valid=0;double value=tonum(L,1,&valid);
  if(!valid || !(value>=0.0 && value<=1.0))return luaerr(L,"Crouch amount must be between zero and one");
  typedef void (*Axis)(void*,float);
  ((Axis)(game+0xae0510))((void*)owner,(float)value);
+ /* Helios binds the crouch button twice: AxisSneak (crouch) and ActionSlide,
+  * an axis that writes /FlowControl:Slide. Sprint + slide axis is the slide. */
+ if(slide_ready)((Axis)(game+0xae0460))((void*)owner,(float)value);
  pushbool(L,1);return 1;
 }
 static int six_crouch(lua_State *L){
@@ -125,6 +129,8 @@ static int six_crouch(lua_State *L){
  const float amount=held ? 1.0f : 0.0f;
  typedef void (*SetFloat)(void*,const void*,const float*);
  ((SetFloat)(game+0x99ea90))((void*)board,game+0x3eb7ae0,&amount);
+ /* ActionSlide writes /FlowControl:Slide beside the crouch float. */
+ if(slide_ready)((SetFloat)(game+0x99ea90))((void*)board,game+0x3eb7b70,&amount);
  pushbool(L,1);return 1;
 }
 typedef void (*BlueprintNative)(void*,void*,void*);
@@ -1292,6 +1298,10 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  if(!identity(game,GAME_TIMESTAMP,GAME_IMAGE_SIZE))return luaerr(L,"Unsupported Little Nightmares II build");
  const unsigned char signature[]={0x40,0x53,0x48,0x83,0xec,0x40,0x0f,0x29,0x74,0x24,0x30};
  if(memcmp(game+0xae0510,signature,sizeof(signature))!=0)return luaerr(L,"Native crouch signature does not match");
+ /* The slide handler shares the crouch prologue. Without it P2 still crouches. */
+ const unsigned char slide_key[]={0x48,0x8d,0x15,0x88,0x76,0x3d,0x03};
+ slide_ready=memcmp(game+0xae0460,signature,sizeof(signature))==0
+  && memcmp(game+0xae04e1,slide_key,sizeof(slide_key))==0;
  newtable(L,0,27);
  field(L,"bind",bind_owner);field(L,"crouch",crouch);field(L,"use_item",use_item);
  field(L,"six_crouch",six_crouch);
