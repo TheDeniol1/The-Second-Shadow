@@ -1,5 +1,9 @@
 # Sin publicar
 
+## Controles
+
+- **P2 ya puede barrerse.** Corre y pulsa agacharse (**P** en el teclado, **LT** en el mando) para deslizarte como P1. Requiere la DLL nativa recompilada.
+
 ## Cámara
 
 - **Encuadre compartido** (Multijugador → 2 → 2) sustituye a «Compartida original». Enfoca a ambos jugadores: la cámara se desplaza con suavidad hacia el punto entre los dos y abre el encuadre si hace falta.

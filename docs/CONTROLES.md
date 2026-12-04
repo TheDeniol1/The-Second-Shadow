@@ -61,7 +61,7 @@ En cámara compartida, una flecha señala a cualquiera que quede fuera del cuadr
 
 Abre **Multijugador → 7** y pulsa **1** para dejar el mando a P1, **2** para dárselo a P2 o **3** para usar dos mandos. Suelta los botones para que se aplique el cambio. Con un solo mando, el otro jugador usa el teclado. Con dos, P1 usa el primer mando XInput y P2 otro conectado; si se desconecta uno, su jugador puede seguir con el teclado. Se admiten mandos presentados como mando Xbox mediante Steam Input. [Emulación de mandos de Steam Input](https://partner.steamgames.com/doc/features/steam_controller/steam_input_gamepad_emulation_bestpractices).
 
-En P2, el **stick izquierdo** mueve y escala, **A** salta, **RT** agarra, **LT** agacha, **X** corre, **Y** usa o lanza y **B** acciona la linterna o el control remoto. **LB** ofrece la mano. Si se desconecta el mando de P2, vuelve a sus teclas.
+En P2, el **stick izquierdo** mueve y escala, **A** salta, **RT** agarra, **LT** agacha, **X** corre, **Y** usa o lanza y **B** acciona la linterna o el control remoto. **LB** ofrece la mano. Corre y pulsa agacharse para barrerte, igual que P1. Si se desconecta el mando de P2, vuelve a sus teclas.
 
 ### Llamar al compañero
 
