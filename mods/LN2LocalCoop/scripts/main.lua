@@ -1393,7 +1393,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  cinematicTrace:update(now,playing and playable and finalBridge:watchEnding(pc.Pawn))
  tpNative:update(now)
  state.tp.notice=teleport.notice
- state.rescueNotice=ledgeRescue:noticeText() or lift:noticeText()
+ state.rescueNotice=ledgeRescue:noticeText() or lift:noticeText() or sixControl:noticeText()
  local split=not cameraBlocked and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) and state.enabled and spawn.phase=='active' and not spawn.pending and not death.pending
   and pc and world(pc,driver.pc) and world(pc.Pawn,driver.pawn) and same(driver.pc.Pawn,driver.pawn)
   and live(pc.PlayerCameraManager) and live(driver.pc.PlayerCameraManager)
