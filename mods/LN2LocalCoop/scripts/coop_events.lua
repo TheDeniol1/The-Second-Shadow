@@ -140,6 +140,22 @@ function E:frameRule(clock)
  end
  self.frameTotal=total
 end
+-- Components with their own script (a weapon's audio, which reads the player's
+-- speed for the drag sound) ask for the player from their own frame, so they
+-- are routed with the object they belong to.
+local scriptParts={'BP_WeaponAudio'}
+function E:routeParts(actor)
+ local api=self.api
+ local routed={}
+ for _,name in ipairs(scriptParts) do
+  local ok,part=pcall(function()return actor[name]end)
+  if ok and api.live(part) then
+   local address=part:GetAddress()
+   if api.native:routeActor(address,true) then routed[#routed+1]=address end
+  end
+ end
+ return routed
+end
 function E:interact(now,hit,clock)
  if not self.enabled then return end
  local api=self.api
@@ -165,10 +181,13 @@ function E:interact(now,hit,clock)
  if self.actor==address then return end
  -- Only this object's route: lock routes stay in place.
  if self.actor then api.native:routeActor(self.actor,false) end
- self.actor=nil
+ for _,part in ipairs(self.parts or {}) do api.native:routeActor(part,false) end
+ self.actor,self.parts=nil,nil
  if address and api.native:routeActor(address,true) then
   self.actor=address
-  api.log('Eventos P2: consultas de '..target:GetFullName()..' dirigidas a P2')
+  self.parts=self:routeParts(target)
+  api.log('Eventos P2: consultas de '..target:GetFullName()..' dirigidas a P2'
+   ..(#self.parts>0 and (' (y '..#self.parts..' componentes)') or ''))
  end
 end
 function E:setEnabled(on)
@@ -178,7 +197,7 @@ function E:setEnabled(on)
   if self.enabled and self.api.native.routeFrames then self.frameBase=self.api.native:routeFrames(true) end
  else
   self.enabled=false
-  self.actor=nil
+  self.actor,self.parts=nil,nil
   self.lockHeld,self.lockBase,self.lockReads=nil,nil,nil
   if self.api.native.routeFrames then self.api.native:routeFrames(false) end
   self.frameBase,self.frameLogged,self.frameAt=nil,nil,nil

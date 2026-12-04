@@ -82,12 +82,18 @@ grab(second,pickup,pickupComponent);e:interact()
 assert(not routed(),'a pickup interface alone does not establish ownership')
 holder=second;e:interact()
 assert(routes[43] and not routes[903],'redirect the owning actor rather than the pickup component')
+local audio=object(904)
+box.BP_WeaponAudio=audio
+holder=first;e:interact()
+holder=second;e:interact()
+assert(routes[43] and routes[904],'a held weapon routes its audio component with it')
 box.room={}
 e:interact()
 assert(not routed(),'a streamed object from a different world does not keep the route')
 box.room=room;e:interact()
 second.anim.mCurrentlyActiveGrabInterface=nil;e:interact()
-assert(not routed() and not e.actor,'release removes the route')
+assert(not routed() and not e.actor and not routes[904],'release removes the route and its components')
+box.BP_WeaponAudio=nil
 
 local at={X=-493,Y=994,Z=28220}
 second.K2_GetActorLocation=function()return at end
