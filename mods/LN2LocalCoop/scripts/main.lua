@@ -553,11 +553,22 @@ local lift=Lift.new({log=log,
   local now=os.clock()
   if not elevatorCache or now>=elevatorCache.at then
    local list,pc={},p1()
+   local seen={}
+   local function add(actor)
+    if pc and world(actor,pc)and not seen[actor:GetAddress()]then
+     seen[actor:GetAddress()]=true;list[#list+1]=actor
+    end
+   end
    for _,class in ipairs({'PP_ElevatorSimple_C','PP_Elevator_C'})do
     local ok,found=pcall(FindAllOf,class)
-    for _,actor in ipairs(ok and found or {})do
-     if pc and world(actor,pc)then list[#list+1]=actor end
-    end
+    if ok and type(found)=='table' then for _,actor in pairs(found)do add(actor)end end
+   end
+   -- Known elevators, in case the class lookup misses a streamed sublevel.
+   for _,path in ipairs({
+    '/Game/Levels/School/SubLevels/LVL_2_150_ClassroomElevator.LVL_2_150_ClassroomElevator:PersistentLevel.PP_ElevatorSimple3_0',
+   })do
+    local ok,actor=pcall(StaticFindObject,path)
+    if ok and live(actor)then add(actor)end
    end
    elevatorCache={at=now+2,list=list}
   end
@@ -580,8 +591,9 @@ local lift=Lift.new({log=log,
  end,
  bounds=function(actor)
   local origin,extent={},{}
-  local ok=pcall(function()actor:GetActorBounds(false,origin,extent,false)end)
-  if not ok then actor:GetActorBounds(false,origin,extent)end
+  -- Only colliding parts: trigger boxes and the shaft would make it too big.
+  local ok=pcall(function()actor:GetActorBounds(true,origin,extent,false)end)
+  if not ok then actor:GetActorBounds(true,origin,extent)end
   if origin.X and extent.X then
    return {origin={X=origin.X,Y=origin.Y,Z=origin.Z},extent={X=extent.X,Y=extent.Y,Z=extent.Z}}
   end
