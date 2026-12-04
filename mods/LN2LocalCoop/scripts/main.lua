@@ -45,6 +45,7 @@ local FinalBridge=require('final_bridge')
 local Finale=require('finale_scene')
 local FinaleNative=require('finale_native')
 local SecretEnding=require('secret_ending')
+local Lift=require('coop_lift')
 local ledgeRescue,primaryRecovery
 local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=false}
 local function log(s) print('[LN2LocalCoop] '..s..'\n') end
@@ -504,6 +505,55 @@ local bullyHead=BullyHead.new({live=live,same=same,world=world,native=native,log
   if not ok then log('Cabeza de P2: mascara en modo Six: '..tostring(err)) end
  end})
 local bullyRules=BullyRules.new({live=live,same=same,world=world,native=native,log=log})
+local pawnClass
+local lift=Lift.new({log=log,
+ base=function(p)
+  local ok,b=pcall(function()return p:GetMovementBase()end)
+  if ok and live(b)then return b end
+ end,
+ key=function(c)return c:GetAddress()end,
+ at=function(o)
+  if not live(o)then return nil end
+  if o.K2_GetComponentLocation then return o:K2_GetComponentLocation()end
+  return o:K2_GetActorLocation()
+ end,
+ physics=function(c)
+  local ok,on=pcall(function()return c:IsSimulatingPhysics(FName('None'))end)
+  return ok and on==true
+ end,
+ pawnFloor=function(c)
+  pawnClass=live(pawnClass)and pawnClass or StaticFindObject('/Script/Engine.Pawn')
+  local owner=c:GetOwner()
+  return not live(owner)or (live(pawnClass)and owner:IsA(pawnClass))
+ end,
+ name=function(c)
+  local owner=live(c)and c:GetOwner()
+  return live(owner)and owner:GetFullName()or (live(c)and c:GetFullName()or '-')
+ end,
+ -- The floor's actor and the actors it hangs from stop ticking their timelines.
+ freeze=function(c)
+  local list,actor={},c:GetOwner()
+  while live(actor)and #list<4 do
+   list[#list+1]={actor=actor,dilation=actor.CustomTimeDilation}
+   actor.CustomTimeDilation=0
+   actor=actor:GetAttachParentActor()
+  end
+  return #list>0 and list or nil
+ end,
+ unfreeze=function(list)
+  for _,entry in ipairs(list or {})do
+   if live(entry.actor)then entry.actor.CustomTimeDilation=entry.dilation or 1 end
+  end
+ end,
+ sequences=function()return cinematicTrace.sequences end,
+ pause=function(actor)
+  local player=live(actor)and actor.SequencePlayer
+  if live(player)and player:IsPlaying()then player:Pause();return true end
+ end,
+ resume=function(actor)
+  local player=live(actor)and actor.SequencePlayer
+  if live(player)and player:IsPaused()then player:Play()end
+ end})
 cinematics=Cinematics.new(cinematicNative:api())
 cinematicNative:install()
 local finaleNative=FinaleNative.new({UE=UE,p1=p1,live=live,same=same,world=world,driver=driver,log=log,
@@ -599,6 +649,7 @@ local function disable(reason)
  storyItems:reset()
  bullyHead:reset()
  bullyRules:reset()
+ lift:reset('co-op desactivado')
  musicBox:reset()
   towerAxe:reset()
  television:reset()
@@ -1266,6 +1317,10 @@ LoopInGameThreadWithDelay(16,safe(function()
   bullyHead:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
   bullyRules:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
  else bullyRules:reset() end
+ local liftOk,liftError=pcall(lift.update,lift,storyPair and playing and not ending and not musicBoxLocked
+  and {now=now,first=pc.Pawn,second=nativeSix or driver.pawn,paused=eventsPaused} or nil)
+ if not liftOk and lift.error~=tostring(liftError)then log('Elevador: '..tostring(liftError))end
+ lift.error=not liftOk and tostring(liftError)or nil
  subjects:setEnabled(eventPair and playing and state.eventRedirect,now)
  if subjects.enabled then
   local held=function(pawn)
@@ -1293,7 +1348,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  cinematicTrace:update(now,playing and playable and finalBridge:watchEnding(pc.Pawn))
  tpNative:update(now)
  state.tp.notice=teleport.notice
- state.rescueNotice=ledgeRescue:noticeText()
+ state.rescueNotice=ledgeRescue:noticeText() or lift:noticeText()
  local split=not cameraBlocked and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) and state.enabled and spawn.phase=='active' and not spawn.pending and not death.pending
   and pc and world(pc,driver.pc) and world(pc.Pawn,driver.pawn) and same(driver.pc.Pawn,driver.pawn)
   and live(pc.PlayerCameraManager) and live(driver.pc.PlayerCameraManager)
