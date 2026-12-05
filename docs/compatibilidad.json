@@ -22,7 +22,7 @@
   "default_preferences": "configuracion/preferences-default.ini",
   "native_adapter": {
     "file": "ln2_native_29.dll",
-    "sha256": "492a4aa057b97be5e91d6c863f33ca3d4e8e7ca57bdc7d6f18842017f88fe398"
+    "sha256": "3a8f8f1157a421e2aa354d97168ed5b1421de8467ba5b6fe204dc4d7129f93c9"
   },
   "mod_version": "0.9.0-alpha",
   "steam_icons_adapter": {

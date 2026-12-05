@@ -22,6 +22,10 @@ Si ya tienes SplitScreenMod instalado, déjalo desactivado cuando uses The Secon
 - [Fengari](https://github.com/fengari-lua/fengari): pruebas automatizadas de Lua. Copyright de Benoit Giannangeli, Daurnimator y Lua.org/PUC-Rio, según el [aviso MIT original](licenses/Fengari-MIT.txt). Dependencia de desarrollo; no forma parte del ZIP para jugar.
 - [Tiny C Compiler](https://bellard.org/tcc/): herramienta de compilación del adaptador nativo. No se distribuye el compilador en este proyecto.
 
+## Sonido
+
+- **Latido de separación** (`latido.wav`): "Heartbeat 01", efecto de sonido de **BRVHRTZ** en [Pixabay](https://pixabay.com/), bajo la [Licencia de contenido de Pixabay](https://pixabay.com/service/license-summary/). Convertido a mono y recortado para repetirse en bucle. Esta licencia no es MIT: el audio se incluye solo como parte del mod y no puede redistribuirse por separado.
+
 ## Juego original
 
 **Little Nightmares II**, desarrollado por **Tarsier Studios** y publicado por **Bandai Namco Entertainment**. Los personajes, nombres, marcas y recursos del juego pertenecen a sus respectivos titulares. [Página oficial del juego](https://en.bandainamcoent.eu/little-nightmares/little-nightmares-ii).
@@ -30,4 +34,4 @@ The Second Shadow es un proyecto de fans no oficial, sin afiliación ni respaldo
 
 ## Alcance de la licencia
 
-Publico el código propio y la documentación de The Second Shadow bajo [MIT](LICENSE), copyright 2026 TheDalex. Los componentes de terceros conservan sus propios avisos y licencias. Esta licencia no concede derechos sobre Little Nightmares II, sus recursos ni sus marcas.
+Publico el código propio y la documentación de The Second Shadow bajo [MIT](LICENSE), copyright 2026 TheDalex. Los componentes de terceros, incluido el audio de `latido.wav`, conservan sus propios avisos y licencias. Esta licencia no concede derechos sobre Little Nightmares II, sus recursos ni sus marcas.
