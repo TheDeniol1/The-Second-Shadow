@@ -555,6 +555,14 @@ do
  st.language='es';st.separationCountdown='restart:2';Menu.countdown(hud,1366,768,st)
  check(drawn=='Volviendo al punto de control en 2…','checkpoint countdown in Spanish')
 end
+do
+ local FX=require('separation_fx').new(function()return true end,rawequal,function()end)
+ local r0,s0=FX:heartbeatLevel(8);local r1=FX:heartbeatLevel(13)
+ check(math.abs(r0-.35)<1e-6 and math.abs(r1-1)<1e-6 and s0==.5,'default heartbeat ramps over the classic 8 to 13 seconds')
+ FX.limit=10;local a=FX:heartbeatLevel(5);local b=FX:heartbeatLevel(10)
+ check(math.abs(a-.35)<1e-6 and math.abs(b-1)<1e-6,'heartbeat ramp follows the chosen tolerance')
+ FX.limit=3;check(math.abs(FX:heartbeatLevel(1.5)-.675)<1e-6,'short tolerance ramps across the whole warning')
+end
 print('PASS: player distance modes, tolerance range, countdown and regroup retry.')
 local Spawn=require('coop_spawn')
 local spawned,slept,woke,cleaned,hidden,placed,completed,cancelled=0,0,0,0,false,0,0,0

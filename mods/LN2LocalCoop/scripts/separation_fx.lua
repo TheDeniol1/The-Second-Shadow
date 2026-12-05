@@ -90,7 +90,10 @@ end
 -- The game's own Wwise heartbeat loop, posted on Mono's emitter so it follows
 -- the effects volume and the pause menu. The rate rises with the warning.
 function FX:heartbeatLevel(elapsed)
- local t=math.max(0,math.min(1,((elapsed or 0)-8)/5))
+ -- El aviso ocupa los últimos 5 s de la tolerancia (o toda, si es más corta).
+ local limit=self.limit or 13
+ local start=math.max(0,limit-5)
+ local t=math.max(0,math.min(1,((elapsed or 0)-start)/math.max(.001,limit-start)))
  return .35+.65*t,.5+.5*t
 end
 
@@ -156,6 +159,7 @@ end
 -- limit: segundos de tolerancia; la tensión final llega dos segundos y medio antes.
 function FX:warningFor(pc,elapsed,limit)
  if not elapsed then self:stopWarning();return end
+ self.limit=limit
  if not self.warning then
   self.warning=true
   self.electricAt=self:playHeartbeat(pc,elapsed) and elapsed+1 or elapsed
