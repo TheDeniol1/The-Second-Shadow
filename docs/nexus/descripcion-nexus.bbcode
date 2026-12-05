@@ -1,51 +1,520 @@
 [center][size=6][b]The Second Shadow[/b][/size]
-[size=4]Local co-op for Little Nightmares II · play as Mono and Six[/size]
-[i]v0.9.0 Alpha · Windows x64 · original Steam edition · open source (MIT)[/i][/center]
+[size=4]Local co-op for Little Nightmares II · play the whole adventure as Mono and Six[/size]
 
-[size=4][b]Play the whole adventure with a friend[/b][/size]
-Two players, one PC. Player 2 can be a second Mono or take control of the [b]Six from the story[/b], with her own outfit, animations and cutscenes. When the story separates them, P2 keeps playing as [b]Dark Six[/b] until she returns.
+[i]v0.9.0 Alpha · Windows x64 · original Steam edition · UE4SS included · open source (MIT)[/i]
 
-[size=4][b]Features[/b][/size]
+[size=3][b]Unzip, drag one folder, play.[/b][/size]
+[/center]
+
+[line]
+
+[size=5][b]What is this?[/b][/size]
+Little Nightmares II was always about two kids escaping together, but only one of them was ever yours. [b]The Second Shadow[/b] adds a [b]second local player[/b] to the original game: two people, one PC, the full campaign.
+
+Player 2 can be a [b]second Mono[/b] with their own hat, or take control of the [b]Six from the story[/b], with her own outfit, animations and cutscenes. When the story separates the two, P2 keeps playing as [b]Dark Six[/b] until she returns. The mod plugs into the game itself: everything lives behind a [b]Multiplayer[/b] button in the game's own main menu and pause menu, it looks and feels like the original menus, and it works with keyboard, mouse and gamepad.
+
+[line]
+
+[size=5][b]What's new in 0.9.0[/b][/size]
 [list]
-[*][b]Play as Six[/b] (recommended) or as two Monos with hats.
-[*][b]Offer a hand[/b]: grab your partner from a ledge or mid-air and pull them up.
-[*][b]Partner boost[/b]: crouch and launch your partner to higher ledges.
-[*][b]P2 events[/b]: P2 opens padlocks, pulls levers, wears their own bully head, squeezes through narrow gaps.
-[*][b]P2 in the story[/b]: TV intro, Hunter, raft, Pale City TVs, music box, final bridge; own flashlight in the Hospital and own remote in the Pale City.
-[*][b]Cameras[/b]: stable shared, shared framing for both players, or horizontal / vertical [b]split screen[/b], with fill-screen and original-framing options.
-[*][b]A weapon for each player[/b]: every axe, hammer or pipe the game leaves on the floor gets a copy, so both players can fight.
-[*][b]Elevators wait for both players[/b] before they start.
-[*]Shared keyboard, keyboard + gamepad, or [b]two gamepads[/b]. P2 keys [b]and P2 gamepad buttons[/b] can be rebound (Multiplayer → 5).
-[*][b]P2 aims and looks around[/b] with the right stick or the numpad: own camera in split screen and flashlight aiming (when P2 plays as Mono).
-[*][b]P2 can slide[/b] like P1.
-[*]Shout to call your partner, off-screen arrow, teleport with a TV effect, shared checkpoints.
-[*][b]Player distance[/b] (Multiplayer → 8): if someone stays off-screen too long, regroup P2 next to P1 or go back to the checkpoint, with adjustable tolerance and an on-screen countdown.
-[*][b]Play online[/b] with a friend through Steam Remote Play Together, using a free Steam app as launcher (only the host needs the game and the mod). Guide on GitHub.
-[*][b]Achievements[/b]: 15 of the mod's own to earn in co-op, some hidden, next to your Steam achievements (Multiplayer → 9).
-[*]In-game menu in [b]English and Spanish[/b]; settings saved between sessions.
-[*]Everything is in a [b]Multiplayer[/b] button in the game's own main and pause menus.
+[*][b]15 achievements of the mod's own[/b], earned in co-op, some of them hidden until you unlock them. Open them in [b]Multiplayer → 9[/b], next to your Steam achievements (shown read-only: the mod never unlocks Steam achievements). Long runs (no deaths, no teleport, against the clock) are saved, so you can quit and continue later.
+[*][b]A weapon for each player.[/b] Every axe, hammer, pipe or stick the game leaves on the floor now has a twin next to it, so both players can pick one up and fight. A used or broken copy returns at the next checkpoint. The axes that are part of the Tower's own scenes stay unique.
+[*][b]Weapons and the Tower fight:[/b] if only P2 carries a weapon, the monster Six goes after P2. A weapon's sound (also when dragging it) comes from whoever carries it.
+[*][b]Playing as Six:[/b] the story's Six does not fight. If P2 tries to swing a weapon, she drops it.
+[*][b]Elevators wait for both players.[/b] If a lift starts with only one player aboard, it holds with a "Waiting for the other player" notice and moves on as soon as the second one steps in. Doors that slide sideways, rafts and physics objects are left alone.
+[*][b]New "Player distance" submenu (Multiplayer → 8)[/b], replacing the old dangerous separation:
+[list]
+[*][b]On separation:[/b] Off, Restart at checkpoint, or Regroup (brings P2 right next to P1).
+[*][b]Tolerance:[/b] how many seconds someone can stay off-screen before it acts, from 3 to 30 (10 by default).
+[*][b]On-screen notice:[/b] a centered countdown ("Regrouping in 3…").
+[*][b]TV effect:[/b] static and TV sound when regrouping.
+[/list]
+[*][b]New separation heartbeat:[/b] a low, muffled, recorded heartbeat that is much easier to hear and loops while the warning lasts.
+[*][b]P2 gamepad remapping.[/b] Multiplayer → 5 now shows P2's keys or P2's gamepad buttons, depending on what P2 uses, and every gamepad action can be rebound. P2 can even navigate that page with their own gamepad.
+[*][b]P2 aims and looks around[/b] with the right stick or the numpad ([b]Num 8 4 5 6[/b]): own camera in split screen and flashlight aiming, just like P1 in the original game (when P2 plays as Mono).
+[*][b]P2 can slide:[/b] run and crouch.
+[*][b]New "Shared framing" camera[/b] that keeps both players in frame, moving smoothly to the point between them and widening the shot when needed.
+[*][b]"Original framing"[/b] is now a simple Yes/No switch that leaves the game's camera untouched.
+[*][b]Smoother stable shared camera[/b] (it starts opening earlier and follows a soft curve), and [b]fill screen in horizontal split no longer zooms in[/b]: each view keeps the original camera height and shows more of the scene at the sides.
 [/list]
 
-[size=4][b]Requirements[/b][/size]
+[line]
+
+[size=5][b]Features[/b][/size]
+
+[size=4][b]Two ways to play[/b][/size]
 [list]
-[*]Little Nightmares II, [b]original Steam edition[/b] (Enhanced Edition not yet supported).
-[*]Nothing else: UE4SS is included.
+[*][b]Play as Six[/b] (recommended): P2 takes over the story's Six when she is with Mono. Her clothes switch on their own between her first outfit, the yellow raincoat and Dark Six. In a few scenes the game moves Six by itself and P2 gets control back when it ends. This is the most faithful way to play and, for now, the most stable.
+[*][b]Two Monos:[/b] P2 is a second Mono with their own hat, picked in the game's own hat screen (Multiplayer → 3). By default P2's hat follows P1's.
 [/list]
 
-[size=4][b]Installation[/b][/size]
+[size=4][b]Cooperative actions[/b][/size]
+[list]
+[*][b]Offer a hand:[/b] from solid ground, press once and reach out. If your partner is hanging from a ledge or falling in front of you, you grab them and pull them up. They don't need to press anything. If P2 hangs from a ledge, P2's shout shows "P2 needs help" so P1 knows to reach out.
+[*][b]Partner boost:[/b] crouch in position and your partner climbs on and gets launched to a higher ledge (enable it in Multiplayer → 4 → 3).
+[*][b]Call your partner:[/b] P1 uses the game's own shout and P2 has their own shout key. In shared camera the one who shouts is marked even when off-screen; in split screen the notice appears in the partner's view.
+[*][b]Teleport:[/b] bring P2 to P1 or P1 to P2, with an optional TV static effect. The mod blocks it during loads, cutscenes, incompatible actions or when there is no room.
+[*][b]Shared checkpoints:[/b] if either player dies, both go back to the last checkpoint and P2 returns with their settings.
+[/list]
+
+[size=4][b]The game reacts to P2[/b][/size]
+With [b]P2 events[/b] on (default, Multiplayer → 4 → 4):
+[list]
+[*]P2 opens padlocks with a key and pulls levers.
+[*]P2 picks up, wears and keeps their own bully head in the School, and squeezes through the narrow gaps that break it without breaking P1's.
+[*]Zone events start when P2 is the one who walks in first.
+[/list]
+
+[size=4][b]P2 in the story[/b][/size]
+P2 appears through the Wilderness TV if co-op is on before starting a new game, and takes part in the scene under the table, shooting the Hunter from the shed, the raft, the Pale City TV crossings (either player can go in first), the Tower's music box and the final bridge. P2 gets their own flashlight in the Hospital and their own remote in the Pale City. In the swamp, both players have to crouch under cover so the Hunter does not spot them.
+
+[size=4][b]Cameras (Multiplayer → 2)[/b][/size]
+[list]
+[*][b]Stable shared:[/b] follows P1 and gradually opens the shot (up to 80°) to make room for both.
+[*][b]Shared framing:[/b] centers on both players and widens when needed.
+[*][b]Horizontal split screen:[/b] P1 on top, P2 at the bottom, each with independent tracking.
+[*][b]Vertical split screen:[/b] P1 on the left, P2 on the right.
+[*][b]Fill screen:[/b] removes the black bars in both split orientations without zooming.
+[*][b]Original framing (Yes/No):[/b] keeps the game's camera exactly as it is.
+[*]In shared camera, an [b]arrow points to whoever is off-screen[/b].
+[/list]
+
+[size=4][b]Everything else[/b][/size]
+[list]
+[*][b]Shared keyboard, keyboard + gamepad, or two gamepads.[/b] Gamepads presented as an Xbox controller through Steam Input also work.
+[*][b]Fully rebindable P2 controls[/b] (keyboard and gamepad), plus rebindable teleport keys.
+[*][b]15 co-op achievements[/b] with on-screen unlock notices.
+[*]In-game menu and notices in [b]English and Spanish[/b] (Multiplayer → 4 → 6).
+[*]Co-op is on by default: P2 appears as soon as you start or load a game. [b]F7[/b] adds or removes P2 at any time.
+[*]All settings are saved between sessions and kept when you update.
+[*][b]Play online[/b] with a friend through [b]Steam Remote Play Together[/b], using any free Steam app with Remote Play Together as a launcher. Only the host needs the game and the mod. Step-by-step guide on GitHub.
+[/list]
+
+[line]
+
+[size=5][b]Controls[/b][/size]
+The mod's menus work like the game's: [b]arrow keys[/b] or [b]D-pad[/b] to move, [b]Enter[/b] or [b]A[/b] to confirm, and the mouse also works. Numbers act as shortcuts. [b]Esc[/b] or [b]B[/b] goes back to the game menu, [b]Backspace[/b] goes back to the first Multiplayer page.
+
+[size=4][b]Player 1[/b][/size]
+P1 uses [b]the game's normal controls[/b] (keyboard/mouse or gamepad), plus:
+[list]
+[*][b]F1[/b] · Offer a hand
+[*][b]F3[/b] · Partner boost (crouch in position)
+[*][b]F9[/b] · Teleport P2 to P1
+[*][b]F10[/b] · Teleport P1 to P2
+[*][b]F7[/b] · Add or remove P2
+[*]Shout: the game's own call button
+[/list]
+
+[size=4][b]Player 2 · keyboard (defaults)[/b][/size]
+[list]
+[*][b]I J K L[/b] · Move and climb (I forward/up, K back/down, J left, L right)
+[*][b]U[/b] · Jump
+[*][b]O[/b] · Grab
+[*][b]P[/b] · Crouch
+[*][b]Right Shift[/b] · Run
+[*][b]H[/b] · Use / throw an object
+[*][b]Y[/b] · Flashlight / remote
+[*][b]Num 8 · Num 4 · Num 5 · Num 6[/b] · Aim the flashlight and move P2's camera (up, left, down, right)
+[*][b]M[/b] · Shout / call your partner
+[*][b]F4[/b] · Partner boost
+[*][b]F2[/b] · Offer a hand
+[*]Slide: run and press crouch ([b]Right Shift[/b] + [b]P[/b])
+[/list]
+Every key above, except Offer a hand, can be changed in [b]Multiplayer → 5 · Player 2 controls[/b]: select the action, press Enter, then press the new key. Esc cancels.
+
+[size=4][b]Player 2 · gamepad (defaults)[/b][/size]
+[list]
+[*][b]Left stick[/b] · Move and climb
+[*][b]Right stick[/b] · Aim the flashlight and, in split screen, move P2's own camera
+[*][b]A[/b] · Jump
+[*][b]RT[/b] · Grab
+[*][b]LT[/b] · Crouch
+[*][b]X[/b] · Run
+[*][b]Y[/b] · Use / throw an object
+[*][b]B[/b] · Flashlight / remote
+[*][b]D-pad up[/b] · Shout / call your partner
+[*][b]LB[/b] · Offer a hand
+[*]Slide: run and press crouch ([b]X[/b] + [b]LT[/b])
+[/list]
+
+[size=4][b]Remapping P2's gamepad (Multiplayer → 5)[/b][/size]
+[list]
+[*]If P2 has a gamepad assigned (Multiplayer → 7), the page shows P2's [b]buttons[/b]; otherwise it shows P2's [b]keys[/b]. The right side of the option says whether P2 uses Gamepad or Keyboard.
+[*]Select an action, press [b]Enter[/b] (or [b]A[/b] on P2's gamepad), then press the new button on P2's gamepad.
+[*]P2 can browse the list with their own D-pad: [b]A[/b] changes the selected action, [b]B[/b] goes back. [b]Esc[/b] or [b]Start[/b] cancels a change.
+[*]If the button already had another action, the two are [b]swapped[/b], so no action is ever left without a button.
+[*]Assignable buttons: A, B, X, Y, LB, RB, LT, RT, the four D-pad directions, L3, R3 and Back. Start is reserved for cancelling.
+[*][b]Reset buttons[/b] (last row) restores the default layout.
+[*]Only P2's gamepad changes: P1 keeps the game's own buttons. The left stick always moves P2.
+[/list]
+
+[size=4][b]P2 aiming and camera[/b][/size]
+[list]
+[*][b]Split screen:[/b] the right stick or the aim keys move P2's own view and, if P2 carries the flashlight, aim it.
+[*][b]Shared camera:[/b] they only aim the flashlight. The camera keeps following P1.
+[*]Only when P2 plays as Mono. With Play as Six, the right stick and the aim keys do nothing.
+[/list]
+
+[size=4][b]Gamepads (Multiplayer → 7)[/b][/size]
+[list]
+[*][b]1[/b] · Gamepad for P1 (P2 uses the keyboard)
+[*][b]2[/b] · Gamepad for P2 (P1 uses the keyboard)
+[*][b]3[/b] · Two gamepads: P1 uses the first XInput gamepad, P2 another one
+[/list]
+Release the buttons for the change to apply. If a gamepad disconnects, its player can carry on with the keyboard.
+
+[size=4][b]Teleport (Multiplayer → 6)[/b][/size]
+[b]F9[/b] brings P2 to P1 and [b]F10[/b] brings P1 to P2. Both keys can be changed there, and the TV static effect can be turned on or off.
+
+[line]
+
+[size=5][b]The Multiplayer menu[/b][/size]
+[list]
+[*][b]1 · Play[/b] · [b]Local[/b] adds or removes P2. [b]Online[/b] shows as "In development".
+[*][b]2 · Camera[/b] · Stable shared, Shared framing, Horizontal split, Vertical split, Fill screen, Original framing.
+[*][b]3 · P2 hat[/b] · Pick P2's hat in the game's own hat screen. P1 keeps theirs.
+[*][b]4 · Extras[/b] · 1 status indicator, 2 mid-air grab when offering a hand, 3 partner boost, 4 P2 events, 5 Play as Six (main menu only, before loading), 6 language.
+[*][b]5 · Player 2 controls[/b] · Rebind P2's keys or gamepad buttons.
+[*][b]6 · Teleport[/b] · Rebind F9 / F10 and toggle the TV effect.
+[*][b]7 · Gamepads[/b] · Gamepad for P1, for P2, or one each.
+[*][b]8 · Player distance[/b] · On separation (Off / Restart at checkpoint / Regroup), Tolerance 3–30 s ([b]Left[/b] / [b]Right[/b] or the D-pad to adjust), On-screen notice, TV effect.
+[*][b]9 · Achievements[/b] · Your Steam achievements (read-only) and the mod's 15. [b]Q[/b] / [b]E[/b] or [b]LB[/b] / [b]RB[/b] switch tabs.
+[/list]
+
+[size=4][b]Default settings[/b][/size]
+[list]
+[*]Camera: Stable shared, no fill screen
+[*]Language: Spanish (switch to English in Multiplayer → 4 → 6)
+[*]Gamepad: assigned to P1
+[*]Teleport: F9 and F10, with TV effect
+[*]Player distance: Off (tolerance 10 s, on-screen notice and TV effect on)
+[*]Mid-air grab: on · Partner boost: off · P2 events: on
+[*]P2: two Monos, hat following P1's
+[/list]
+These apply only the first time. After that, everything you change is saved, and updates keep your preferences.
+
+[line]
+
+[size=5][b]Requirements[/b][/size]
+[list]
+[*][b]Little Nightmares II, original Steam edition[/b], Windows x64.
+[*]The [b]Enhanced Edition[/b] and other editions are not supported yet.
+[*]Nothing else: [b]UE4SS is already included[/b] in the ZIP.
+[/list]
+
+[size=5][b]Installation[/b][/size]
 [list=1]
-[*]In Steam: right-click Little Nightmares II > Manage > Browse local files.
-[*]Open the ZIP and drag the [b]Helios[/b] folder into that window. Choose "Replace" if asked.
-[*]Start the game. Open [b]Multiplayer[/b] in the main menu. For Play as Six: Multiplayer → 4 → 5 from the main menu.
+[*]Close Little Nightmares II.
+[*]Download the main file and open the ZIP.
+[*]In Steam: right-click [b]Little Nightmares II → Manage → Browse local files[/b]. The game folder opens (the one with [b]Engine[/b] and [b]Helios[/b]).
+[*]Drag the [b]Helios[/b] folder from the ZIP into that window. If Windows asks, choose [b]Replace the files in the destination[/b].
+[*]Start the game from Steam as usual. A [b]Multiplayer[/b] button appears in the main and pause menus.
+[*]Recommended: for Play as Six, open [b]Multiplayer → 4 → 5[/b] from the main menu before loading or starting a game.
 [/list]
-Updating works the same way and keeps your settings. Remove other co-op mods (another dwmapi.dll, xinput1_3.dll or ue4ss folder) first.
+[b]Updating[/b] works the same way: drag the new Helios folder over the old one. The ZIP does not include your preferences.ini, so your settings are kept.
 
-[size=4][b]Status[/b][/size]
-This is an [b]alpha[/b]. The Wilderness is fully tested in co-op, the School start is tested; the rest of the campaign is being tested and may have camera issues or progress blockers. Reloading the last checkpoint usually recovers both players. P2 aiming and camera work only when P2 plays as Mono. The story's Six does not use weapons. Online mode is in development; meanwhile you can use Remote Play Together.
+[b]Other mods:[/b] before installing, remove other co-op or split-screen mods from [i]Helios\Binaries\Win64[/i] (for example another [i]dwmapi.dll[/i], an [i]xinput1_3.dll[/i] or another mod's [i]ue4ss[/i] folder). If you used SplitScreenMod, leave it disabled: The Second Shadow has its own split screen.
 
-[size=4][b]Source, bug reports and changelog[/b][/size]
-GitHub: https://github.com/TheDeniol1/The-Second-Shadow
-Please report chapter/checkpoint, what each player was doing, Six or two Monos, camera and controls. English or Spanish is fine.
+[size=5][b]Uninstall[/b][/size]
+With the game closed, open the game folder (Steam → Manage → Browse local files) and delete:
+[list]
+[*][i]Helios\Binaries\Win64\dwmapi.dll[/i]
+[*]The [i]Helios\Binaries\Win64\ue4ss[/i] folder
+[*][i]Helios\Content\Paks\~mods\Helios-WindowsNoEditor_TheSecondShadow.pak[/i]
+[*][i]Helios\Content\Paks\~mods\Helios-WindowsNoEditor_TheSecondShadow.sig[/i]
+[/list]
+If you use other UE4SS mods, delete only [i]ue4ss\Mods\LN2LocalCoop[/i] and remove its line from [i]ue4ss\Mods\mods.txt[/i] (keep dwmapi.dll and the ue4ss folder), and still delete the two TheSecondShadow files from [i]~mods[/i]. If needed, Steam → Properties → Installed Files → [b]Verify integrity of game files[/b] restores a clean install.
 
-[size=4][b]Credits[/b][/size]
-By TheDalex. Built on UE4SS; split screen started from SplitScreenMod (UE4SS team, MIT). Separation heartbeat sound: "Heartbeat 01" by BRVHRTZ on Pixabay (Pixabay Content License). AI tools were used to help build the mod. Unofficial fan mod, not affiliated with Tarsier Studios or Bandai Namco Entertainment.
+[line]
+
+[size=5][b]Known limitations (alpha)[/b][/size]
+[list]
+[*]This is an [b]alpha[/b]. The Wilderness has been fully tested in co-op (also as Six) and the start of the School is tested. The Hospital, the Pale City and the Tower are still being played through: puzzles, chases and scenes there may cause camera issues, leave P2 standing still or block progress. [b]Reloading the last checkpoint usually recovers both players.[/b]
+[*][b]P2 aiming and P2's own camera only work when P2 plays as Mono.[/b] With Play as Six, the right stick and the aim keys do nothing.
+[*][b]The story's Six cannot use weapons.[/b] If P2 tries to swing one as Six, she drops it.
+[*]Mid-air grab, partner boost and P2 events are still experimental and can be turned off in Multiplayer → 4.
+[*]Two gamepads at once have only been tested in simulation so far.
+[*][b]Online mode is still in development[/b] and cannot be used yet. Meanwhile you can play at a distance with [b]Steam Remote Play Together[/b] (guide on GitHub; not tested in a full playthrough yet).
+[*]Only the [b]original Steam edition[/b] is supported.
+[/list]
+
+[line]
+
+[size=5][b]Bug reports, source and changelog[/b][/size]
+Source code, full changelog and guides (controls, installation, Remote Play Together):
+[url=https://github.com/TheDeniol1/The-Second-Shadow]github.com/TheDeniol1/The-Second-Shadow[/url]
+
+Found a problem? Post in the Bugs tab or open an issue on GitHub, and include: chapter and checkpoint, what each player was doing, Six or two Monos, the camera mode and the controls you used, and how to repeat it. English or Spanish is fine.
+
+[size=5][b]Credits[/b][/size]
+[list]
+[*]Made by [b]TheDalex[/b]. AI tools were used to help build the mod.
+[*]Built on [url=https://github.com/UE4SS-RE/RE-UE4SS]UE4SS[/url] (MIT). The split screen started from [b]SplitScreenMod[/b] by the UE4SS team (Narknon and contributors, MIT).
+[*]Separation heartbeat: [b]"Heartbeat 01"[/b] by [b]BRVHRTZ[/b] on [url=https://pixabay.com/]Pixabay[/url] (Pixabay Content License). Included only as part of the mod; it may not be redistributed on its own.
+[*][b]Little Nightmares II[/b] is developed by Tarsier Studios and published by Bandai Namco Entertainment.
+[/list]
+[i]Unofficial fan mod, not affiliated with or endorsed by Tarsier Studios or Bandai Namco Entertainment. It does not include the game or its assets. The mod's own code is MIT; third-party parts keep their own licenses.[/i]
+
+[line]
+
+[center][size=5][b]Español[/b][/size][/center]
+[spoiler]
+[center][size=6][b]The Second Shadow[/b][/size]
+[size=4]Cooperativo local para Little Nightmares II · juega toda la aventura como Mono y Six[/size]
+
+[i]v0.9.0 Alpha · Windows x64 · edición original de Steam · UE4SS incluido · código abierto (MIT)[/i]
+
+[size=3][b]Descomprime, arrastra una carpeta y a jugar.[/b][/size]
+[/center]
+
+[line]
+
+[size=5][b]¿Qué es?[/b][/size]
+Little Nightmares II siempre fue la historia de dos niños que escapan juntos, pero solo uno era tuyo. [b]The Second Shadow[/b] añade un [b]segundo jugador local[/b] al juego original: dos personas, un PC y la campaña completa.
+
+El jugador 2 puede ser un [b]segundo Mono[/b] con su propio sombrero, o tomar el control de la [b]Six de la historia[/b], con su ropa, sus animaciones y sus escenas. Cuando la historia los separa, P2 sigue jugando como [b]Dark Six[/b] hasta que ella vuelve. El mod se integra en el propio juego: todo está en un botón [b]Multijugador[/b] del menú principal y del menú de pausa, se ve y se maneja como los menús originales y funciona con teclado, ratón y mando.
+
+[line]
+
+[size=5][b]Novedades de la 0.9.0[/b][/size]
+[list]
+[*][b]15 logros propios del mod[/b] para conseguir en cooperativo, algunos ocultos hasta desbloquearlos. Se ven en [b]Multijugador → 9[/b], junto a tus logros de Steam (en solo lectura: el mod nunca desbloquea logros de Steam). Los recorridos largos (sin morir, sin teletransporte, contrarreloj) se guardan, así que puedes cerrar el juego y seguir otro día.
+[*][b]Un arma para cada jugador.[/b] Cada hacha, martillo, tubería o palo que el juego deja en el suelo aparece duplicado a su lado, para que los dos puedan coger uno y pelear. Una copia gastada o rota vuelve en el siguiente punto de control. Las hachas que forman parte de las escenas de la Torre siguen siendo únicas.
+[*][b]Armas y el combate de la Torre:[/b] si solo P2 lleva un arma, la Six monstruosa va a por P2. El sonido del arma (también al arrastrarla) sale de quien la lleva.
+[*][b]Jugando como Six:[/b] la Six de la historia no pelea. Si P2 intenta golpear con un arma, la suelta.
+[*][b]Los elevadores esperan a los dos.[/b] Si un elevador arranca con un solo jugador encima, se queda quieto con el aviso «Esperando al otro jugador en el elevador» y sigue en cuanto sube el otro. Las puertas que se deslizan, las balsas y los objetos con físicas no se tocan.
+[*][b]Nuevo submenú «Distancia entre jugadores» (Multijugador → 8)[/b], que sustituye a la separación peligrosa:
+[list]
+[*][b]Al separarse:[/b] Desactivado, Reiniciar al checkpoint o Reagrupar (trae a P2 junto a P1).
+[*][b]Tolerancia:[/b] segundos que alguien puede estar fuera de cámara antes de actuar, de 3 a 30 (10 por defecto).
+[*][b]Aviso en pantalla:[/b] cuenta atrás centrada («Reagrupando en 3…»).
+[*][b]Efecto de TV:[/b] interferencia y sonido de tele al reagrupar.
+[/list]
+[*][b]Latido nuevo en el aviso de separación:[/b] grave, apagado y grabado, se oye mucho mejor y se repite mientras dura el aviso.
+[*][b]Botones del mando de P2 reasignables.[/b] Multijugador → 5 muestra las teclas o los botones del mando de P2, según lo que use, y cada acción del mando se puede cambiar. P2 puede recorrer esa página con su propio mando.
+[*][b]P2 apunta y mueve la cámara[/b] con la palanca derecha o el teclado numérico ([b]Num 8 4 5 6[/b]): su propia vista en pantalla dividida y el apuntado de la linterna, igual que P1 en el juego original (cuando P2 juega como Mono).
+[*][b]P2 puede barrerse:[/b] corre y agáchate.
+[*][b]Nueva cámara «Encuadre compartido»[/b] que mantiene a los dos en cuadro: se desplaza con suavidad al punto entre ambos y abre el plano si hace falta.
+[*][b]«Encuadre original»[/b] pasa a ser un Sí/No que deja la cámara del juego tal cual.
+[*][b]Cámara compartida estable más suave[/b] (empieza a abrirse antes y sigue una curva suave) y [b]llenar pantalla en dividida horizontal ya no hace zoom[/b]: cada vista conserva la altura original de la cámara y muestra más escena a los lados.
+[/list]
+
+[line]
+
+[size=5][b]Características[/b][/size]
+
+[size=4][b]Dos formas de jugar[/b][/size]
+[list]
+[*][b]Jugar como Six[/b] (recomendado): P2 controla a la Six de la historia cuando acompaña a Mono. Su ropa cambia sola entre la del principio, el impermeable amarillo y Dark Six. En algunas escenas el juego mueve a Six por su cuenta y P2 recupera el control al terminar. Es la forma más fiel de jugar y, por ahora, la más estable.
+[*][b]Dos Monos:[/b] P2 es un segundo Mono con su propio sombrero, que se elige en la pantalla de sombreros del juego (Multijugador → 3). Por defecto, el sombrero de P2 sigue al de P1.
+[/list]
+
+[size=4][b]Acciones en pareja[/b][/size]
+[list]
+[*][b]Ofrecer la mano:[/b] desde suelo firme, pulsa una vez y extiende la mano. Si tu compañero está colgado de un borde o cayendo delante de ti, lo agarras y lo subes. Él no tiene que pulsar nada. Si P2 está colgado, su grito muestra «P2 pide ayuda» para que P1 le ofrezca la mano.
+[*][b]Impulso de compañero:[/b] agáchate en postura y tu compañero sube encima y sale lanzado a un borde más alto (actívalo en Multijugador → 4 → 3).
+[*][b]Llamar al compañero:[/b] P1 usa el grito original del juego y P2 tiene su propia tecla de grito. En cámara compartida se señala a quien grita aunque esté fuera de cuadro; en pantalla dividida el aviso sale en la vista del compañero.
+[*][b]Teletransporte:[/b] lleva a P2 junto a P1 o a P1 junto a P2, con efecto de televisión opcional. El mod lo bloquea durante cargas, escenas, acciones incompatibles o si no hay espacio.
+[*][b]Checkpoints compartidos:[/b] si muere cualquiera de los dos, ambos vuelven al último punto de control y P2 regresa con su configuración.
+[/list]
+
+[size=4][b]El juego responde a P2[/b][/size]
+Con los [b]Eventos de P2[/b] activados (de serie, Multijugador → 4 → 4):
+[list]
+[*]P2 abre candados con una llave y mueve palancas.
+[*]P2 recoge, se pone y conserva su propia cabeza de abusón en la Escuela, y cruza los pasillos estrechos que la rompen sin que se rompa la de P1.
+[*]Los eventos de zona empiezan cuando es P2 quien entra primero.
+[/list]
+
+[size=4][b]P2 en la historia[/b][/size]
+P2 aparece por la televisión del Bosque si el cooperativo está activo antes de empezar una partida nueva, y participa en la escena bajo la mesa, en el disparo al Cazador desde la caseta, en la balsa, en los cruces por televisores de la Ciudad Pálida (cualquiera de los dos puede entrar primero), en la caja de música de la Torre y en el puente final. Recibe su propia linterna en el Hospital y su propio mando a distancia en la Ciudad Pálida. En el pantano, los dos tienen que agacharse bajo cobertura para que el Cazador no los vea.
+
+[size=4][b]Cámaras (Multijugador → 2)[/b][/size]
+[list]
+[*][b]Compartida estable:[/b] sigue a P1 y abre el plano poco a poco (hasta 80°) para dar espacio a los dos.
+[*][b]Encuadre compartido:[/b] se centra en los dos jugadores y abre el plano si hace falta.
+[*][b]Dividida horizontal:[/b] P1 arriba y P2 abajo, cada uno con seguimiento propio.
+[*][b]Dividida vertical:[/b] P1 a la izquierda y P2 a la derecha.
+[*][b]Llenar pantalla:[/b] quita las barras negras en las dos orientaciones, sin zoom.
+[*][b]Encuadre original (Sí/No):[/b] deja la cámara del juego exactamente como es.
+[*]En cámara compartida, una [b]flecha señala a quien esté fuera de cuadro[/b].
+[/list]
+
+[size=4][b]Y además[/b][/size]
+[list]
+[*][b]Teclado compartido, teclado + mando o dos mandos.[/b] También funcionan los mandos presentados como mando de Xbox mediante Steam Input.
+[*][b]Controles de P2 totalmente reasignables[/b] (teclado y mando), y teclas de teletransporte reasignables.
+[*][b]15 logros cooperativos[/b] con aviso en pantalla al desbloquearlos.
+[*]Menú y avisos en [b]español e inglés[/b] (Multijugador → 4 → 6).
+[*]El cooperativo viene encendido: P2 aparece en cuanto empiezas o cargas partida. [b]F7[/b] activa o retira a P2 en cualquier momento.
+[*]Todos los ajustes se guardan entre sesiones y se conservan al actualizar.
+[*][b]Juega a distancia[/b] con un amigo mediante [b]Steam Remote Play Together[/b], usando como lanzador cualquier app gratuita de Steam que lo tenga activado. Solo el anfitrión necesita el juego y el mod. Guía paso a paso en GitHub.
+[/list]
+
+[line]
+
+[size=5][b]Controles[/b][/size]
+Los menús del mod funcionan como los del juego: [b]flechas[/b] o [b]cruceta[/b] para moverte, [b]Enter[/b] o [b]A[/b] para confirmar, y también con el ratón. Los números sirven de atajo. [b]Esc[/b] o [b]B[/b] vuelven al menú del juego y [b]Retroceso[/b] vuelve a la primera página de Multijugador.
+
+[size=4][b]Jugador 1[/b][/size]
+P1 usa [b]los controles normales del juego[/b] (teclado y ratón o mando), y además:
+[list]
+[*][b]F1[/b] · Ofrecer la mano
+[*][b]F3[/b] · Impulso de compañero (agacharse en postura)
+[*][b]F9[/b] · Traer a P2 junto a P1
+[*][b]F10[/b] · Llevar a P1 junto a P2
+[*][b]F7[/b] · Activar o retirar a P2
+[*]Gritar: el botón de llamada del propio juego
+[/list]
+
+[size=4][b]Jugador 2 · teclado (por defecto)[/b][/size]
+[list]
+[*][b]I J K L[/b] · Moverse y escalar (I avanzar/subir, K retroceder/bajar, J izquierda, L derecha)
+[*][b]U[/b] · Saltar
+[*][b]O[/b] · Agarrar
+[*][b]P[/b] · Agacharse
+[*][b]Shift derecho[/b] · Correr
+[*][b]H[/b] · Usar o lanzar un objeto
+[*][b]Y[/b] · Linterna o control remoto
+[*][b]Num 8 · Num 4 · Num 5 · Num 6[/b] · Apuntar la linterna y mover la cámara de P2 (arriba, izquierda, abajo, derecha)
+[*][b]M[/b] · Gritar y llamar al compañero
+[*][b]F4[/b] · Impulso de compañero
+[*][b]F2[/b] · Ofrecer la mano
+[*]Barrerse: corre y pulsa agacharse ([b]Shift derecho[/b] + [b]P[/b])
+[/list]
+Todas estas teclas, salvo Ofrecer la mano, se cambian en [b]Multijugador → 5 · Controles del jugador 2[/b]: elige la acción, pulsa Enter y luego la tecla nueva. Esc cancela.
+
+[size=4][b]Jugador 2 · mando (por defecto)[/b][/size]
+[list]
+[*][b]Palanca izquierda[/b] · Moverse y escalar
+[*][b]Palanca derecha[/b] · Apuntar la linterna y, en pantalla dividida, mover la cámara propia de P2
+[*][b]A[/b] · Saltar
+[*][b]RT[/b] · Agarrar
+[*][b]LT[/b] · Agacharse
+[*][b]X[/b] · Correr
+[*][b]Y[/b] · Usar o lanzar un objeto
+[*][b]B[/b] · Linterna o control remoto
+[*][b]Cruceta arriba[/b] · Gritar y llamar al compañero
+[*][b]LB[/b] · Ofrecer la mano
+[*]Barrerse: corre y pulsa agacharse ([b]X[/b] + [b]LT[/b])
+[/list]
+
+[size=4][b]Reasignar el mando de P2 (Multijugador → 5)[/b][/size]
+[list]
+[*]Si P2 tiene un mando asignado (Multijugador → 7), la página muestra sus [b]botones[/b]; si no, sus [b]teclas[/b]. A la derecha de la opción se indica si P2 usa Mando o Teclado.
+[*]Elige una acción, pulsa [b]Enter[/b] (o [b]A[/b] en el mando de P2) y luego el botón nuevo en el mando de P2.
+[*]P2 puede recorrer la lista con su propia cruceta: [b]A[/b] cambia la acción elegida y [b]B[/b] vuelve atrás. [b]Esc[/b] o [b]Start[/b] cancelan un cambio.
+[*]Si el botón ya tenía otra acción, las dos se [b]intercambian[/b], así ninguna acción se queda sin botón.
+[*]Botones asignables: A, B, X, Y, LB, RB, LT, RT, las cuatro direcciones de la cruceta, L3, R3 y Back. Start queda reservado para cancelar.
+[*][b]Restablecer botones[/b] (última fila) vuelve a la distribución por defecto.
+[*]Solo cambia el mando de P2: P1 conserva los botones del juego. La palanca izquierda siempre mueve a P2.
+[/list]
+
+[size=4][b]Apuntado y cámara de P2[/b][/size]
+[list]
+[*][b]Pantalla dividida:[/b] la palanca derecha o las teclas de apuntar mueven la vista propia de P2 y, si lleva la linterna, la apuntan.
+[*][b]Cámara compartida:[/b] solo apuntan la linterna. La cámara sigue a P1.
+[*]Solo cuando P2 juega como Mono. Con Jugar como Six, la palanca derecha y las teclas de apuntar no hacen nada.
+[/list]
+
+[size=4][b]Mandos (Multijugador → 7)[/b][/size]
+[list]
+[*][b]1[/b] · Mando para P1 (P2 usa el teclado)
+[*][b]2[/b] · Mando para P2 (P1 usa el teclado)
+[*][b]3[/b] · Dos mandos: P1 usa el primer mando XInput y P2 otro
+[/list]
+Suelta los botones para que se aplique el cambio. Si se desconecta un mando, su jugador puede seguir con el teclado.
+
+[size=4][b]Teletransporte (Multijugador → 6)[/b][/size]
+[b]F9[/b] trae a P2 junto a P1 y [b]F10[/b] lleva a P1 junto a P2. Ahí puedes cambiar las dos teclas y activar o desactivar el efecto de televisión.
+
+[line]
+
+[size=5][b]El menú Multijugador[/b][/size]
+[list]
+[*][b]1 · Jugar[/b] · [b]Local[/b] activa o retira a P2. [b]En línea[/b] aparece como «En desarrollo».
+[*][b]2 · Cámara[/b] · Compartida estable, Encuadre compartido, Dividida horizontal, Dividida vertical, Llenar pantalla, Encuadre original.
+[*][b]3 · Sombrero de P2[/b] · Elige el sombrero de P2 en la pantalla de sombreros del juego. P1 conserva el suyo.
+[*][b]4 · Extras[/b] · 1 indicador de estado, 2 agarre en el aire al ofrecer la mano, 3 impulso de compañero, 4 Eventos de P2, 5 Jugar como Six (solo desde el menú principal, antes de cargar), 6 idioma.
+[*][b]5 · Controles del jugador 2[/b] · Reasigna las teclas o los botones del mando de P2.
+[*][b]6 · Teletransporte[/b] · Cambia F9 / F10 y activa o quita el efecto de TV.
+[*][b]7 · Mandos[/b] · Mando para P1, para P2 o uno para cada uno.
+[*][b]8 · Distancia entre jugadores[/b] · Al separarse (Desactivado / Reiniciar al checkpoint / Reagrupar), Tolerancia de 3 a 30 s ([b]Izquierda[/b] / [b]Derecha[/b] o la cruceta para ajustar), Aviso en pantalla, Efecto de TV.
+[*][b]9 · Logros[/b] · Tus logros de Steam (solo lectura) y los 15 del mod. [b]Q[/b] / [b]E[/b] o [b]LB[/b] / [b]RB[/b] cambian de pestaña.
+[/list]
+
+[size=4][b]Ajustes por defecto[/b][/size]
+[list]
+[*]Cámara: Compartida estable, sin llenar pantalla
+[*]Idioma: español (cámbialo a inglés en Multijugador → 4 → 6)
+[*]Mando: asignado a P1
+[*]Teletransporte: F9 y F10, con efecto de TV
+[*]Distancia entre jugadores: Desactivado (tolerancia 10 s, aviso en pantalla y efecto de TV activados)
+[*]Agarre en el aire: activado · Impulso de compañero: desactivado · Eventos de P2: activados
+[*]P2: dos Monos, con el sombrero que sigue al de P1
+[/list]
+Estos valores solo se aplican la primera vez. Después se guarda todo lo que cambies, y las actualizaciones conservan tus preferencias.
+
+[line]
+
+[size=5][b]Requisitos[/b][/size]
+[list]
+[*][b]Little Nightmares II, edición original de Steam[/b], Windows x64.
+[*]La [b]Enhanced Edition[/b] y otras ediciones todavía no están soportadas.
+[*]Nada más: [b]UE4SS ya viene incluido[/b] en el ZIP.
+[/list]
+
+[size=5][b]Instalación[/b][/size]
+[list=1]
+[*]Cierra Little Nightmares II.
+[*]Descarga el archivo principal y abre el ZIP.
+[*]En Steam: clic derecho en [b]Little Nightmares II → Administrar → Ver archivos locales[/b]. Se abre la carpeta del juego (la que tiene [b]Engine[/b] y [b]Helios[/b]).
+[*]Arrastra la carpeta [b]Helios[/b] del ZIP a esa ventana. Si Windows pregunta, elige [b]Reemplazar los archivos en el destino[/b].
+[*]Abre el juego desde Steam como siempre. Aparece el botón [b]Multijugador[/b] en el menú principal y en el de pausa.
+[*]Recomendado: para Jugar como Six, entra en [b]Multijugador → 4 → 5[/b] desde el menú principal antes de cargar o empezar partida.
+[/list]
+[b]Para actualizar[/b] haz lo mismo: arrastra la carpeta Helios nueva encima de la anterior. El ZIP no trae tu preferences.ini, así que conservas tus ajustes.
+
+[b]Otros mods:[/b] antes de instalar, quita otros mods de cooperativo o de pantalla dividida de [i]Helios\Binaries\Win64[/i] (por ejemplo otro [i]dwmapi.dll[/i], un [i]xinput1_3.dll[/i] o la carpeta [i]ue4ss[/i] de otro mod). Si usabas SplitScreenMod, déjalo desactivado: The Second Shadow tiene su propia pantalla dividida.
+
+[size=5][b]Desinstalar[/b][/size]
+Con el juego cerrado, abre la carpeta del juego (Steam → Administrar → Ver archivos locales) y borra:
+[list]
+[*][i]Helios\Binaries\Win64\dwmapi.dll[/i]
+[*]La carpeta [i]Helios\Binaries\Win64\ue4ss[/i]
+[*][i]Helios\Content\Paks\~mods\Helios-WindowsNoEditor_TheSecondShadow.pak[/i]
+[*][i]Helios\Content\Paks\~mods\Helios-WindowsNoEditor_TheSecondShadow.sig[/i]
+[/list]
+Si usas otros mods de UE4SS, borra solo [i]ue4ss\Mods\LN2LocalCoop[/i] y quita su línea de [i]ue4ss\Mods\mods.txt[/i] (conserva dwmapi.dll y la carpeta ue4ss), y borra igualmente los dos archivos TheSecondShadow de [i]~mods[/i]. Si hace falta, Steam → Propiedades → Archivos instalados → [b]Verificar integridad de los archivos del juego[/b] deja la instalación limpia.
+
+[line]
+
+[size=5][b]Limitaciones conocidas (alpha)[/b][/size]
+[list]
+[*]Es una [b]alpha[/b]. El Bosque está probado completo en cooperativo (también como Six) y el comienzo de la Escuela también. El Hospital, la Ciudad Pálida y la Torre todavía los estoy recorriendo: sus puzles, persecuciones y escenas pueden dar fallos de cámara, dejar a P2 quieto o bloquear el progreso. [b]Volver al último punto de control suele recuperar a los dos jugadores.[/b]
+[*][b]El apuntado y la cámara propia de P2 solo funcionan cuando P2 juega como Mono.[/b] Con Jugar como Six, la palanca derecha y las teclas de apuntar no hacen nada.
+[*][b]La Six de la historia no puede usar armas.[/b] Si P2 intenta golpear siendo Six, suelta el arma.
+[*]El agarre en el aire, el impulso de compañero y los Eventos de P2 siguen siendo experimentales y se pueden desactivar en Multijugador → 4.
+[*]Los dos mandos a la vez solo se han probado en simulación.
+[*][b]El modo en línea sigue en desarrollo[/b] y todavía no se puede usar. Mientras tanto puedes jugar a distancia con [b]Steam Remote Play Together[/b] (guía en GitHub; aún sin probar en una partida completa).
+[*]Solo se admite la [b]edición original de Steam[/b].
+[/list]
+
+[line]
+
+[size=5][b]Reportar fallos, código y cambios[/b][/size]
+Código fuente, registro de cambios completo y guías (controles, instalación, Remote Play Together):
+[url=https://github.com/TheDeniol1/The-Second-Shadow]github.com/TheDeniol1/The-Second-Shadow[/url]
+
+¿Encontraste un problema? Escríbelo en la pestaña Bugs o abre un issue en GitHub, e incluye: capítulo y punto de control, qué hacía cada jugador, Six o dos Monos, el modo de cámara y los controles que usabais, y cómo repetirlo. Vale en español o en inglés.
+
+[size=5][b]Créditos[/b][/size]
+[list]
+[*]Hecho por [b]TheDalex[/b]. Se usaron herramientas de inteligencia artificial como apoyo para crear el mod.
+[*]Funciona sobre [url=https://github.com/UE4SS-RE/RE-UE4SS]UE4SS[/url] (MIT). La pantalla dividida partió de [b]SplitScreenMod[/b] del equipo de UE4SS (Narknon y colaboradores, MIT).
+[*]Latido de separación: [b]"Heartbeat 01"[/b] de [b]BRVHRTZ[/b] en [url=https://pixabay.com/]Pixabay[/url] (Licencia de contenido de Pixabay). Se incluye solo como parte del mod y no puede redistribuirse por separado.
+[*][b]Little Nightmares II[/b] es un juego de Tarsier Studios publicado por Bandai Namco Entertainment.
+[/list]
+[i]Mod de fans no oficial, sin afiliación ni respaldo de Tarsier Studios ni de Bandai Namco Entertainment. No incluye el juego ni sus recursos. El código propio del mod es MIT; los componentes de terceros conservan sus licencias.[/i]
+[/spoiler]
