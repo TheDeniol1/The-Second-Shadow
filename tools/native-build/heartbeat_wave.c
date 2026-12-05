@@ -62,11 +62,13 @@ static double mix[SAMPLE_COUNT];
 
 /* Low, muffled beat, as if heard from inside the body. */
 static void add_thud(double start,double strength){
- int first=(int)(start*SAMPLE_RATE),length=SAMPLE_RATE*40/100;
+ int first=(int)(start*SAMPLE_RATE),length=SAMPLE_RATE*30/100;
  for(int i=0;i<length && first+i<SAMPLE_COUNT;i++){
   double t=(double)i/SAMPLE_RATE;
-  double envelope=(1-exp(-60*t))*exp(-14*t);
-  mix[first+i]+=strength*envelope*sin(6.28318530718*(48*t-30*t*t));
+  double envelope=(1-exp(-90*t))*exp(-18*t);
+  double phase=6.28318530718*(60*t-40*t*t);
+  /* Harmonics so small speakers still carry the beat. */
+  mix[first+i]+=strength*envelope*(sin(phase)+.6*sin(2*phase)+.35*sin(3*phase));
  }
 }
 
@@ -74,20 +76,20 @@ int play_heartbeat_wave(double volume){
  if(!stop_heartbeat_wave()||!load_wave())return 0;
  if(volume==0)return 1;
  memset(mix,0,sizeof(mix));
- /* From 75 to 115 beats per minute across the five-second warning. */
+ /* From 110 to 160 beats per minute across the five-second warning. */
  double at=.05;
  while(at<4.85){
   add_thud(at,1);
-  add_thud(at+.18,.62);
-  at+=60/(75+40*at/4.85);
+  add_thud(at+.15,.7);
+  at+=60/(110+50*at/4.85);
  }
- /* One-pole low-pass at 350 Hz, then scale the peak to the volume. */
- double keep=exp(-6.28318530718*350/SAMPLE_RATE),y=0,peak=0;
+ /* One-pole low-pass at 700 Hz, then scale the peak to the volume. */
+ double keep=exp(-6.28318530718*700/SAMPLE_RATE),y=0,peak=0;
  for(int i=0;i<SAMPLE_COUNT;i++){
   y=(1-keep)*mix[i]+keep*y;mix[i]=y;
   if(fabs(y)>peak)peak=fabs(y);
  }
- double gain=peak>0?26000*volume/peak:0;
+ double gain=peak>0?32000*volume/peak:0;
  for(int i=0;i<SAMPLE_COUNT;i++)samples[i]=(short)(mix[i]*gain);
  WaveFormat format={1,1,SAMPLE_RATE,2*SAMPLE_RATE,2,16,0};
  HANDLE opened=NULL;
