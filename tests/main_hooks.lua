@@ -97,10 +97,32 @@ assert(saved:find('appearance.hat=bare',1,true) and saved:find('pad.owner=2',1,t
  'changing P2 appearance preserves the controller preference')
 assert(not view.separation.enabled,'offscreen loss defaults to off')
 clock=5;keys.F6();clock=6;keys.F6();keys.EIGHT();loop()
-assert(view.separation.enabled and saved:find('separation=1',1,true),'F6 8 enables and saves offscreen loss')
+assert(view.menuPage=='separation' and not view.separation.enabled,'F6 8 opens Player distance without changing it')
+clock=6.1;keys.TWO();loop()
+assert(view.separation.tolerance==10,'tolerance stays locked while separation is off')
+clock=6.2;keys.ONE();loop()
+assert(view.separation.enabled and view.separation.mode==1 and saved:find('separation=1',1,true),'F6 8 1 picks checkpoint restart and saves it')
+pressed={Down=true};loop();pressed={};loop()
+pressed={Right=true};loop();pressed={};loop();pressed={Gamepad_DPad_Right=true};loop();pressed={};loop()
+pressed={Left=true};loop();pressed={};loop()
+assert(view.separation.tolerance==11 and saved:find('separation.tolerance=11',1,true),'left and right adjust and save the tolerance')
+clock=6.5;keys.ONE();keys.FOUR();loop()
+assert(view.separation.mode==2 and not view.separation.tv and saved:find('separation=2',1,true) and saved:find('separation.tv=0',1,true),
+ 'regroup mode and its TV effect are saved')
+clock=6.8;keys.THREE();loop()
+assert(not view.separation.notice and saved:find('separation.notice=0',1,true),'the on-screen countdown can be turned off')
+pressed.BackSpace=true;loop();pressed={}
+assert(view.menuPage=='home','Backspace leaves Player distance')
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
 loop()
-assert(view.separation.enabled,'offscreen loss preference survives restart')
+assert(view.separation.mode==2 and view.separation.tolerance==11 and not view.separation.tv and not view.separation.notice,
+ 'player distance preferences survive restart')
+local current=saved
+saved=current:gsub('separation=2','separation=1'):gsub('separation%.[%a]+=%d+\n','')
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop()
+assert(view.separation.mode==1 and view.separation.tolerance==10 and view.separation.notice and view.separation.tv,
+ 'old dangerous separation on becomes checkpoint restart with the new defaults')
 clock=7;keys.F6();keys.TWO();loop()
 assert(view.menuPage=='camera' and view.cameraMode==1,'F6 2 opens camera modes with stabilized sharing by default')
 clock=8;keys.TWO();loop()
@@ -315,7 +337,7 @@ clock=30;keys.F6();loop()
 assert(view.menu,'the F6 test key opens the menu')
 clock=30.1;keys.F6();loop()
 assert(view.menu,'same-world duplicate F6 presses are still filtered')
-keys.EIGHT();loop()
+keys.EIGHT();keys.THREE();loop()
 assert(saved:find('dev.f6=1',1,true),'saving preferences keeps the F6 test flag')
 keys=devKeys
 -- Co-op is on by default and the mod remembers the player's choice.

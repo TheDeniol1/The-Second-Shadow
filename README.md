@@ -27,7 +27,7 @@ Pueden jugar con un teclado compartido, con teclado y mando o con dos mandos. En
 
 Si pierdes de vista al otro, puedes gritar para llamarlo. Sale un aviso en pantalla y, si está fuera de cuadro, una flecha te indica dónde está. También están **F9** y **F10** para teletransportarse entre jugadores con efecto de tele.
 
-Si uno muere, los dos regresan al último punto de control y P2 reaparece con sus ajustes. También puedes activar la separación peligrosa. Si se alejan demasiado, la pantalla empieza a distorsionarse y pueden perder la partida.
+Si uno muere, los dos regresan al último punto de control y P2 reaparece con sus ajustes. En **Distancia entre jugadores** puedes elegir qué pasa si uno se queda fuera de cámara demasiado tiempo: volver al último punto de control, con la pantalla distorsionándose antes, o reagrupar, que trae a P2 junto a P1. Tú eliges cuántos segundos de margen hay y si sale una cuenta atrás.
 
 ### Qué puede hacer P2 por su cuenta
 

@@ -37,7 +37,7 @@ Con mando, P2 se mueve con la palanca izquierda y usa por defecto **A** saltar, 
 | **5** | **Controles del jugador 2.** Si P2 tiene un mando asignado (opción **7**), cambias sus botones; si no, sus teclas. Selecciona la acción, pulsa **Enter** (o **A** en el mando de P2) y luego la tecla o el botón nuevo. **Esc** cancela; en el mando, también **Start**. Si eliges un botón que ya tenía otra acción, se intercambian. **Restablecer botones** vuelve a los del mando por defecto. |
 | **6** | Reasignar las teclas de teletransporte y activar o desactivar el efecto de televisión. |
 | **7** | Asignar un mando a P1, a P2 o uno a cada jugador. |
-| **8** | Activar o desactivar la separación peligrosa. |
+| **8** | **Distancia entre jugadores.** **1 · Al separarse**: *Desactivado*, *Reiniciar al checkpoint* o *Reagrupar*. **2 · Tolerancia**: segundos fuera de cámara antes de actuar, de 3 a 30 (**Izquierda** / **Derecha** o la cruceta para ajustar). **3 · Aviso en pantalla**: cuenta atrás antes de actuar. **4 · Efecto de TV** al reagrupar. |
 | **9** | Ver los logros: tus logros de Steam (solo lectura) y los logros propios de The Second Shadow. **Q** / **E** o **LB** / **RB** cambian de pestaña; **Esc** o **B** vuelven al menú Multijugador. |
 
 **Retroceso** vuelve a la primera página desde un submenú. **Esc** o **B** regresan al menú del juego. Las preferencias se guardan en `scripts/preferences.ini`. **F8** escribe un diagnóstico en el registro del mod.
@@ -61,7 +61,7 @@ En algunas escenas el juego mueve a Six por su cuenta; P2 recupera el control al
 
 P2 apunta y mueve la cámara como P1 en el juego original: con la **palanca derecha** del mando o sus teclas de apuntar (por defecto **Num 8 4 5 6**; con el preset del teclado numérico, **Inicio**, **Fin**, **Supr** y **Av Pág**). En pantalla dividida mueve su propia vista y, si lleva la linterna, la apunta. En cámara compartida solo apunta la linterna: la cámara sigue siendo la de P1 y P2 no la mueve. Esto solo funciona cuando P2 juega como Mono; con **Jugar como Six**, el stick derecho y las teclas de apuntar no hacen nada.
 
-En cámara compartida, una flecha señala a cualquiera que quede fuera del cuadro. Si la separación peligrosa está activa, una ausencia prolongada causa distorsión, interferencia y latidos, y puede reiniciar el checkpoint. El efecto se pausa en pantalla dividida.
+En cámara compartida, una flecha señala a cualquiera que quede fuera del cuadro. En **Multijugador → 8 · Distancia entre jugadores** decides qué pasa si alguien sigue fuera de cuadro más tiempo que la tolerancia. Con *Reiniciar al checkpoint*, los últimos segundos traen distorsión, interferencia y latidos, y luego ambos vuelven al último punto de control. Con *Reagrupar*, P2 aparece junto a P1 sin las comprobaciones del teletransporte manual, con el efecto de tele si está activado. Con *Aviso en pantalla* sale una cuenta atrás («Reagrupando en 3…»). No se vigila en pantalla dividida.
 
 ### Mandos
 
@@ -114,7 +114,7 @@ En el pantano, ambos deben agacharse bajo cobertura para que el Cazador no los d
 | Indicador de estado | Visible |
 | Mando | Asignado a P1 |
 | Teletransporte | F9 y F10, con efecto de televisión |
-| Separación peligrosa | Desactivada |
+| Distancia entre jugadores | Desactivado (tolerancia 10 s, aviso en pantalla y efecto de TV activados) |
 | Agarre en el aire al ofrecer la mano | Activado |
 | Impulso de compañero | Desactivado (actívalo en Multijugador → 4 → 3) |
 | Eventos de P2 | Activados |

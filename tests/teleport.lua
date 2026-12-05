@@ -115,3 +115,18 @@ n:update(2);check(stopped==1 and #n.emitters==0,'native particles are explicitly
 n:update(0);check(not context.state.tp.flashFrame,'new world cannot retain a permanent static overlay')
 FName=previousFName
 print('PASS: native ownership, scene/ladder/grab/item guards, capsule trace contract and effect cleanup.')
+do
+ local moved,forced={},{}
+ local a,b={at={X=1,Y=2,Z=3}},{at={X=90,Y=0,Z=-40}}
+ local ready=true
+ local r=T.new({clock=function()return 50 end,log=function()end,
+  players=function()if ready then return a,b end return nil,nil,'scene' end,
+  blocked=function()return 'grabbing'end,clear=function()return false end,
+  location=function(p)return p.at end,
+  move=function(p,at)moved[#moved+1]=p;p.at=at;return true end,
+  effects=function(p,from,to,now,force)forced[#forced+1]=force end})
+ check(r:regroup(true)and moved[1]==b and b.at.Z==28 and forced[1]==true,'regroup moves P2 to P1 ignoring grab and space checks, with forced TV effect')
+ check(r:regroup(false)and #moved==2 and #forced==1,'regroup without TV effect skips the effect')
+ ready=false;check(not r:regroup(true)and #moved==2,'regroup still waits while a player is unavailable')
+ print('PASS: regroup brings P2 to P1 without the manual teleport restrictions.')
+end

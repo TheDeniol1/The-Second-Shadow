@@ -148,7 +148,16 @@ if preferences then
   savedPreferences=data
  end
 end
-local separation=Separation.new(('\n'..savedPreferences):match('\nseparation=(%d)')=='1')
+-- separation= guarda el modo de «Al separarse». Las versiones anteriores solo
+-- escribían 0 o 1 (separación peligrosa), que coinciden con Desactivado y Reiniciar.
+local separation
+do
+ local saved='\n'..savedPreferences..'\n'
+ separation=Separation.new(tonumber(saved:match('\nseparation=([012])\r?\n')) or 0,
+  tonumber(saved:match('\nseparation%.tolerance=(%d+)\r?\n')))
+ separation.notice=saved:match('\nseparation%.notice=0\r?\n')==nil
+ separation.tv=saved:match('\nseparation%.tv=0\r?\n')==nil
+end
 state.language=('\n'..savedPreferences..'\n'):match('\nui%.language=en\r?\n') and 'en' or 'es'
 state.cameraMode=tonumber(('\n'..savedPreferences..'\n'):match('\ncamera%.mode=([1234])\r?\n')) or 1
 do
@@ -268,7 +277,9 @@ local function save()
   f:write('preset='..state.preset..'\nshowStatus='..(state.showStatus and '1' or '0')..'\n'..controls:serialize())
   if tpControls then f:write(tpControls:serialize()..'tp.effects='..(state.tp.effects and '1'or'0')..'\n')end
   f:write(padControls:serialize())
-  f:write('pad.owner='..gamepad.owner..'\nseparation='..(separation.enabled and '1' or '0')..'\ncamera.mode='..state.cameraMode..'\n')
+  f:write('pad.owner='..gamepad.owner..'\nseparation='..separation.mode..'\ncamera.mode='..state.cameraMode..'\n')
+  f:write('separation.tolerance='..separation.tolerance..'\nseparation.notice='..(separation.notice and '1' or '0')
+   ..'\nseparation.tv='..(separation.tv and '1' or '0')..'\n')
   f:write('camera.original='..(state.cameraOriginal and '1' or '0')..'\n')
   f:write('camera.fill='..(state.fillScreen and '1' or '0')..'\n')
   f:write('ui.language='..state.language..'\n')
@@ -423,7 +434,7 @@ local previous
 local function status(s) state.status=s; if previous~=s then previous=s; log(s) end end
 local separationFX=SeparationFX.new(live,same,log,native.api)
 local function clearSeparation()
- separation:reset();separationFX:clear()
+ separation:reset();separationFX:clear();state.separationCountdown=nil
 end
 spawnNative=SpawnNative.new({live=live,same=same,world=world,driver=driver,p1=p1,log=log,session=state,
  clock=function(pc)return UE.GetGameplayStatics():GetTimeSeconds(pc)end,
@@ -800,6 +811,16 @@ local function homeMenu()return state.menu and state.menuPage=='home'end
 local function playMenu()return state.menu and state.menuPage=='play'end
 local function cameraMenu()return state.menu and state.menuPage=='camera'end
 local function extrasMenu()return state.menu and state.menuPage=='extras'end
+local function separationMenu()return state.menu and state.menuPage=='separation'end
+-- Filas de Distancia entre jugadores: 1 Al separarse, 2 Tolerancia, 3 Aviso, 4 Efecto de TV.
+local function separationOption(index)
+ if index==1 then separation:cycleMode()
+ elseif index==2 and separation.enabled then separation:adjustTolerance(1,true)
+ elseif index==3 and separation.enabled then separation.notice=not separation.notice
+ elseif index==4 and separation.mode==Separation.REGROUP then separation.tv=not separation.tv
+ else return end
+ clearSeparation();save()
+end
 local function canSelectSix(pc)
  return spawnNative:gameState(pc)==4 -- EHeliosGameState::MainMenu
   and not (live(pc.Pawn) and pc.Pawn:GetFullName():find('BP_PlayerPawn_C',1,true))
@@ -831,6 +852,7 @@ end
 if devF6 then bind(Key.F6,'F6',toggleMenu) end
 bind(Key.F7,'F7',function()if not state.menu or homeMenu() or playMenu() or state.menuPage=='gamepad' then toggle()end end)
 bind(Key.ONE,'One',function()
+ if separationMenu() then separationOption(1);return end
  if homeMenu() then state.menuPage='play';driver:stop()
  elseif playMenu() then toggle()
  elseif cameraMenu() then selectCamera(1)
@@ -838,6 +860,7 @@ bind(Key.ONE,'One',function()
  else assignGamepad(1) end
 end)
 bind(Key.TWO,'Two',function()
+ if separationMenu() then separationOption(2);return end
  if homeMenu() then
   state.menuPage='camera'
   driver:stop()
@@ -853,6 +876,7 @@ bind(Key.TWO,'Two',function()
  end
 end)
 bind(Key.THREE,'Three',function()
+ if separationMenu() then separationOption(3);return end
  local pc=p1()
  if homeMenu() and pc and not state.playAsSix then
   if hatsMenu:open(pc,hats:selected()) then
@@ -875,8 +899,8 @@ bind(Key.SEVEN,'Seven',function()
 end)
 bind(Key.EIGHT,'Eight',function()
  if homeMenu() then
-  separation.enabled=not separation.enabled
-  clearSeparation();save()
+  state.menuPage='separation'
+  driver:stop()
  end
 end)
 bind(Key.NINE,'Nine',function()
@@ -888,6 +912,7 @@ bind(Key.NINE,'Nine',function()
  end
 end)
 bind(Key.FOUR,'Four',function()
+ if separationMenu() then separationOption(4);return end
  if homeMenu() then state.menuPage='extras';driver:stop()
  elseif cameraMenu() then selectCamera(4)
  elseif extrasMenu() then state.eventRedirect=not state.eventRedirect;save()
@@ -1186,6 +1211,12 @@ LoopInGameThreadWithDelay(16,safe(function()
     end
    end
    state.menuCursor=cursor
+   -- Izquierda / derecha cambian la tolerancia sin dar la vuelta.
+   local turn=(edge('right',any('Right','Gamepad_DPad_Right','Gamepad_LeftStick_Right')) and 1 or 0)
+    -(edge('left',any('Left','Gamepad_DPad_Left','Gamepad_LeftStick_Left')) and 1 or 0)
+   if turn~=0 and page=='separation' and rows[cursor] and rows[cursor].adjust and not rows[cursor].disabled then
+    separation:adjustTolerance(turn,false);clearSeparation();save()
+   end
    if edge('confirm',any('Enter','Gamepad_FaceButton_Bottom')) and not choice then
     local row=rows[cursor]
     if row and not row.disabled then choice=row.action end
@@ -1219,7 +1250,7 @@ LoopInGameThreadWithDelay(16,safe(function()
    if result=='saved' then save()
    elseif result=='back' then state.menuPage='home' end
   end
-  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu()) and fg and menuDown(pc,'BackSpace') then
+  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or separationMenu()) and fg and menuDown(pc,'BackSpace') then
    state.menuPage='home'
   end
   if state.menu and state.menuPage=='online' and fg
@@ -1467,7 +1498,11 @@ LoopInGameThreadWithDelay(16,safe(function()
    and not television:protectsSeparation()) then view=nil end
  local expired=separation:update(now,lost,side,view~=nil,first and first:GetAddress(),second and second:GetAddress())
  if expired then view=nil end
- local amount=view and separation.amount or 0
+ -- Reagrupar no usa la distorsión ni los latidos: solo la cuenta atrás y el efecto de TV.
+ local dangerous=separation.mode==Separation.RESTART
+ state.separationCountdown=view and separation.notice and separation:remaining()
+  and (dangerous and 'restart' or 'regroup')..':'..separation:remaining() or nil
+ local amount=view and dangerous and separation.amount or 0
  local distorted=separationFX:visual(pc,amount,now)
  local fallback=not distorted and view or nil
  if (fallback and amount>0) or ui.interferenceFrame then
@@ -1475,8 +1510,10 @@ LoopInGameThreadWithDelay(16,safe(function()
   if not ok and ui.interferenceError~=err then log('Estatica de separacion: '..tostring(err)) end
   ui.interferenceError=not ok and err or nil
  end
- separationFX:warningFor(pc,not expired and separation.warning and separation.elapsed)
- if expired and death:lose(pc,first,'P'..expired) then
+ separationFX:warningFor(pc,dangerous and not expired and separation.warning and separation.elapsed,separation:limit())
+ if expired and separation.mode==Separation.REGROUP then
+  if teleport:regroup(separation.tv) then separation:reset() else separation:retry(1) end
+ elseif expired and death:lose(pc,first,'P'..expired) then
   status('Volviendo al punto de control');return
  end
  if not state.enabled then
