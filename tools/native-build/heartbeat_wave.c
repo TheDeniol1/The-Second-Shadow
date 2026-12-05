@@ -62,9 +62,10 @@ static void add_thud(double start,double strength){
  int first=(int)(start*SAMPLE_RATE),length=SAMPLE_RATE*24/100;
  for(int i=0;i<length && first+i<SAMPLE_COUNT;i++){
   double t=(double)i/SAMPLE_RATE;
-  double envelope=(1-exp(-180*t))*exp(-22*t);
-  double phase=6.28318530718*(70*t-80*t*t);
-  double tone=sin(phase)+.32*sin(2*phase)+.12*sin(3*phase);
+  /* Short and a little higher, so the beat is heard on headphones too. */
+  double envelope=(1-exp(-400*t))*exp(-34*t);
+  double phase=6.28318530718*(95*t-110*t*t);
+  double tone=sin(phase)+.45*sin(2*phase)+.2*sin(3*phase);
   samples[first+i]+=(short)(strength*envelope*tone);
  }
 }
@@ -73,12 +74,12 @@ int play_heartbeat_wave(double volume){
  if(!stop_heartbeat_wave()||!load_wave())return 0;
  if(volume==0)return 1;
  memset(samples,0,sizeof(samples));
- double at=.04,interval=.90;
- while(at<4.75){
-  add_thud(at,5700*volume);
-  add_thud(at+.19,3450*volume);
-  at+=interval;
-  interval-=.044;
+ /* From 100 to 150 beats per minute across the five-second warning. */
+ double at=.04;
+ while(at<4.85){
+  add_thud(at,9000*volume);
+  add_thud(at+.13,5600*volume);
+  at+=60/(100+50*at/4.85);
  }
  WaveFormat format={1,1,SAMPLE_RATE,2*SAMPLE_RATE,2,16,0};
  HANDLE opened=NULL;

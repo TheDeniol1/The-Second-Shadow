@@ -87,8 +87,8 @@ function FX:play(pc,path)
  end)
 end
 
--- The game's own Wwise heartbeat loop, posted on Mono's emitter so it follows
--- the effects volume and the pause menu. The rate rises with the warning.
+-- Fallback heartbeat: the game's own Wwise loop. Wwise accepts it, but it stays
+-- silent outside the game's own chase scenes, so the native cue plays first.
 function FX:heartbeatLevel(elapsed)
  -- El aviso ocupa los últimos 5 s de la tolerancia (o toda, si es más corta).
  local limit=self.limit or 13
@@ -119,6 +119,7 @@ function FX:playWaveHeartbeat()
 end
 
 function FX:playHeartbeat(pc,elapsed)
+ if self:playWaveHeartbeat() then return true end
  local id=self:play(pc,heartbeat)
  local emitter=id and self:attempt('Latidos de separacion',function()
   local class=StaticFindObject('/Script/TarsierWwiseRuntimeExtension.PhysicsAudioComponent')
@@ -126,13 +127,10 @@ function FX:playHeartbeat(pc,elapsed)
   assert(self.live(found),'No se encontro el emisor de Mono')
   return found
  end)
- if emitter then
-  self.heartbeatId,self.heartbeatEmitter,self.heartbeatTuned=id,emitter,elapsed
-  self:tuneHeartbeat(elapsed,0)
-  return true
- end
- -- Fallback: the synthesized cue in the native module.
- return self:playWaveHeartbeat()
+ if not emitter then return end
+ self.heartbeatId,self.heartbeatEmitter,self.heartbeatTuned=id,emitter,elapsed
+ self:tuneHeartbeat(elapsed,0)
+ return true
 end
 
 function FX:stopWarning()
