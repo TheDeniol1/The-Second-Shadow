@@ -1,6 +1,6 @@
 # v0.9.0 Alpha
 
-Sucede a la v0.8.1 Alpha. Trae los logros propios del mod, un arma para cada jugador, elevadores que esperan a los dos, más controles para P2 y mejoras de cámara.
+Sucede a la v0.8.1 Alpha. Trae los logros propios del mod, un arma para cada jugador, elevadores que esperan a los dos, opciones de distancia entre jugadores, más controles para P2 y mejoras de cámara.
 
 ## Logros
 
@@ -18,6 +18,7 @@ Sucede a la v0.8.1 Alpha. Trae los logros propios del mod, un arma para cada jug
   - **Aviso en pantalla**: cuenta atrás centrada, «Reagrupando en 3…» o «Volviendo al punto de control en 3…».
   - **Efecto de TV**: interferencia y sonido de tele al reagrupar, como con F9 y F10.
 - Si tenías la separación peligrosa activada, pasa a *Reiniciar al checkpoint*. Los efectos de distorsión y latidos ocupan los últimos 5 segundos de la tolerancia.
+- **Latido nuevo.** El aviso de separación usa un latido grave y apagado, grabado, que se oye mejor y se repite en bucle mientras dura el aviso.
 
 ## Armas
 
