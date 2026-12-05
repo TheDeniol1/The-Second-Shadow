@@ -87,32 +87,55 @@ function FX:play(pc,path)
  end)
 end
 
-function FX:playHeartbeat(pc)
- if self.native and self.native.heartbeat then
-  local started=self:attempt('Latidos de separacion',function()
-   local lib=StaticFindObject('/Script/Engine.Default__GameUserSettings')
-   local settings=lib:GetGameUserSettings()
-   local volume=math.max(0,math.min(1,settings:GetMasterAudioVolume()))
-   return self.native.heartbeat(volume)
-  end)
-  if started then self.waveHeartbeat=true;return true end
- end
- local id=self:play(pc,heartbeat)
- if not id then return end
- return self:attempt('Latidos de separacion',function()
-  local class=StaticFindObject('/Script/TarsierWwiseRuntimeExtension.PhysicsAudioComponent')
-  local emitter=pc.Pawn:GetComponentByClass(class)
-  assert(self.live(emitter),'No se encontro el emisor de Mono')
-  -- Scope the native heartbeat settings to the warning's Wwise playing ID.
-  emitter:SetRTPCValue('Heartbeat_Rate',1,200,id,4,false)
-  emitter:SetRTPCValue('Heartbeat_Suspense',.5,200,id,4,false)
-  return true
+-- The game's own Wwise heartbeat loop, posted on Mono's emitter so it follows
+-- the effects volume and the pause menu. The rate rises with the warning.
+function FX:heartbeatLevel(elapsed)
+ local t=math.max(0,math.min(1,((elapsed or 0)-8)/5))
+ return .35+.65*t,.5+.5*t
+end
+
+function FX:tuneHeartbeat(elapsed,ms)
+ if not self.heartbeatId or not self.live(self.heartbeatEmitter) then return end
+ local rate,suspense=self:heartbeatLevel(elapsed)
+ local id,emitter=self.heartbeatId,self.heartbeatEmitter
+ self:attempt('Ritmo de los latidos',function()
+  emitter:SetRTPCValue('Heartbeat_Rate',rate,ms,id,4,false)
+  emitter:SetRTPCValue('Heartbeat_Suspense',suspense,ms,id,4,false)
  end)
+end
+
+function FX:playWaveHeartbeat()
+ if not(self.native and self.native.heartbeat)then return end
+ local started=self:attempt('Latidos de separacion',function()
+  local lib=StaticFindObject('/Script/Engine.Default__GameUserSettings')
+  local settings=lib:GetGameUserSettings()
+  local volume=math.max(0,math.min(1,settings:GetMasterAudioVolume()))
+  return self.native.heartbeat(volume)
+ end)
+ if started then self.waveHeartbeat=true;return true end
+end
+
+function FX:playHeartbeat(pc,elapsed)
+ local id=self:play(pc,heartbeat)
+ local emitter=id and self:attempt('Latidos de separacion',function()
+  local class=StaticFindObject('/Script/TarsierWwiseRuntimeExtension.PhysicsAudioComponent')
+  local found=pc.Pawn:GetComponentByClass(class)
+  assert(self.live(found),'No se encontro el emisor de Mono')
+  return found
+ end)
+ if emitter then
+  self.heartbeatId,self.heartbeatEmitter,self.heartbeatTuned=id,emitter,elapsed
+  self:tuneHeartbeat(elapsed,0)
+  return true
+ end
+ -- Fallback: the synthesized cue in the native module.
+ return self:playWaveHeartbeat()
 end
 
 function FX:stopWarning()
  if not self.warning then return end
  self.warning,self.buildup,self.electricAt=nil,nil,nil
+ self.heartbeatId,self.heartbeatEmitter,self.heartbeatTuned=nil,nil,nil
  if self.waveHeartbeat then
   self:attempt('Fin de los latidos de separacion',function()
    assert(self.native.stop_heartbeat(),'No se pudo cerrar la salida de audio')
@@ -135,11 +158,15 @@ function FX:warningFor(pc,elapsed,limit)
  if not elapsed then self:stopWarning();return end
  if not self.warning then
   self.warning=true
-  self.electricAt=self:playHeartbeat(pc) and elapsed+1 or elapsed
+  self.electricAt=self:playHeartbeat(pc,elapsed) and elapsed+1 or elapsed
   self:attempt('Movimiento de camara de separacion',function()
    self.camera=pc.PlayerCameraManager
    self.shake=self.camera:PlayCameraShake(self:asset(shake),.18,0,rotation)
   end)
+ end
+ if self.heartbeatTuned and elapsed>=self.heartbeatTuned+.25 then
+  self.heartbeatTuned=elapsed
+  self:tuneHeartbeat(elapsed,250)
  end
  if self.electricAt and elapsed>=self.electricAt then
   self.electricAt=nil
