@@ -21,7 +21,7 @@ To turn it on, open **Multiplayer → 4 → 5** from the game's main menu, then 
 - **Offer a hand.** Press **F1** (P1), **F2** (P2) or **LB** on a gamepad once. If your partner is hanging from a ledge or falling in front of you within reach, you grab them and pull them up automatically. Press again to lower your hand.
 - **Boost your partner.** Turn it on in **Multiplayer → 4 → 3**. Press **F3** (P1) or **F4** (P2) to crouch. Your partner walks up in front, presses grab and gets launched upwards.
 - **Call your partner.** Shout to call them. A notice appears and, if they are off screen, an arrow points to them. **F9** and **F10** teleport one player to the other with a TV effect.
-- **Shared checkpoints.** If one player dies, both go back to the last checkpoint and P2 respawns with their settings. Optional *dangerous separation* distorts the screen if you drift too far apart and can cost you the checkpoint.
+- **Shared checkpoints.** If one player dies, both go back to the last checkpoint and P2 respawns with their settings. Optional *Player distance* settings decide what happens when someone stays off camera too long: restart at the checkpoint (with screen distortion first) or regroup, which brings P2 next to P1. You pick the grace time and whether a countdown appears.
 
 You can play on a shared keyboard, keyboard + gamepad, or two gamepads. The camera can be the stable shared camera, a shared framing that keeps both players in view, or **split screen** (horizontal or vertical), with options to fill the screen or keep the game's original framing.
 

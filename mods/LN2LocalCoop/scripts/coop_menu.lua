@@ -12,7 +12,8 @@ local cameraModes={'Compartida estable','Encuadre compartido','Dividida horizont
 local numberKeys={'One','Two','Three','Four','Five','Six','Seven','Eight','Nine'}
 M.numberKeys=numberKeys
 -- Páginas que se recorren con arriba / abajo y se confirman con Enter o A.
-M.cursorPages={home=true,play=true,camera=true,extras=true,gamepad=true}
+M.cursorPages={home=true,play=true,camera=true,extras=true,gamepad=true,separation=true}
+local separationModes={[0]='Desactivado','Reiniciar al checkpoint','Reagrupar'}
 
 -- Filas de una página, como las del menú del juego: texto centrado o etiqueta y valor.
 function M.rows(state)
@@ -56,6 +57,22 @@ function M.rows(state)
    {action='Five',label='Jugar como Six',value=yes(state.playAsSix),disabled=state.sixLocked,note=sixNote},
    {action='Six',label='Idioma',value=state.language=='en' and 'English' or 'Español'},
   }
+ elseif page=='separation' then
+  local sep=state.separation or {mode=0,tolerance=10}
+  local off=(sep.mode or 0)==0
+  local modeNotes={[0]='Los jugadores pueden separarse sin límite.',
+   'Si uno sigue fuera de cámara, ambos vuelven al último punto de control.',
+   'Si uno sigue fuera de cámara, el jugador 2 aparece junto al jugador 1.'}
+  local locked='Elige primero qué pasa al separarse.'
+  return {
+   {action='One',label='Al separarse',value=tr(separationModes[sep.mode or 0]),note=modeNotes[sep.mode or 0]},
+   {action='Two',label='Tolerancia',value=tr('%d s',sep.tolerance or 10),disabled=off,adjust=true,
+    note=off and locked or 'Segundos fuera de cámara antes de actuar. Izquierda y derecha para ajustar.'},
+   {action='Three',label='Aviso en pantalla',value=yes(sep.notice),disabled=off,
+    note=off and locked or 'Muestra una cuenta atrás antes de actuar.'},
+   {action='Four',label='Efecto de TV',value=yes(sep.tv),disabled=sep.mode~=2,
+    note=sep.mode~=2 and 'Solo al reagrupar.' or 'Interferencia y sonido de televisor al reagrupar.'},
+  }
  elseif page=='gamepad' then
   local pad=state.gamepad or {owner=1}
   local hint='Mando conectado.'
@@ -84,13 +101,14 @@ function M.rows(state)
   {action='Five',label='Controles del jugador 2',value=tr(p2Pad and 'Mando' or 'Teclado'),note=state.status},
   {action='Six',label='Opciones de teletransporte',note=state.status},
   {action='Seven',label='Mandos',value=padOwner==3 and tr('Dos mandos') or tr('Jugador %d',padOwner),note=state.status},
-  {action='Eight',label='Separación peligrosa',value=yes(state.separation and state.separation.enabled),note=state.status},
+  {action='Eight',label='Distancia entre jugadores',value=tr(separationModes[state.separation and state.separation.mode or 0]),
+   note='Qué pasa cuando un jugador se queda fuera de cámara.'},
   {action='Nine',label='Logros',note='Logros de Steam y logros propios de The Second Shadow.'},
  }
 end
 
 local titles={home='Multijugador',play='Modalidad de juego',camera='Modos de cámara',extras='Extras',
- hats='Sombrero del jugador 2',gamepad='Asignar mando',teleport='Teletransporte',controls='Controles del jugador 2',online='En línea'}
+ hats='Sombrero del jugador 2',gamepad='Asignar mando',separation='Distancia entre jugadores',teleport='Teletransporte',controls='Controles del jugador 2',online='En línea'}
 
 -- Estilo de los menús de Little Nightmares II: fondo oscurecido, título centrado y
 -- subrayado, opciones centradas (la elegida en blanco, el resto atenuadas) y las
@@ -172,7 +190,7 @@ function M.draw(hud,w,h,state,preset,font)
    row(i,r,on)
   end
   note(selected and selected.note)
-  if page=='camera' and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) then note('La separación peligrosa se pausa en pantalla dividida.',h-118*u) end
+  if page=='camera' and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) then note('La distancia entre jugadores no se vigila en pantalla dividida.',h-118*u) end
   if page=='gamepad' then
    text('Jugador 2: palanca izquierda para moverse y escalar, derecha para apuntar.',cx,top+3.4*rowH,.72,dim,.5)
    -- Botones actuales de P2, con su propia asignación.
@@ -247,6 +265,14 @@ function M.badge(hud,state,font)
  local message=state.rescueNotice or (state.tp and state.tp.notice~=''and state.tp.notice or state.status)
  hud:DrawRect(state.enabled and white or faded,22,26,2,22)
  hud:DrawText(Locale.notice(state.language,message),white,32,23,font,.68,false)
+end
+-- Cuenta atrás de Distancia entre jugadores, centrada arriba («Reagrupando en 3…»).
+local countdownText={restart='Volviendo al punto de control en %d…',regroup='Reagrupando en %d…'}
+function M.countdown(hud,w,h,state,font)
+ local kind,seconds=tostring(state.separationCountdown or ''):match('^(%a+):(%d+)$')
+ if not kind or not countdownText[kind] then return end
+ local u=math.min(w/1366,h/768)
+ hud:DrawText(Locale.text(state.language,countdownText[kind],tonumber(seconds)),white,w/2,h*.12,font,.95*u,false,.5)
 end
 function M.static(hud,w,h,frame)
  for i=1,16 do

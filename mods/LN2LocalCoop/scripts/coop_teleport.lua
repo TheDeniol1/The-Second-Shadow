@@ -41,6 +41,30 @@ function T:request(direction)
  self:message(direction=='toP1'and 'El jugador 2 se reunió con el jugador 1'or 'El jugador 1 se reunió con el jugador 2',now)
  return true
 end
+-- «Reagrupar» de Distancia entre jugadores: lleva a P2 hasta P1 sin las comprobaciones
+-- de suelo, agarre o espacio libre del teletransporte manual. Solo exige que ambos
+-- personajes estén en la partida.
+function T:regroup(effects)
+ local api=self.api;local now=self:now()
+ local ok,result,reason=pcall(function()
+  local first,second,why=api.players()
+  if not first then return false,why end
+  local origin=api.location(second)
+  local at=api.location(first)
+  local destination={X=at.X,Y=at.Y,Z=at.Z+25}
+  if not api.move(second,destination)then return false,'No se pudo reunir a los jugadores. Inténtalo de nuevo.'end
+  if effects then
+   local fxOk,fxError=pcall(api.effects,second,origin,destination,now,true)
+   if not fxOk then api.log('Efecto de reagrupar: '..tostring(fxError))end
+  end
+  return true
+ end)
+ if not ok then api.log('Reagrupar cancelado: '..tostring(result));return false end
+ if not result then api.log('Reagrupar en espera: '..tostring(reason));return false end
+ self.nextAt=now+1
+ self:message('El jugador 2 volvió con el jugador 1',now)
+ return true
+end
 function T:poll(down,bindings,allowed)
  local a,b=down(bindings.toP1),down(bindings.toP2)
  local ea,eb=a and not self.held.a,b and not self.held.b

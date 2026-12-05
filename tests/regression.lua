@@ -499,7 +499,7 @@ local function offscreen(seconds,player,observed,second)
  end
 end
 check(not offscreen(20,2,true) and separation.elapsed==0,'separation is opt-in')
-separation.enabled=true
+separation:setMode(1);separation:setTolerance(13)
 offscreen(8,2,true)
 check(not separation.warning,'the first observation does not count as time away')
 offscreen(.25,2,true)
@@ -512,6 +512,50 @@ check(not offscreen(13,1,true) and offscreen(.25,1,true)==1,'P1 can be lost afte
 check(not offscreen(3,1,true),'a loss only fires once')
 check(not offscreen(1,2,true,3) and separation.elapsed<1,'replacement pawn starts a new timer')
 print('PASS: opt-in offscreen loss, pause, rescue fade, either player and one restart per encounter.')
+do
+ local S=require('coop_separation')
+ check(S.new(true).mode==S.RESTART and S.new(false).mode==S.OFF and S.new(2).mode==S.REGROUP and S.new(7).mode==S.OFF,
+  'old on/off values become restart/off and unknown modes stay off')
+ local t=S.new(0)
+ check(t.tolerance==10 and not t.enabled,'defaults: off with ten seconds of tolerance')
+ check(t:cycleMode()==1 and t:cycleMode()==2 and t:cycleMode()==0,'mode cycles off, restart, regroup')
+ t:setTolerance(99);check(t.tolerance==30,'tolerance clamps to thirty');t:setTolerance(1);check(t.tolerance==3,'tolerance clamps to three')
+ t:adjustTolerance(-1,true);check(t.tolerance==30,'confirm wraps three to thirty')
+ t:adjustTolerance(1,true);check(t.tolerance==3,'confirm wraps thirty to three')
+ t:adjustTolerance(-1,false);check(t.tolerance==3,'left stops at three')
+ local r=S.new(2,4);local clock=0
+ local function away(seconds)
+  for _=1,seconds*4 do clock=clock+.25;local lost=r:update(clock,2,'left',true,1,2);if lost then return lost end end
+ end
+ away(.25)
+ check(r.warning and r:remaining()==4,'short tolerance warns from the start with a full countdown')
+ away(1.5);check(r:remaining()==3,'countdown counts whole seconds')
+ check(away(3)==2 and not r.warning,'regroup fires for P2 at the tolerance and silences the warning')
+ check(not away(1) and not r.warning and r.amount==0,'after regrouping no warning lingers')
+ r:retry(1);check(not away(.75) and away(.5)==2,'a failed regroup retries one second later')
+ r:reset();check(r.elapsed==0 and not r.fired,'a successful regroup restarts the timer')
+end
+do
+ local Menu=require('coop_menu')
+ local S=require('coop_separation')
+ local st={menuPage='separation',language='en',separation=S.new(0)}
+ local rows=Menu.rows(st)
+ check(#rows==4 and rows[1].value=='Disabled' and rows[2].disabled and rows[3].disabled and rows[4].disabled,
+  'player distance page locks its options while off')
+ st.separation:setMode(2);rows=Menu.rows(st)
+ check(rows[1].value=='Regroup' and rows[2].value=='10 s' and rows[2].adjust and not rows[4].disabled,'regroup unlocks tolerance and TV effect')
+ st.separation:setMode(1);rows=Menu.rows(st)
+ check(not rows[3].disabled and rows[4].disabled,'TV effect only applies to regrouping')
+ st.menuPage='home';rows=Menu.rows(st)
+ check(rows[8].label=='Distancia entre jugadores' and rows[8].value=='Restart at checkpoint','home row shows the chosen mode')
+ local drawn
+ local hud={DrawText=function(_,text)drawn=text end}
+ st.separationCountdown='regroup:3';Menu.countdown(hud,1366,768,st)
+ check(drawn=='Regrouping in 3…','countdown text is localized')
+ st.language='es';st.separationCountdown='restart:2';Menu.countdown(hud,1366,768,st)
+ check(drawn=='Volviendo al punto de control en 2…','checkpoint countdown in Spanish')
+end
+print('PASS: player distance modes, tolerance range, countdown and regroup retry.')
 local Spawn=require('coop_spawn')
 local spawned,slept,woke,cleaned,hidden,placed,completed,cancelled=0,0,0,0,false,0,0,0
 local present,animating,primaryFinished=true,true,false

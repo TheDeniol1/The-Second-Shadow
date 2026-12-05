@@ -271,7 +271,7 @@ function UI:sync(pc,state,preset,first,second)
  if self.live(self.world) and self.world:GetAddress()~=pc:GetWorld():GetAddress() then self:clear() end
  local tp=state.tp or {}
  local splitCall=state.split and state.call
- if not state.menu and not state.showStatus and not tp.flashFrame and not splitCall and not (first and second) then
+ if not state.menu and not state.showStatus and not tp.flashFrame and not splitCall and not state.separationCountdown and not (first and second) then
   if self.live(self.widget) and not self.hidden then self.widget:SetVisibility(1);self.hidden=true end
   return
  end
@@ -305,12 +305,13 @@ function UI:sync(pc,state,preset,first,second)
    state.padControls and state.padControls.revision or 0,tostring(state.controlsPad),tostring(state.controlsSlot),
    tostring(pad.p2Slot and pad:p2Slot()),tostring(pad.secondSlot),
    tostring(tp.effects),tp.notice or '',tp.flashFrame or '',pad.owner or 1,tostring(pad.slot),tostring(pad.routed),
-   state.hats and state.hats.revision or 0,tostring(state.separation.enabled),state.status,tostring(state.enabled),
+   state.hats and state.hats.revision or 0,tostring(state.separation.mode),tostring(state.separation.tolerance),
+   tostring(state.separation.notice),tostring(state.separation.tv),state.status,tostring(state.enabled),
    preset.name,tostring(state.showStatus),tostring(state.airRescue),tostring(state.jumpAssist),tostring(state.eventRedirect),
    tostring(state.sixLocked),tostring(state.playAsSix),tostring(state.sixAppearanceFailed),state.menuHover or '',state.menuCursor or 1,state.language or 'es',size},'|')
  else
   local badge=state.showStatus and (state.rescueNotice or (tp.notice and tp.notice~='' and tp.notice) or state.status)or ''
-  signature=table.concat({'badge',tostring(state.showStatus),tostring(state.enabled),badge,tp.flashFrame or '',
+  signature=table.concat({'badge',tostring(state.showStatus),tostring(state.enabled),badge,tp.flashFrame or '',state.separationCountdown or '',
    splitCall or '',splitCall and state.cameraMode or '',splitCall and tostring(state.callRescue) or '',state.language or 'es',size},'|')
  end
  if self.hidden or self.mouseMode~=state.menu then
@@ -370,6 +371,7 @@ function UI:sync(pc,state,preset,first,second)
  end
  if state.menu then self.layout.draw(hud,w,h,state,preset,nil);self.menuTargets=targets
  elseif state.showStatus then self.layout.badge(hud,state,nil) end
+ if not state.menu and state.separationCountdown and self.layout.countdown then self.layout.countdown(hud,w,h,state,nil) end
  if tp.flashFrame and self.layout.static then self.layout.static(hud,w,h,tp.flashFrame)end
  if splitCall and not state.menu then
   local vertical=state.cameraMode==4

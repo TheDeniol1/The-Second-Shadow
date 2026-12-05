@@ -130,7 +130,8 @@ function FX:stopWarning()
  self.shake,self.camera=nil,nil
 end
 
-function FX:warningFor(pc,elapsed)
+-- limit: segundos de tolerancia; la tensión final llega dos segundos y medio antes.
+function FX:warningFor(pc,elapsed,limit)
  if not elapsed then self:stopWarning();return end
  if not self.warning then
   self.warning=true
@@ -144,7 +145,7 @@ function FX:warningFor(pc,elapsed)
   self.electricAt=nil
   if not self:play(pc,electric)then self:play(pc,static)end
  end
- if elapsed>=10.5 and not self.buildup then
+ if elapsed>=(limit or 13)-2.5 and not self.buildup then
   self.buildup=true
   self:play(pc,buildup)
  end

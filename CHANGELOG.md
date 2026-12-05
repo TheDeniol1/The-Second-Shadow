@@ -10,6 +10,15 @@ Sucede a la v0.8.1 Alpha. Trae los logros propios del mod, un arma para cada jug
 - Los recorridos largos (sin morir, sin teletransporte, contrarreloj) se guardan en `achievement_runs.ini`, así que puedes cerrar el juego y seguir. Empezar una partida nueva los reinicia.
 - El progreso se guarda en `achievements.ini`. Al desbloquear uno sale un aviso en pantalla.
 
+## Distancia entre jugadores
+
+- **Multijugador → 8 · Distancia entre jugadores** sustituye a «Separación peligrosa» y abre un submenú:
+  - **Al separarse**: *Desactivado*, *Reiniciar al checkpoint* (la separación peligrosa de antes) o *Reagrupar*, que lleva a P2 junto a P1 sin las comprobaciones del teletransporte manual (suelo firme, agarre, espacio libre).
+  - **Tolerancia**: segundos fuera de cámara antes de actuar, de 3 a 30. Por defecto 10. Se ajusta con **Izquierda** / **Derecha** o la cruceta, y **Enter** suma un segundo.
+  - **Aviso en pantalla**: cuenta atrás centrada, «Reagrupando en 3…» o «Volviendo al punto de control en 3…».
+  - **Efecto de TV**: interferencia y sonido de tele al reagrupar, como con F9 y F10.
+- Si tenías la separación peligrosa activada, pasa a *Reiniciar al checkpoint*. Los efectos de distorsión y latidos ocupan los últimos 5 segundos de la tolerancia.
+
 ## Armas
 
 - **Un arma para cada jugador.** Cada arma que el juego deja en el suelo (hachas, martillos, tuberías, palos…) aparece duplicada a su lado, con la misma forma y los mismos ajustes, para que cada jugador pueda coger la suya. El mod las encuentra todas por su componente de arma al cargar cada zona, sin una lista arma por arma.
