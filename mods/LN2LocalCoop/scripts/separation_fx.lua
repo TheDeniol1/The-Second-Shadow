@@ -115,7 +115,11 @@ function FX:playWaveHeartbeat()
   local volume=math.max(0,math.min(1,settings:GetMasterAudioVolume()))
   return self.native.heartbeat(volume)
  end)
- if started then self.waveHeartbeat=true;return true end
+ if started then
+  self.waveHeartbeat=true
+  self.log('Latidos nativos iniciados')
+  return true
+ end
 end
 
 function FX:playHeartbeat(pc,elapsed)
