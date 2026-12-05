@@ -58,29 +58,37 @@ int stop_heartbeat_wave(void){
  return 1;
 }
 
+static double mix[SAMPLE_COUNT];
+
+/* Low, muffled beat, as if heard from inside the body. */
 static void add_thud(double start,double strength){
- int first=(int)(start*SAMPLE_RATE),length=SAMPLE_RATE*24/100;
+ int first=(int)(start*SAMPLE_RATE),length=SAMPLE_RATE*40/100;
  for(int i=0;i<length && first+i<SAMPLE_COUNT;i++){
   double t=(double)i/SAMPLE_RATE;
-  /* Short and a little higher, so the beat is heard on headphones too. */
-  double envelope=(1-exp(-400*t))*exp(-34*t);
-  double phase=6.28318530718*(95*t-110*t*t);
-  double tone=sin(phase)+.45*sin(2*phase)+.2*sin(3*phase);
-  samples[first+i]+=(short)(strength*envelope*tone);
+  double envelope=(1-exp(-60*t))*exp(-14*t);
+  mix[first+i]+=strength*envelope*sin(6.28318530718*(48*t-30*t*t));
  }
 }
 
 int play_heartbeat_wave(double volume){
  if(!stop_heartbeat_wave()||!load_wave())return 0;
  if(volume==0)return 1;
- memset(samples,0,sizeof(samples));
- /* From 100 to 150 beats per minute across the five-second warning. */
- double at=.04;
+ memset(mix,0,sizeof(mix));
+ /* From 75 to 115 beats per minute across the five-second warning. */
+ double at=.05;
  while(at<4.85){
-  add_thud(at,9000*volume);
-  add_thud(at+.13,5600*volume);
-  at+=60/(100+50*at/4.85);
+  add_thud(at,1);
+  add_thud(at+.18,.62);
+  at+=60/(75+40*at/4.85);
  }
+ /* One-pole low-pass at 350 Hz, then scale the peak to the volume. */
+ double keep=exp(-6.28318530718*350/SAMPLE_RATE),y=0,peak=0;
+ for(int i=0;i<SAMPLE_COUNT;i++){
+  y=(1-keep)*mix[i]+keep*y;mix[i]=y;
+  if(fabs(y)>peak)peak=fabs(y);
+ }
+ double gain=peak>0?26000*volume/peak:0;
+ for(int i=0;i<SAMPLE_COUNT;i++)samples[i]=(short)(mix[i]*gain);
  WaveFormat format={1,1,SAMPLE_RATE,2*SAMPLE_RATE,2,16,0};
  HANDLE opened=NULL;
  if(open_wave(&opened,(UINT)-1,&format,0,0,0))return 0;
