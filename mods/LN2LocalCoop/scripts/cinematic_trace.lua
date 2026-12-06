@@ -259,11 +259,26 @@ function T:snapshot(force,watchEnding)
  local label=watchEnding and 'Six en el final' or (chapter and 'Six en '..chapter)
  self:guard('Six en cinemáticas',function()self:snapshotSix(pc,label,force,watchEnding)end)
 end
-function T:scan()
+-- The level's sequence actors. Finding them searches every object of the
+-- game, so the list is refreshed every two seconds (or on F8) and the 0.25 s
+-- check only asks the known actors whether they play.
+T.listEvery=2
+function T:sequenceActors(pc,force,now)
+ now=now or os.clock()
+ local ok,world=pcall(function()return pc:GetWorld()end)
+ if not ok then world=nil end
+ local list=self.sequenceList
+ if force or not list or list.world~=world or now<list.at or now-list.at>=T.listEvery then
+  list={at=now,world=world,actors=FindAllOf('LevelSequenceActor')or{}}
+  self.sequenceList=list
+ end
+ return list.actors
+end
+function T:scan(force,now)
  local c=self.c;local pc,first,second=self:players()
  local current,sequences={},{}
  if c.live(pc)then
-  for _,actor in ipairs(FindAllOf('LevelSequenceActor')or{})do
+  for _,actor in ipairs(self:sequenceActors(pc,force,now))do
    if c.live(actor)and c.world(actor,pc)then
     self:guard('sequence '..self:name(actor),function()
      local player=actor.SequencePlayer
@@ -306,10 +321,10 @@ function T:update(now,watchEnding)
  self:guard('update',function()
   if now<self.nextScan and now>=self.nextScan-0.25 then return end
   self.nextScan=now+0.25
-  self:scan();self:snapshot(false,watchEnding)
+  self:scan(false,now);self:snapshot(false,watchEnding)
  end)
 end
 function T:mark()
- self:guard('marca',function()self:emit('MARCA F8');self:scan();self:snapshot(true)end)
+ self:guard('marca',function()self:emit('MARCA F8');self:scan(true);self:snapshot(true)end)
 end
 return T

@@ -1059,7 +1059,7 @@ end
 
 function M:sixPawn()
  if self.live(self.six) then return self.six end
- if os.clock()-(self.sixSearch or 0)<2 then return nil end
+ if os.clock()-(self.sixSearch or 0)<10 then return nil end
  self.sixSearch=os.clock()
  for _,cls in ipairs({'BP_SixPawn_C','BP_SixPawn_WithCoat_C'})do
   local ok,six=pcall(FindFirstOf,cls)
@@ -1073,7 +1073,7 @@ function M:p2Light(p2)
  local key=p2:GetAddress()
  if self.live(self.light) and self.lightOwner==key then return self.light end
  self.light=nil
- if os.clock()-(self.lightSearch or 0)<2 then return nil end
+ if os.clock()-(self.lightSearch or 0)<10 then return nil end
  self.lightSearch=os.clock()
  local ok,lights=pcall(FindAllOf,'SpotLightComponent')
  if not ok or not lights then return nil end
