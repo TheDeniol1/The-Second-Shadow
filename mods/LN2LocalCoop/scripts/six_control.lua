@@ -194,6 +194,10 @@ function Six:sync(second,proxy,first,paused,scene,ready)
   and primaryAsset:GetFullName():find('_CoOp_',1,true)
  local blocked=scene or cooperativeScene or controller:IsMoveInputIgnored()
   or (c.live(control) and control:IsPlayingOverrideAnimation() and not (c.ownsAssist and c.ownsAssist(story)))
+ local reason=(not ready and 'preparando') or (scripted and 'orden de la historia') or (scene and 'escena')
+  or (cooperativeScene and 'escena cooperativa') or (controller:IsMoveInputIgnored() and 'entrada bloqueada por el juego')
+  or (blocked and 'animacion del juego') or nil
+ self:note(reason)
  if not ready or scripted or blocked then
   self:restoreAI()
  elseif paused then
@@ -203,6 +207,20 @@ function Six:sync(second,proxy,first,paused,scene,ready)
  end
  pair.paused=paused
  return story
+end
+
+-- Registro para los informes de "Six no se mueve": por qué P2 no tiene el
+-- control, solo si dura más de unos segundos.
+Six.reportAfter=4
+function Six:note(reason,now)
+ now=now or os.clock()
+ if reason~=self.reason then
+  if self.reasonLogged and not reason then self.c.log('Jugar como Six: P2 recupera el control de Six') end
+  self.reason,self.reasonSince,self.reasonLogged=reason,now,false
+ elseif reason and not self.reasonLogged and now-self.reasonSince>=Six.reportAfter then
+  self.reasonLogged=true
+  self.c.log(string.format('Jugar como Six: P2 lleva %d s sin controlar a Six (%s)',Six.reportAfter,reason))
+ end
 end
 
 function Six:update(direction,input)

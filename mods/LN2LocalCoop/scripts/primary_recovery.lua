@@ -13,7 +13,7 @@ function M:update(pc,allowed)
  if self.interrupted or world~=self.world or not api.same(pc,self.pc) or not api.same(pc.Pawn,self.pawn) then
   self.pending=self.seen or false
   self.seen=true;self.pc=pc;self.pawn=pc.Pawn;self.world=world;self.readyAt=now+1
-  self.interrupted,self.focused=nil,nil
+  self.interrupted,self.focused,self.checkAt=nil,nil,nil
  end
  if self.pending and allowed and now>=self.readyAt and api.intent(pc) then
   local restored=api.restore(pc,not self.focused)
@@ -21,6 +21,13 @@ function M:update(pc,allowed)
   if restored==false then self.readyAt=now+.4;return false end
   self.pending=false
   return true
+ end
+ -- Red de seguridad durante la partida: si P1 intenta moverse, se comprueba
+ -- (como mucho una vez por segundo) que su entrada siga viva. La comprobación
+ -- no toca nada cuando la entrada está bien.
+ if api.check and not self.pending and allowed and now>=(self.checkAt or 0) and api.intent(pc) then
+  self.checkAt=now+1
+  api.check(pc)
  end
  return false
 end
