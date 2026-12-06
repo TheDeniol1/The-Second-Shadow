@@ -171,6 +171,40 @@ chapter:update(first,true)
 chapterTime=4.2
 check(chapter:update(first,true) and attempts==4,'late P2 controller initialization rechecks P1')
 print('PASS: chapter travel, save reload and deferred native primary recovery.')
+do
+ local t,checks,wants=0,0,false
+ local pc={valid=true,Pawn={valid=true}}
+ local guard=Recovery.new({live=live,same=function(a,b)return a==b end,
+  clock=function()return t end,intent=function()return wants end,
+  restore=function()error('first pawn must not be restored')end,
+  check=function(p)assert(p==pc);checks=checks+1 end})
+ guard:update(pc,true)
+ check(checks==0,'no in-game check without movement intent')
+ wants=true
+ check(not guard:update(pc,false) and checks==0,'no in-game check in menus or scenes')
+ guard:update(pc,true)
+ check(checks==1,'P1 trying to move checks its input')
+ t=.5;guard:update(pc,true)
+ check(checks==1,'the in-game check is throttled to once per second')
+ t=1.1;guard:update(pc,true)
+ check(checks==2,'the in-game check repeats while P1 keeps trying')
+end
+print('PASS: in-game P1 input safety net only while P1 tries to move.')
+do
+ local Six=require('six_control')
+ local logs={}
+ local six=Six.new({log=function(s)logs[#logs+1]=s end,key=function()end,live=live,same=function(a,b)return a==b end})
+ six:note('orden de la historia',0)
+ six:note('orden de la historia',2)
+ check(#logs==0,'short Six handovers are not logged')
+ six:note('orden de la historia',Six.reportAfter)
+ check(#logs==1 and logs[1]:find('orden de la historia',1,true),'long loss of Six control is logged with its reason')
+ six:note('orden de la historia',Six.reportAfter+5)
+ check(#logs==1,'the loss is logged once')
+ six:note(nil,20)
+ check(#logs==2 and logs[2]:find('recupera',1,true),'regaining control is logged')
+end
+print('PASS: Six control loss is reported with its reason.')
 local Bindings=require('coop_bindings')
 local bindings=Bindings.new(Input.presets[1])
 local function keys(values)return function(key)return values[key] or false end end

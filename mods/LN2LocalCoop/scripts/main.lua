@@ -763,11 +763,11 @@ local function safe(fn)
    pcall(bullyHead.reset,bullyHead)
    pcall(weapons.reset,weapons)
    pcall(bullyRules.reset,bullyRules)
-   musicBox:reset()
-    towerAxe:reset()
-   pcall(television.reset,television)
-   hoist:reset()
    pcall(ledgeRescue.reset,ledgeRescue)
+   pcall(musicBox.reset,musicBox)
+   pcall(towerAxe.reset,towerAxe)
+   pcall(television.reset,television)
+   pcall(hoist.reset,hoist)
    pcall(function() sixControl:restore() end)
    state.enabled=false; pcall(function() spawn:disable();driver:stop(); driver:remove() end)
    pcall(subjects.setEnabled,subjects,false)
@@ -1026,6 +1026,20 @@ local function inspect()
  weapons:mark()
  inputState()
  local pc=p1(); log(Menu.version..' | '..state.status..' | spawn='..spawn.phase)
+ -- Para los informes de "no me puedo mover": estado del control de cada jugador.
+ local okControl,errControl=pcall(function()
+  if live(pc) then
+   log(string.format('Control P1: tick=%s entrada ignorada=%s ayuda de la mano=%s impulso=%s',
+    tostring(pc:IsActorTickEnabled()),tostring(pc:IsMoveInputIgnored()),
+    tostring(ledgeRescue.control.active~=nil),tostring(hoist.active~=nil)))
+  end
+  if state.playAsSix then
+   log('Control de Six: P2 '..(sixControl.ai and 'la controla' or ('sin control ('..tostring(sixControl.reason or 'sin Six en escena')..')')))
+  else
+   log('Control P2: adaptador nativo '..(native:ready() and 'listo' or 'sin enlazar'))
+  end
+ end)
+ if not okControl then log('Diagnostico de control: '..tostring(errControl)) end
  if camera.active then
   local name=live(camera.actor) and camera.actor:GetFullName() or 'sin seguimiento compartido'
   log(string.format('Camara cooperativa: %.1f%% | %s',camera.amount*100,name))
@@ -1113,6 +1127,20 @@ primaryRecovery=PrimaryRecovery.new({live=live,same=same,
   if result==1 then log('Contexto nativo del teclado de P1 reconstruido') end
   if result==nil and refocus then log('Contexto nativo de P1 pendiente; se reintentará con movimiento') end
   return result~=nil
+ end,
+ -- P1 intenta moverse fuera de menús y escenas. Si una ayuda del mod dejó su
+ -- controlador congelado sin estar activa, o su entrada nativa quedó vacía,
+ -- se recupera aquí en lugar de obligar a reiniciar el juego.
+ check=function(pc)
+  if not pc:IsActorTickEnabled() and not (ledgeRescue and ledgeRescue.control.active) then
+   pc:SetActorTickEnabled(true)
+   log('P1 seguía congelado sin ninguna ayuda activa; se le devuelve el control')
+  end
+  if not (native.api and native.api.primary_input) then return end
+  local second=world(pc,driver.pc) and same(driver.pc.Player,driver.player) and driver.pc:GetAddress() or 0
+  if native.api.primary_input(pc:GetAddress(),second)==1 then
+   log('P1 había perdido su entrada durante la partida; contexto reconstruido')
+  end
  end})
 local function confirmCheckpoint(first)
  local spawning=spawn:confirmReload(first)

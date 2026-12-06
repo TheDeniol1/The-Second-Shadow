@@ -11,6 +11,11 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 | Pantalla dividida | Algunos cruces entre planos o recargas con los jugadores en tramos distintos no están revisados. | En pruebas |
 | Mandos | Jugar con dos mandos a la vez solo está probado en simulación. | Falta probar con dos mandos físicos |
 | Campaña | Puzles, persecuciones y escenas del Hospital, la Ciudad Pálida y la Torre pueden bloquear el progreso o dejar a P2 quieto. | En pruebas |
+| Jugar como Six | Six no se agacha en algunos casos. | Reportado, en investigación |
+| Jugar como Six | Algunas escaleras y superficies para trepar no funcionan con Six. | Reportado, falta saber cuáles |
+| Cámara | La cámara se queda atrás cuando un jugador reaparece o Six sale del cuadro. | Reportado, en investigación |
+| Bosque | Fallo visual al principio, cuando Six ayuda a Mono a subir. | Reportado, falta una captura |
+| Controles | A veces un jugador deja de poder moverse hasta reiniciar el juego. | Red de seguridad incluida para P1; falta confirmarla en partida |
 
 ## Funciones previstas
 

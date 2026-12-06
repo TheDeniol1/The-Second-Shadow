@@ -44,7 +44,13 @@ end
 function M:sixCrouch(animator,held)
  if not (self.api and self.api.six_crouch and self.live(animator)) then return end
  local pawn=animator.mPawnSelf
- if self.live(pawn) then self.api.six_crouch(pawn:GetAddress(),animator:GetAddress(),held and 1 or 0) end
+ if not self.live(pawn) then return end
+ local ok=self.api.six_crouch(pawn:GetAddress(),animator:GetAddress(),held and 1 or 0)
+ -- Una vez por intento fallido, para que el registro explique "Six no se agacha".
+ if held and not ok and not self.sixCrouchRefused then
+  self.sixCrouchRefused=true
+  self.log('Jugar como Six: el adaptador nativo no pudo agachar a Six')
+ elseif ok then self.sixCrouchRefused=nil end
 end
 function M:jump(held,wasHeld)
  if not self:ready() or not self.api.jump then return false end

@@ -46,6 +46,12 @@ Sucede a la v0.8.1 Alpha. Trae los logros propios del mod, un arma para cada jug
 - Las cuatro teclas de apuntar aparecen en **Multijugador → 5** y se pueden cambiar como las demás. Si tus preferencias ya usaban alguna de esas teclas para otra acción, esa se conserva y la de apuntar toma otra libre.
 - **P2 ya puede barrerse.** Corre y pulsa agacharse (**P** en el teclado, **LT** en el mando) para deslizarte como P1.
 
+## Correcciones tras las primeras pruebas
+
+- **P1 recupera el control solo.** Si P1 intenta moverse y no responde (su entrada se quedó vacía o una ayuda del mod lo dejó congelado), el mod se lo devuelve en un segundo en lugar de obligar a reiniciar el juego.
+- Si el mod se detiene por un error, P1 siempre queda descongelado.
+- **F8** anota ahora el estado del control de cada jugador. Con **Jugar como Six**, el registro dice por qué P2 no controla a Six cuando pasa más de 4 segundos sin hacerlo, y avisa si Six no puede agacharse.
+
 ## Cámara
 
 - **Encuadre compartido** (Multijugador → 2 → 2) sustituye a «Compartida original». Enfoca a ambos jugadores: la cámara se desplaza con suavidad hacia el punto entre los dos y abre el encuadre si hace falta.
