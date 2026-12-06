@@ -6,6 +6,9 @@
 -- copy never joins the save system or the cross-level object list.
 local Weapons={};Weapons.__index=Weapons
 local scan=1.0
+-- Searching every object of the game is the costly part: the list of the
+-- level's weapons is reused between searches.
+local search=4.0
 local spacing=60
 local lift=20
 local maxSpawns=2
@@ -141,8 +144,16 @@ function Weapons:holder(actor)
 end
 
 -- Every weapon of the loaded levels, found through the weapon component.
-function Weapons:find(first)
+function Weapons:find(first,now)
  local api=self.api
+ local cache=self.found
+ if cache and now and now>=cache.at and now-cache.at<search and api.same(cache.first,first) then
+  local list={}
+  for _,actor in ipairs(cache.list) do
+   if api.live(actor) and not self.copies[actor:GetAddress()] then list[#list+1]=actor end
+  end
+  return list
+ end
  local found,seen={},{}
  for _,component in ipairs(FindAllOf('WeaponComponentCode') or {}) do
   local ok,actor=pcall(function()return component:GetOwner()end)
@@ -154,6 +165,7 @@ function Weapons:find(first)
    end
   end
  end
+ self.found={at=now or 0,first=first,list=found}
  return found
 end
 
@@ -249,7 +261,7 @@ function Weapons:step(first,second,now,paused)
  local canHold,pickup=pcall(function()return second:GetPlayerPickupInterface()end)
  if not canHold or not api.live(pickup) then return end
  local present={}
- for _,source in ipairs(self:find(first)) do
+ for _,source in ipairs(self:find(first,now)) do
   local name=source:GetFullName()
   local address=source:GetAddress()
   present[address]=true
@@ -294,7 +306,7 @@ function Weapons:reset()
  for _,entry in pairs(self.sources) do
   pcall(self.release,self,entry,'reinicio')
  end
- self.sources,self.copies,self.scanAt={},{},nil
+ self.sources,self.copies,self.scanAt,self.found={},{},nil,nil
 end
 
 function Weapons:mark()

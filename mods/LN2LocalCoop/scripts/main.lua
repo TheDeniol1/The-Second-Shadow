@@ -567,7 +567,7 @@ local lift=Lift.new({log=log,
   end
  end,
  sequences=function()return cinematicTrace.sequences end,
- -- The game's elevator actors, looked up again every two seconds.
+ -- The game's elevator actors, looked up again every five seconds.
  elevators=function()
   local now=os.clock()
   if not elevatorCache or now>=elevatorCache.at then
@@ -578,7 +578,7 @@ local lift=Lift.new({log=log,
      if pc and world(actor,pc)then list[#list+1]=actor end
     end
    end
-   elevatorCache={at=now+2,list=list}
+   elevatorCache={at=now+5,list=list}
   end
   local list={}
   for _,actor in ipairs(elevatorCache.list)do if live(actor)then list[#list+1]=actor end end

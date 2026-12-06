@@ -50,6 +50,7 @@ Sucede a la v0.8.1 Alpha. Trae los logros propios del mod, un arma para cada jug
 
 - **P1 recupera el control solo.** Si P1 intenta moverse y no responde (su entrada se quedó vacía o una ayuda del mod lo dejó congelado), el mod se lo devuelve en un segundo en lugar de obligar a reiniciar el juego.
 - Si el mod se detiene por un error, P1 siempre queda descongelado.
+- **Rendimiento.** El mod busca mucho menos a menudo entre todos los objetos del juego (escenas, armas, elevadores, Six y la linterna de P2), que era lo que más costaba en cada fotograma. Las comprobaciones rápidas siguen igual.
 - **F8** anota ahora el estado del control de cada jugador. Con **Jugar como Six**, el registro dice por qué P2 no controla a Six cuando pasa más de 4 segundos sin hacerlo, y avisa si Six no puede agacharse.
 
 ## Cámara

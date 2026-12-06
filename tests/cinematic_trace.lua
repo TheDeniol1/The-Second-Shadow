@@ -167,5 +167,18 @@ assert(logs[#logs]:find('Six en Hospital BP_SixPawn_C',1,true),'F8 traces Six in
 observedSix=nil
 trace:snapshot(false,false)
 assert(logs[#logs]:find('Six en Hospital - asset=-',1,true),'story disappearance is recorded without modifying the actor')
+do
+ local searches=0
+ FindAllOf=function()searches=searches+1;return {actor}end
+ local t=Trace.new({live=function(o)return o and o.valid end,same=function(a,b)return a==b end,
+  world=function()return true end,p1=function()return pc end,driver={},state={enabled=true},
+  log=function()end,phase=function()return 'active'end})
+ t:update(10);t:update(10.3);t:update(10.6);t:update(11.0)
+ assert(searches==1,'the sequence actor list is reused between full searches')
+ t:update(12.1)
+ assert(searches==2,'the sequence actor list is refreshed every two seconds')
+ t:mark()
+ assert(searches==3,'F8 always searches again')
+end
 FindAllOf,StaticFindObject,RegisterHook=oldFind,oldStatic,oldHook
 print('PASS: cinematic trace ownership, event attribution, throttling, scene exit and error isolation.')
