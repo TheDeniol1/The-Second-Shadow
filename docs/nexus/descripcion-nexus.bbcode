@@ -36,6 +36,7 @@ Player 2 can be a [b]second Mono[/b] with their own hat, or take control of the 
 [*][b]New "Shared framing" camera[/b] that keeps both players in frame, moving smoothly to the point between them and widening the shot when needed.
 [*][b]"Original framing"[/b] is now a simple Yes/No switch that leaves the game's camera untouched.
 [*][b]Smoother stable shared camera[/b] (it starts opening earlier and follows a soft curve), and [b]fill screen in horizontal split no longer zooms in[/b]: each view keeps the original camera height and shows more of the scene at the sides.
+[*][b]Fixes after the first player feedback:[/b] if P1 stops responding to input, the mod now gives control back within a second instead of forcing a game restart, and P1 is always unfrozen if the mod stops on an error. [b]Better performance:[/b] the mod scans the game's objects far less often, which was its heaviest per-frame cost (a weapon or lift in a freshly loaded area may take a few seconds longer to be recognized).
 [/list]
 
 [line]
@@ -298,6 +299,7 @@ El jugador 2 puede ser un [b]segundo Mono[/b] con su propio sombrero, o tomar el
 [*][b]Nueva cámara «Encuadre compartido»[/b] que mantiene a los dos en cuadro: se desplaza con suavidad al punto entre ambos y abre el plano si hace falta.
 [*][b]«Encuadre original»[/b] pasa a ser un Sí/No que deja la cámara del juego tal cual.
 [*][b]Cámara compartida estable más suave[/b] (empieza a abrirse antes y sigue una curva suave) y [b]llenar pantalla en dividida horizontal ya no hace zoom[/b]: cada vista conserva la altura original de la cámara y muestra más escena a los lados.
+[*][b]Correcciones tras las primeras pruebas:[/b] si P1 deja de responder a los controles, el mod le devuelve el control en un segundo en lugar de obligar a reiniciar el juego, y P1 siempre queda descongelado si el mod se detiene por un error. [b]Mejor rendimiento:[/b] el mod recorre los objetos del juego mucho menos a menudo, que era lo que más costaba en cada fotograma (un arma o un elevador de una zona recién cargada puede tardar unos segundos más en reconocerse).
 [/list]
 
 [line]
