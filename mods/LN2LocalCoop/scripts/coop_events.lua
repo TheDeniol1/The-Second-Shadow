@@ -209,8 +209,10 @@ end
 -- un local de su gráfica (0xa8) y luego pregunta por «el jugador», que siempre
 -- era P1: P1 no quedaba sumergido y el sonido de sumergirse se repetía. Con esta
 -- regla, mientras trata a P2 la consulta responde P2.
+-- Desactivada: con ella el Cazador también veía a P2. Se deja la estructura
+-- para cuando sepamos qué guarda de verdad ese local.
 local slotRules={
- {path='/Game/GameplayLogic/AbilitySetOverrides/SpecialCase/BP_DeepMudVolume.BP_DeepMudVolume_C:ExecuteUbergraph_BP_DeepMudVolume',offset=0xa8,label='barro profundo'},
+ --{path='/Game/GameplayLogic/AbilitySetOverrides/SpecialCase/BP_DeepMudVolume.BP_DeepMudVolume_C:ExecuteUbergraph_BP_DeepMudVolume',offset=0xa8,label='barro profundo'},
 }
 function E:slots(clock)
  local api=self.api

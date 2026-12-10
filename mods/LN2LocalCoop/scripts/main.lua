@@ -1108,6 +1108,15 @@ local function inspect()
   else
    log('Control P2: adaptador nativo '..(native:ready() and 'listo' or 'sin enlazar'))
   end
+  -- Escondite en el barro del Bosque: variables del volumen de barro profundo
+  -- y del script del pantano, para saber qué decide si el Cazador te ve.
+  for _,class in ipairs({'BP_DeepMudVolume_C','LVL_1_550_Swamp_C'}) do
+   pcall(function()
+    for _,object in ipairs(FindAllOf(class) or {}) do
+     if live(object) and object:GetFullName():find('/Wilderness/',1,true) and not object:GetFullName():find('Default__',1,true) then sixControl:traceObject('Escondite '..class,object) end
+    end
+   end)
+  end
   -- Escondite en el agua del Bosque: el estado de visibilidad de cada jugador.
   local visibilityClass=StaticFindObject('/Script/Helios.VisibilityComponent')
   for _,entry in ipairs({{'P1',pc.Pawn},{'P2',sixControl.ai and sixControl.ai.actor or driver.pawn}}) do
