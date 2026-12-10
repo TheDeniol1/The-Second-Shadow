@@ -1108,6 +1108,19 @@ local function inspect()
   else
    log('Control P2: adaptador nativo '..(native:ready() and 'listo' or 'sin enlazar'))
   end
+  -- Escondite en el agua del Bosque: el estado de visibilidad de cada jugador.
+  local visibilityClass=StaticFindObject('/Script/Helios.VisibilityComponent')
+  for _,entry in ipairs({{'P1',pc.Pawn},{'P2',sixControl.ai and sixControl.ai.actor or driver.pawn}}) do
+   pcall(function()
+    local found=entry[2]:K2_GetComponentsByClass(visibilityClass)
+    local list={}
+    if type(found)=='table' then
+     for _,part in ipairs(found)do if type(part.get)=='function' then part=part:get() end;list[#list+1]=part end
+    else found:ForEach(function(_,element)list[#list+1]=element:get()end) end
+    for _,part in ipairs(list)do sixControl:traceObject(entry[1]..' visibilidad',part) end
+    if #list==0 then log('Escondite: '..entry[1]..' no tiene VisibilityComponent') end
+   end)
+  end
  end)
  if not okControl then log('Diagnostico de control: '..tostring(errControl)) end
  if camera.active then
