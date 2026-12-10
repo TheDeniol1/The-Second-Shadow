@@ -161,6 +161,37 @@ function Mud:unrouteLevel()
  for address in pairs(routed) do pcall(function()api.native:routeActor(address,false)end) end
 end
 
+-- En modo Six, la Six de la historia (dirigida por P2) no es objetivo del
+-- Cazador en el pantano, como cuando la lleva la IA. Se apagan su
+-- VisibilityComponent y su TargetComponent y se vuelven a encender al salir.
+function Mud:ignoreSix(six,on)
+ local api=self.api
+ if on and not self.ignored then
+  local parts={}
+  for _,name in ipairs({'VisibilityComponent','TargetComponent'}) do
+   local ok,list=pcall(function()return six:K2_GetComponentsByClass(StaticFindObject('/Script/Helios.'..name))end)
+   if ok and list then
+    for i=1,#list do
+     local component=list[i]
+     if api.live(component) and component:IsActive() then
+      component:Deactivate()
+      parts[#parts+1]=component
+     end
+    end
+   end
+  end
+  self.ignored={six=six,parts=parts}
+  api.log('Barro profundo: el Cazador ignora a Six en el pantano ('..#parts..' componentes apagados)')
+ elseif not on and self.ignored then
+  local ignored=self.ignored
+  self.ignored=nil
+  for _,component in ipairs(ignored.parts) do
+   if api.live(component) then pcall(function()component:Activate(false)end) end
+  end
+  api.log('Barro profundo: el Cazador vuelve a ver a Six')
+ end
+end
+
 function Mud:step(first,second,now,events)
  local api=self.api
  self.first,self.second=first,second
@@ -172,6 +203,9 @@ function Mud:step(first,second,now,events)
   self.source,self.spawns,self.exhausted=address,0,nil
  end
  self:pin(source,first,1,'el barro del nivel')
+ local isSix=false
+ pcall(function()isSix=second:GetFullName():find('BP_SixPawn_C',1,true)~=nil end)
+ self:ignoreSix(second,not events and isSix)
  if not events then return self:release() end
  if self.kept~=address and api.native:routeActor(address,'p1') then
   self.kept=address
@@ -337,6 +371,7 @@ end
 
 function Mud:reset()
  self:release()
+ if self.ignored then pcall(self.ignoreSix,self,nil,false) end
  self.source,self.spawnedAt=nil,nil
  self.boards={}
 end
