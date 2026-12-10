@@ -144,6 +144,55 @@ function Six:takeInput(controller,actor)
  ai.animator:SetMoveSpeedRate(1)
  c.log('Jugar como Six: entrada de P2 en '..actor:GetFullName())
  self:traceLook({Six=actor,controlador=controller,animador=ai.animator,cerebro=ai.brain})
+ self:stopLooking(controller)
+end
+
+-- La IA de Six mira con su Lookinator (del controlador). Al apagar su cerebro
+-- para que la mueva P2, el último punto al que miraba (a veces el suelo, a un
+-- lado) se quedaba fijo. Se le dice que deje de mirar; la IA vuelve a elegir
+-- a dónde mirar cuando recupera a Six.
+function Six:stopLooking(controller)
+ local c=self.c
+ local look
+ pcall(function()look=controller.mLookinator end)
+ if not c.live(look) then return end
+ local ok,err=pcall(function()look:StopLooking()end)
+ if not ok and not self.lookFailed then
+  self.lookFailed=true
+  c.log('Jugar como Six: no se pudo soltar la mirada de la IA: '..tostring(err))
+ elseif ok and not self.lookStopped then
+  self.lookStopped=true
+  c.log('Jugar como Six: la mirada de la IA se suelta al tomar P2 el control')
+ end
+end
+
+-- Todas las propiedades y funciones de un objeto, para el registro.
+function Six:traceObject(label,object)
+ local c=self.c
+ if not c.live(object) then c.log('Jugar como Six: '..label..' no existe');return end
+ local props,funcs={},{}
+ local class=object:GetClass()
+ local depth=0
+ while class and class:IsValid() and depth<4 do
+  local owner=class:GetFName():ToString()
+  if owner=='Object' or owner=='ActorComponent' then break end
+  class:ForEachProperty(function(property)
+   local name=property:GetFName():ToString()
+   local okValue,value=pcall(function()return object[name] end)
+   local shown=''
+   if okValue then
+    if type(value)=='userdata' then
+     local okName,full=pcall(function()return value:GetFullName() end)
+     shown=okName and full or 'objeto'
+    else shown=tostring(value) end
+   end
+   props[#props+1]=name..'='..shown
+  end)
+  class:ForEachFunction(function(fn)funcs[#funcs+1]=fn:GetFName():ToString() end)
+  class=class:GetSuperStruct();depth=depth+1
+ end
+ c.log('Jugar como Six: '..label..' '..object:GetFullName()..' | propiedades: '..table.concat(props,', '))
+ c.log('Jugar como Six: '..label..' funciones: '..table.concat(funcs,', '))
 end
 
 -- Diagnóstico de "Six se queda mirando hacia abajo a un lado": una vez por
@@ -176,6 +225,7 @@ function Six:traceLook(objects)
     class=class:GetSuperStruct();depth=depth+1
    end
    c.log('Jugar como Six: mirada en '..label..' ('..object:GetFullName()..'): '..(#names>0 and table.concat(names,', ') or 'ninguna'))
+   if label=='controlador' then self:traceObject('Lookinator',object.mLookinator) end
   end)
   if not ok then c.log('Jugar como Six: no se pudo leer la mirada en '..label..': '..tostring(err)) end
  end

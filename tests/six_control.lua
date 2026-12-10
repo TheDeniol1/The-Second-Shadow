@@ -145,8 +145,11 @@ do
  local guard=Six.new({live=live,same=same,world=function(a,b)return a.world==b.world end,
   key=function(name)return name end,log=function(s)logs[#logs+1]=s end,storyPawn=function()return story2 end,
   crouch=function()end,park=function()end})
+ local lookinator={stops=0,StopLooking=function(self)self.stops=self.stops+1 end}
+ story2.Controller.mLookinator=lookinator
  orders2.mQueuedScriptedOrders={{}}
  guard:sync(second2,proxy2,first2,false,false,true,true,0)
+ assert(lookinator.stops==0,'the AI keeps looking while it owns Six')
  guard:sync(second2,proxy2,first2,false,false,true,true,Six.rescueAfter-1)
  assert(not guard.ai,'a story order keeps Six for a while')
  guard:sync(second2,proxy2,first2,false,true,true,true,Six.rescueAfter+1)
@@ -154,6 +157,7 @@ do
  guard:sync(second2,proxy2,first2,false,false,true,true,Six.rescueAfter+2)
  guard:sync(second2,proxy2,first2,false,false,true,true,2*Six.rescueAfter+3)
  assert(guard.ai and not brain2.tick,'P2 takes Six back after trying to move through a stuck order')
+ assert(lookinator.stops==1,'the frozen AI gaze is released when P2 takes Six')
  guard:sync(second2,proxy2,first2,false,false,true,false,2*Six.rescueAfter+4)
  assert(guard.ai,'a short pause keeps control')
  guard:sync(second2,proxy2,first2,false,false,true,false,2*Six.rescueAfter+3+Six.idleReturn+.1)
