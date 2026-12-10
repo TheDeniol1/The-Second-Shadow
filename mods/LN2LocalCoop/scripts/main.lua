@@ -1107,6 +1107,28 @@ local function inspect()
    return string.format('%s=(%.0f, %.0f, %.0f) oculto=%s colision=%s',label,v.X,v.Y,v.Z,tostring(actor.bHidden),tostring(actor:GetActorEnableCollision()))
   end
   log('Cabaña: '..at('P1',pc and pc.Pawn)..' | '..at('Mono invisible',driver.pawn)..' | '..at('Six',sixControl:actor()))
+  -- Estado de cada volumen de la cabaña respecto a P1 y al Mono invisible.
+  local function overlaps(volume,pawn,pawnCheck)
+   if not live(pawn) then return '-' end
+   local ok,v=pcall(function()if pawnCheck then return volume:IsPawnOverlapping(pawn) end return volume:IsOverlappingActor(pawn) end)
+   return ok and tostring(v) or ('error '..tostring(v))
+  end
+  for _,class in ipairs({'BP_SublevelHidingVolume_C','RoomVolume'}) do
+   for _,volume in ipairs(FindAllOf(class) or {}) do
+    local okName,full=pcall(function()return volume:GetFullName()end)
+    if okName and full and full:find('Cabin',1,true) then
+     local extra=''
+     if class=='BP_SublevelHidingVolume_C' then
+      local okN,n=pcall(function()return volume:NumOverlappingPawns()end)
+      local okH,h=pcall(function()return #volume.HidingRequestHandles end)
+      extra=string.format(' jugadores=%s ocultando=%s al entrar=%s al salir=%s activo=%s',tostring(okN and n or '?'),tostring(okH and h or '?'),
+       tostring(volume.BeginOverlapAction),tostring(volume.EndOverlapAction),tostring(volume.mEnabled))
+     end
+     log('Cabaña: '..(full:match('([^%.:]+)$') or full)..' P1 dentro='..overlaps(volume,pc and pc.Pawn,class~='RoomVolume')
+      ..' Mono invisible dentro='..overlaps(volume,driver.pawn,class~='RoomVolume')..' Six dentro='..overlaps(volume,sixControl:actor(),class~='RoomVolume')..extra)
+    end
+   end
+  end
   -- Propiedades y funciones de las piezas que ocultan paredes y subniveles.
   local seen={}
   for _,class in ipairs({'BP_SublevelHidingVolume_C','RoomVolumeController','RoomVolume'}) do
