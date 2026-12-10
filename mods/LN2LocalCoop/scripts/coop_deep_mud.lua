@@ -181,8 +181,13 @@ function Mud:ignoreSix(six,on)
    end
    if ok then
     for _,component in ipairs(list) do
-     if api.live(component) and component:IsActive() then
-      component:Deactivate()
+     if api.live(component) then
+      local active=false
+      pcall(function()active=component:IsActive()end)
+      if api.trace and api.trace() and api.traceObject then
+       pcall(api.traceObject,'Cazador e '..name..' activo='..tostring(active),component)
+      end
+      pcall(function()component:Deactivate()end)
       parts[#parts+1]=component
      end
     end

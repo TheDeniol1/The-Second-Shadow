@@ -438,7 +438,8 @@ local events=Events.new({live=live,same=same,world=world,p1=p1,driver=driver,nat
  input=p2Input,primaryGrab=function(pawn)return ledgeRescue.base:held(pawn)end})
 local DeepMud=require('coop_deep_mud')
 local deepMud=DeepMud.new({live=live,same=same,native=native,log=log,trace=function()return state.subjectTrace end,
- ignoreSix=function()return state.hunterIgnoresSix~=false end})
+ ignoreSix=function()return state.hunterIgnoresSix~=false end,
+ traceObject=function(label,object)sixControl:traceObject(label,object)end})
 local subjects=SubjectTrace.new({native=native,log=log,
  name=function(index)
   local ok,text=pcall(function()return FName(index):ToString()end)
