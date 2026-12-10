@@ -30,6 +30,7 @@ local Hats=require('coop_hats')
 local HatsMenu=require('hats_menu')
 local SixAppearance=require('six_appearance')
 local SixControl=require('six_control')
+local SixCutaway=require('six_cutaway')
 local Hoist=require('six_hoist')
 local Camera=require('coop_camera')
 local CinematicTrace=require('cinematic_trace')
@@ -266,6 +267,7 @@ local function actionKey(name)
  local lib=StaticFindObject('/Script/Helios.Default__ChalkboardBlueprintsLibrary')
  return lib:MakeChalkboardSectionKeyFromName(FName('/FlowControl/'..name),{mType={PinCategory=FName('bool')}})
 end
+local sixCutaway=SixCutaway.new({live=live,world=world,log=log})
 local sixControl=SixControl.new({live=live,same=same,world=world,key=actionKey,log=log,
  storyPawn=function(pawn)return sixAppearance:storyPawn(pawn)end,
  crouch=function(animator,held)native:sixCrouch(animator,held)end,
@@ -1605,6 +1607,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  else television:reset() end
  if storyPair and playing then
   storyItems:update(pc.Pawn,nativeSix or driver.pawn,firstPath,now,eventsPaused,eventPair)
+  pcall(sixCutaway.update,sixCutaway,pc.Pawn,now,nativeSix~=nil and not eventsPaused)
   weapons:update(pc.Pawn,nativeSix or driver.pawn,now,eventsPaused)
  else storyItems:reset() end
  local watchBox=eventPair and playing
