@@ -421,10 +421,31 @@ function Six:note(reason,now)
  end
 end
 
+-- Diagnóstico de "el Cazador ve a Six agachada": mientras P2 pulsa agacharse,
+-- cada 2 segundos la altura de la cápsula de Six (80 agachada) y si el juego la
+-- da por escondida en la hierba o el agua. También al soltar.
+function Six:watchCrouch(input,now)
+ local held=input.sneak==true
+ if not held and not self.crouchWatch then return end
+ if held and self.crouchWatch and now-self.crouchWatch<2 then return end
+ self.crouchWatch=held and now or nil
+ local actor=self.ai and self.ai.actor
+ local c=self.c
+ local ok,line=pcall(function()
+  local height=actor.CapsuleComponent:GetScaledCapsuleHalfHeight()
+  local foliage=actor.BPC_PlayerFoliageHandler
+  local hidden,grass='?','?'
+  if c.live(foliage) then hidden,grass=tostring(foliage.Hidden),tostring(foliage.InGrassLocomotion) end
+  return string.format('agacharse=%s altura=%.1f escondida=%s en hierba=%s',tostring(held),height,hidden,grass)
+ end)
+ c.log('Jugar como Six: '..(ok and line or ('no se pudo leer el agacharse: '..tostring(line))))
+end
+
 function Six:update(direction,input,now)
  local ai=self.ai
  if not ai then return end
  self:watchClimb(input,now or os.clock())
+ pcall(self.watchCrouch,self,input,now or os.clock())
  ai=self.ai
  if not ai then return end
  local a=ai.animator
