@@ -107,6 +107,23 @@ api.live=strict
 check(routes[52]==true and logged('se usa la posicion del comportamiento') and not logged('Reglas de abusones'),'bully rules: behaviour without a bully reference uses its own position')
 rules:reset()
 
+-- The full search walks every object, so it runs at most every 30 seconds;
+-- in between, the behaviours already found are kept.
+do
+ local searches=0
+ local saved=FindAllOf
+ FindAllOf=function(class)if class=='BP_BullyPushBehaviour_C' then searches=searches+1 end;return listed[class] end
+ listed.BP_BullyPushBehaviour_C={behaviour}
+ rules=Rules.new(api)
+ for t=0,29,0.5 do rules:update(first,second,school,t,true) end
+ check(searches==1 and routes[50]==true,'bully rules: one full search in 30 seconds, found behaviour kept')
+ rules:update(first,second,school,30,true)
+ check(searches==2,'bully rules: the full search repeats after 30 seconds')
+ check(logged('Abusones: búsqueda completa de BP_BullyPushBehaviour_C'),'bully rules: the search time is logged')
+ rules:reset()
+ FindAllOf=saved
+end
+
 FindAllOf=function()error('broken')end
 logs={}
 rules=Rules.new(api)
