@@ -58,8 +58,10 @@ if (-not (Test-Path $pak)) { throw 'No se pudo convertir el pak a v3' }
 Write-Host '4/4 Instalando en el juego...'
 $mods = Join-Path $Juego 'Helios\Content\Paks\~mods'
 New-Item -ItemType Directory -Force -Path $mods | Out-Null
-Copy-Item $pak $mods -Force
+# Copia por bytes: el pak de %LOCALAPPDATA% puede quedar cifrado con EFS y Copy-Item falla en otra unidad.
+function Copiar($de,$a) { [IO.File]::WriteAllBytes($a,[IO.File]::ReadAllBytes($de)) }
+Copiar $pak (Join-Path $mods "$nombre.pak")
 # El juego espera un .sig junto a cada pak; vale el del pak del mod.
 $sig = Join-Path $mods 'Helios-WindowsNoEditor_TheSecondShadow.sig'
-if (Test-Path $sig) { Copy-Item $sig (Join-Path $mods "$nombre.sig") -Force }
+if (Test-Path $sig) { Copiar $sig (Join-Path $mods "$nombre.sig") }
 Write-Host "Listo: $pak copiado a $mods"
