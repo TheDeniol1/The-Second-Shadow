@@ -226,6 +226,13 @@ function M:routeFrames(on)
  if reads~=self.frameError then self.log('Eventos por contexto: '..tostring(reads)) end
  self.frameError=reads
 end
+-- Comprobaciones de memoria que el adaptador tuvo que pedir a Windows desde la
+-- última vez (para medir los tirones de Eventos de P2).
+function M:readableQueries()
+ if not (self.api and self.api.readable_queries) then return nil end
+ local ok,count=pcall(self.api.readable_queries)
+ return ok and count or nil
+end
 function M:weaponHitRoutes()
  if self.api and self.api.route_hit_reads then return self.api.route_hit_reads() end
 end

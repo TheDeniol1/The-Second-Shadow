@@ -54,12 +54,39 @@ static int read_gamepad(lua_State *L){
  pushint(L,state.right_x);pushint(L,state.right_y);
  return 7;
 }
+/* Readable memory check. VirtualQuery is a system call, and the player
+ * lookup hook checks frames and pawns thousands of times a second in busy
+ * rooms (School desks: heavy stutter with P2 events on). The game thread
+ * keeps the last committed regions it saw for a short time; memory the
+ * running scripts point at does not leave a committed region that fast.
+ * Other threads always ask Windows. */
+enum { readable_regions=8, readable_ttl_ms=100 };
+typedef struct { uintptr_t base,end; DWORD tick; } ReadableRegion;
+static ReadableRegion readable_cache[readable_regions];
+static unsigned int readable_next,readable_queries;
 static int readable(uintptr_t p,size_t size){
+ if(p<=0x10000 || p+size<p)return 0;
+ int cached=game_thread && GetCurrentThreadId()==game_thread;
+ DWORD now=0;
+ if(cached){
+  now=GetTickCount();
+  for(int i=0;i<readable_regions;i++){
+   const ReadableRegion *r=&readable_cache[i];
+   if(r->end && p>=r->base && p+size<=r->end && now-r->tick<readable_ttl_ms)return 1;
+  }
+ }
  MEMORY_BASIC_INFORMATION m;
- return p>0x10000 && VirtualQuery((void*)p,&m,sizeof(m)) && m.State==MEM_COMMIT
-  && !(m.Protect&(PAGE_NOACCESS|PAGE_GUARD)) && p+size>=p
-  && p+size<=(uintptr_t)m.BaseAddress+m.RegionSize;
+ readable_queries++;
+ if(!VirtualQuery((void*)p,&m,sizeof(m)) || m.State!=MEM_COMMIT || (m.Protect&(PAGE_NOACCESS|PAGE_GUARD)))return 0;
+ uintptr_t base=(uintptr_t)m.BaseAddress,end=base+m.RegionSize;
+ if(p+size>end)return 0;
+ if(cached){
+  ReadableRegion *r=&readable_cache[readable_next++%readable_regions];
+  r->base=base;r->end=end;r->tick=now;
+ }
+ return 1;
 }
+static void readable_forget(void){memset(readable_cache,0,sizeof(readable_cache));}
 static int identity(unsigned char *base,unsigned long timestamp,unsigned long image_size){
  if(!base || !readable((uintptr_t)base,4096) || *(unsigned short*)base!=0x5a4d)return 0;
  unsigned long off=*(unsigned long*)(base+60);
@@ -83,11 +110,13 @@ static int checked(lua_State *L){
   return luaerr(L,"P2 native input is not linked to its own chalkboard");
  return 1;
 }
+static int readable_stats(lua_State *L){pushint(L,readable_queries);readable_queries=0;return 1;}
 static int bind_owner(lua_State *L){
  int valid=0;
  uintptr_t values[5];
  for(int i=0;i<5;i++){values[i]=(uintptr_t)toint(L,i+1,&valid);if(!valid)return luaerr(L,"Expected five object addresses");}
  if(owner!=values[0] || pawn!=values[2] || primary_pawn!=values[4])clear_school_escort();
+ readable_forget();
  owner=values[0];player=values[1];pawn=values[2];primary=values[3];primary_pawn=values[4];
  game_thread=GetCurrentThreadId();checked(L);pushbool(L,1);return 1;
 }
@@ -1323,6 +1352,7 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  newtable(L,0,28);
  field(L,"bind",bind_owner);field(L,"crouch",crouch);field(L,"use_item",use_item);
  field(L,"six_crouch",six_crouch);
+ field(L,"readable_queries",readable_stats);
  field(L,"jump",jump);
  field(L,"vent",route_vent);
  field(L,"cage",route_cage);

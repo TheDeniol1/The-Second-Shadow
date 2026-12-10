@@ -52,7 +52,7 @@ local Finale=require('finale_scene')
 local FinaleNative=require('finale_native')
 local SecretEnding=require('secret_ending')
 local Lift=require('coop_lift')
-local ledgeRescue,primaryRecovery
+local ledgeRescue,primaryRecovery,weapons
 local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=true}
 local function log(s) print('[LN2LocalCoop] '..s..'\n') end
 local function live(o) return o~=nil and o~=false and o:IsValid() and not o:HasAnyInternalFlags(EInternalObjectFlags.PendingKill) end
@@ -457,11 +457,14 @@ local separationFX=SeparationFX.new(live,same,log,native.api)
 -- cuerpo que ya no existe: no se puede volver a coger y la animación de quien
 -- lo lleve después se rompe (T-pose).
 local function dropHeld(pawn,who)
- if not live(pawn) then return end
+ if not live(pawn) then log(who..' no tiene cuerpo al volver al punto de control');return end
  local ok,err=pcall(function()
   local interface=pawn:GetPlayerPickupInterface()
   local pickup=live(interface) and interface:GetCurrentlyHeldPickup() or nil
-  if not (live(pickup) and same(pickup:GetHolderIfHeld(),pawn)) then return end
+  if not (live(pickup) and same(pickup:GetHolderIfHeld(),pawn)) then
+   if live(pickup) then log(who..' tenía '..pickup:GetFullName()..' pero ya no lo sujetaba') end
+   return
+  end
   pickup:ForceDrop(false)
   log(who..' suelta '..pickup:GetFullName()..' antes de volver al punto de control')
  end)
@@ -497,6 +500,10 @@ local death=Death.new({live=live,same=same,sameWorld=world,
   driver:stop()
   dropHeld(driver.pawn,'P2')
   driver:remove()
+  -- El punto de control devuelve las armas del nivel. Las copias de P2 se
+  -- retiran aquí: si no, la que P2 llevaba se quedaba enganchada a su cuerpo
+  -- retirado y ya no servía.
+  if weapons then weapons:reset() end
   log(who..(lost and ' se perdio fuera de camara' or ' murio')..'; esperando el checkpoint para ambos')
  end,
  restart=function(pc,who)
@@ -560,7 +567,7 @@ local bullyHead=BullyHead.new({live=live,same=same,world=world,native=native,log
   local ok,err=pcall(hats.hideForSix,hats,driver.pc,driver.pawn,p1())
   if not ok then log('Cabeza de P2: mascara en modo Six: '..tostring(err)) end
  end})
-local weapons=Weapons.new({live=live,same=same,world=world,log=log})
+weapons=Weapons.new({live=live,same=same,world=world,log=log})
 local bullyRules=BullyRules.new({live=live,same=same,world=world,native=native,log=log})
 local pawnClass,elevatorCache
 local lift=Lift.new({log=log,
@@ -754,7 +761,7 @@ local function disable(reason)
  sixControl:restore()
  finalBridge:reset()
  finale:reset()
- state.enabled=false; setSplit(p1(),false); clearSeparation();gamepad:restore(); death:reset();spawn:disable(); driver:stop(); dropHeld(driver.pawn,'P2'); driver:remove(); status(reason or 'Desactivado')
+ state.enabled=false; setSplit(p1(),false); clearSeparation();gamepad:restore(); death:reset();spawn:disable(); driver:stop(); if live(driver.pawn) then dropHeld(driver.pawn,'P2') end; driver:remove(); status(reason or 'Desactivado')
 end
 local function retireDarkSix(pc,lastHit)
  local okSecret,secretError=pcall(secretEnding.darkSixRetired,secretEnding,state.playAsSix)

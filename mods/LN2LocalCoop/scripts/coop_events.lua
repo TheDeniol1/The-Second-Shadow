@@ -144,7 +144,9 @@ function E:frameRule(clock)
  self.frameBase=base
  local total=reads-base
  if total>(self.frameLogged or 0) and (not self.frameAt or clock-self.frameAt>=5) then
-  self.api.log('Eventos P2: '..total..' consultas resueltas por contexto a P2')
+  local queries=self.api.native.readableQueries and self.api.native:readableQueries()
+  self.api.log('Eventos P2: '..total..' consultas resueltas por contexto a P2'
+   ..(queries and (' | comprobaciones de memoria a Windows: '..queries) or ''))
   self.frameLogged,self.frameAt=total,clock
  end
  self.frameTotal=total

@@ -5,7 +5,7 @@
   "scripts": {
     "test": "node tests/run.cjs",
     "test:native": "node tests/native_aspect.cjs",
-    "test:subject": "node tests/native_subject.cjs"
+    "test:subject": "node tests/native_subject.cjs && node tests/native_readable.cjs"
   },
   "devDependencies": {
     "fengari": "0.1.4"
