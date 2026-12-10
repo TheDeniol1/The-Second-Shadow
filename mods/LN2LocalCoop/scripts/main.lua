@@ -434,6 +434,8 @@ local driver=Driver.new({live=live,same=same,sameWorld=world,
 })
 local events=Events.new({live=live,same=same,world=world,p1=p1,driver=driver,native=native,log=log,
  input=p2Input,primaryGrab=function(pawn)return ledgeRescue.base:held(pawn)end})
+local DeepMud=require('coop_deep_mud')
+local deepMud=DeepMud.new({live=live,same=same,native=native,log=log})
 local subjects=SubjectTrace.new({native=native,log=log,
  name=function(index)
   local ok,text=pcall(function()return FName(index):ToString()end)
@@ -1263,7 +1265,6 @@ do
  end
 end
 local hideWatchAt,hideWatchLine
-local deepMud,deepMudScan,deepMudPins
 local requestCountdown=0
 LoopInGameThreadWithDelay(16,safe(function()
  if devZones then
@@ -1576,7 +1577,8 @@ LoopInGameThreadWithDelay(16,safe(function()
  if eventPair and playing then
   bullyHead:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
   bullyRules:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
- else bullyRules:reset() end
+  deepMud:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
+ else bullyRules:reset();deepMud:reset() end
  local liftOk,liftError=pcall(lift.update,lift,storyPair and playing and not ending and not musicBoxLocked
   and {now=now,first=pc.Pawn,second=nativeSix or driver.pawn,paused=eventsPaused} or nil)
  if not liftOk and lift.error~=tostring(liftError)then log('Elevador: '..tostring(liftError))end
@@ -1590,26 +1592,6 @@ LoopInGameThreadWithDelay(16,safe(function()
   subjects:holding(held(pc.Pawn),held(driver.pawn))
  end
  subjects:update(now)
- -- Barro profundo del pantano (dos Monos): el volumen solo sigue a un peón
- -- (ControlledPawn) y el Cazador decide con él si «el jugador» está sumergido.
- -- Con dos jugadores pasaba de uno a otro: el sonido de sumergirse se repetía y
- -- P1 nunca quedaba escondido. Mientras P1 está dentro, el volumen sigue a P1.
- if storyPair and playing and not nativeSix and firstPath:find('/Game/Levels/Wilderness/',1,true) then
-  pcall(function()
-   if not live(deepMud) then
-    if deepMudScan and now>=deepMudScan and now-deepMudScan<2 then return end
-    deepMudScan=now
-    deepMud=StaticFindObject('/Game/Levels/Wilderness/SubLevels/LVL_1_550_Swamp.LVL_1_550_Swamp:PersistentLevel.BP_DeepMudVolume_2')
-    if not live(deepMud) then deepMud=nil;return end
-   end
-   local box=deepMud.BoxComponent
-   if not live(box) or not box:IsOverlappingActor(pc.Pawn) then return end
-   if same(deepMud.ControlledPawn,pc.Pawn) then return end
-   deepMud.ControlledPawn=pc.Pawn
-   deepMudPins=(deepMudPins or 0)+1
-   if deepMudPins<=3 or deepMudPins%50==0 then log('Barro profundo: vuelve a seguir a P1 ('..deepMudPins..' veces)') end
-  end)
- end
  -- Diagnóstico del Cazador en el Bosque: si cada jugador está agachado (altura
  -- de cápsula) y si el juego lo da por escondido. Se anota solo cuando cambia.
  if storyPair and playing and firstPath:find('/Game/Levels/Wilderness/',1,true)
@@ -1630,10 +1612,7 @@ LoopInGameThreadWithDelay(16,safe(function()
    parts[#parts+1]=ok and text or (entry[1]..' ?')
   end
   pcall(function()
-   if not live(deepMud) then return end
-   local held=deepMud.ControlledPawn
-   local who=same(held,pc.Pawn) and 'P1' or same(held,nativeSix or driver.pawn) and (nativeSix and 'Six' or 'P2') or (live(held) and 'otro' or 'nadie')
-   parts[#parts+1]='barro sigue a '..who..' sumergido='..tostring(deepMud.bSubmerged)
+   for _,part in ipairs(deepMud:state(pc.Pawn,nativeSix or driver.pawn)) do parts[#parts+1]=part end
   end)
   local line=table.concat(parts,' | ')
   if line~=hideWatchLine then hideWatchLine=line;log('Escondite: '..line) end
