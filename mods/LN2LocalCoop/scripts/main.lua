@@ -176,6 +176,10 @@ end
 local function modCamera()return not state.cameraOriginal and (state.cameraMode==1 or state.cameraMode==2)end
 camera.framing=state.cameraMode==2
 state.fillScreen=('\n'..savedPreferences..'\n'):match('\ncamera%.fill=1\r?\n')~=nil
+-- La observación de consultas de jugador (Sujeto) es solo para investigar
+-- eventos nuevos: revisa cada consulta del juego y daba tirones en la Escuela.
+-- Se enciende a mano con diag.subject=1 en preferences.ini.
+state.subjectTrace=('\n'..savedPreferences..'\n'):match('\ndiag%.subject=1\r?\n')~=nil
 -- Desde la 1.0 Beta 1 todas las ayudas vienen encendidas y Eventos de P2 forma parte
 -- del juego. Los ajustes de antes (sin prefs.version=2) guardaban el impulso y los
 -- eventos como experimentos apagados: se encienden una vez y luego se respeta lo que elijas.
@@ -302,6 +306,7 @@ local function save()
   f:write('coop.enabled='..(state.coopWanted==false and '0' or '1')..'\n')
   f:write('prefs.version=2\n')
   if devF6 then f:write('dev.f6=1\n') end
+  if state.subjectTrace then f:write('diag.subject=1\n') end
   local appearanceKeys={}
   for key,value in pairs(state.appearance)do
    if type(key)=='string'and key:match('^[%w_]+$')and type(value)=='string'and not value:find('[\r\n]')then appearanceKeys[#appearanceKeys+1]=key end
@@ -1480,7 +1485,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   and {now=now,first=pc.Pawn,second=nativeSix or driver.pawn,paused=eventsPaused} or nil)
  if not liftOk and lift.error~=tostring(liftError)then log('Elevador: '..tostring(liftError))end
  lift.error=not liftOk and tostring(liftError)or nil
- subjects:setEnabled(eventPair and playing and state.eventRedirect,now)
+ subjects:setEnabled(state.subjectTrace and eventPair and playing and state.eventRedirect,now)
  if subjects.enabled then
   local held=function(pawn)
    local ok,actor=pcall(events.heldObject,events,pawn)

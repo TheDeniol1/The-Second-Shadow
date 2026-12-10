@@ -22,6 +22,10 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 - Six ya no se queda mirando hacia abajo a un lado: al tomar P2 el control se suelta el punto al que miraba la IA (su Lookinator), que antes se quedaba fijo.
 - Corregido un error del diagnóstico de agarres que aparecía en el registro al abrir el juego.
 
+## Rendimiento
+
+- La observación de consultas de jugador («Sujeto»), que solo sirve para investigar eventos nuevos, ya no está siempre encendida. Revisaba cada consulta del juego y coincidía con los tirones de la Escuela. Se activa a mano con `diag.subject=1` en `preferences.ini`.
+
 ## Menú
 
 - El botón Multijugador aparece en el menú de pausa y en el principal en cuanto el juego termina de poner sus botones, en lugar de esperar siempre 1,5 segundos.
