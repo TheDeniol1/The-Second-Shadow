@@ -839,7 +839,7 @@ RegisterHook('/Script/Helios.SpawningSystemsLibrary:RespawnPlayer',safe(function
 end))
 local keys,recent,held={},{},{}
 local callUntil,callFirst,callSecond
--- Hasta cuándo se ve el aviso «Six no puede morir» tras volver de un abismo.
+-- Hasta cuándo se ve el aviso de Six tras volver de un abismo.
 local sixFallUntil=0
 local function trigger(name,fn)
  if not native:foreground() then return end
