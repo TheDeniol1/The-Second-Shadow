@@ -296,7 +296,10 @@ local function syncAppearance(second,pawn,first)
   -- Con otro personaje en lugar de Mono, el sombrero de P2 se oculta como con Six.
   local okSkin,other=pcall(monoSkin.sync,monoSkin,second,pawn,first)
   if not okSkin then log('Personaje P2: '..tostring(other)) end
-  if okSkin and other then
+  -- Con la pantalla de sombreros abierta, el juego cambia la máscara de P2: no se toca
+  -- su sombrero hasta que se cierre (leerlo a medio cambio cerraba el juego).
+  if hatsMenu:active() then
+  elseif okSkin and other then
    pcall(hats.hideForSix,hats,second,pawn,first)
   else
    hats:sync(second,pawn,first)

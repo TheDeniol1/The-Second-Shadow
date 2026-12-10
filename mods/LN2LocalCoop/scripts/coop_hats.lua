@@ -94,7 +94,9 @@ function Hats:hideForSix(second,pawn,first)
  local child=self:child(mask,pawn)
  if child and self.live(child.ChildActor) and not child.ChildActor.bHidden then
   child.ChildActor:SetActorHiddenInGame(true)
-  self.sixHidden=child.ChildActor
+  -- Solo una marca: el actor del sombrero puede destruirse (al cambiar de máscara) y
+  -- guardar su puntero dejaba uno colgante que cerraba el juego al leerlo después.
+  self.sixHidden=true
  end
 end
 
@@ -170,7 +172,14 @@ function Hats:apply(second,pawn,first,id)
 end
 
 function Hats:sync(second,pawn,first)
- if self.live(self.sixHidden) then self.sixHidden:SetActorHiddenInGame(false) end
+ if self.sixHidden then
+  -- Se vuelve a mostrar el sombrero actual de P2, leído de nuevo de su componente.
+  pcall(function()
+   local mask=self:component(second,pawn,first)
+   local child=mask and self:child(mask,pawn)
+   if child and self.live(child.ChildActor) and child.ChildActor.bHidden then child.ChildActor:SetActorHiddenInGame(false) end
+  end)
+ end
  self.sixHidden=nil
  if self.actor and not self.same(self.pawn,pawn) then self:cleanup() end
  local ok,result=pcall(self.apply,self,second,pawn,first,self:selected())

@@ -106,6 +106,7 @@ function Panel:show(pc)
  end)
  if not ok then self.log('Columna de personajes: '..tostring(err)) return false end
  self.shown=true
+ self.log('Columna de personajes abierta')
  -- Las teclas que ya estaban pulsadas al abrir no cuentan.
  self.keys={}
  return true
