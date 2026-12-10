@@ -40,11 +40,32 @@ function Skin:step(delta)
  return id
 end
 
+-- LoadAsset de UE4SS solo encuentra lo que está en el registro de assets del juego, y el
+-- pak de personajes no está ahí. Como con la escena del puente (finale_native), se carga
+-- por la ruta con AssetRegistryHelpers:GetAsset y datos armados a mano.
+function Skin:loadByPath(path)
+ local helpers=StaticFindObject('/Script/AssetRegistry.Default__AssetRegistryHelpers')
+ if not self.live(helpers) then return nil end
+ local package,name=path:match('^(.-)%.([^%.]+)$')
+ if not package then return nil end
+ local object=helpers:GetAsset({ObjectPath=FName(path),PackageName=FName(package),
+  PackagePath=FName(package:match('^(.*)/') or package),AssetName=FName(name),AssetClass=FName('SkeletalMesh')})
+ if self.live(object) then return object end
+end
+
 function Skin:asset(path)
  local asset=self.assets[path]
  if not self.live(asset) then
   asset=StaticFindObject(path)
-  if not self.live(asset) and LoadAsset then pcall(LoadAsset,path);asset=StaticFindObject(path) end
+  if not self.live(asset) and LoadAsset then
+   local ok,loaded=pcall(LoadAsset,path)
+   asset=StaticFindObject(path)
+   if not self.live(asset) and ok and self.live(loaded) then asset=loaded end
+  end
+  if not self.live(asset) then
+   local ok,loaded=pcall(self.loadByPath,self,path)
+   if ok then asset=loaded elseif not self.loadError then self.loadError=true;self.log('Personaje P2: carga directa de '..path..' falló: '..tostring(loaded)) end
+  end
   self.assets[path]=asset
  end
  return self.live(asset) and asset or nil
