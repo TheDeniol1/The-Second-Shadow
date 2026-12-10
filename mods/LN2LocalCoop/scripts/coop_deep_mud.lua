@@ -169,10 +169,18 @@ function Mud:ignoreSix(six,on)
  if on and not self.ignored then
   local parts={}
   for _,name in ipairs({'VisibilityComponent','TargetComponent'}) do
-   local ok,list=pcall(function()return six:K2_GetComponentsByClass(StaticFindObject('/Script/Helios.'..name))end)
-   if ok and list then
-    for i=1,#list do
-     local component=list[i]
+   local ok,found=pcall(function()return six:K2_GetComponentsByClass(StaticFindObject('/Script/Helios.'..name))end)
+   local list={}
+   if ok and type(found)=='table' then
+    for _,part in ipairs(found) do
+     if type(part.get)=='function' then part=part:get() end
+     list[#list+1]=part
+    end
+   elseif ok and found then
+    pcall(function()found:ForEach(function(_,element)list[#list+1]=element:get()end)end)
+   end
+   if ok then
+    for _,component in ipairs(list) do
      if api.live(component) and component:IsActive() then
       component:Deactivate()
       parts[#parts+1]=component
