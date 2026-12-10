@@ -8,8 +8,10 @@
 local M={};M.__index=M
 local interval=.5
 local hideAction=1
+local settle=2
+local retry=5
 
-function M.new(c)return setmetatable({c=c,errors={}},M)end
+function M.new(c)return setmetatable({c=c,errors={},asked={}},M)end
 
 function M:fail(key,err)
  if self.errors[key]~=tostring(err) then
@@ -26,7 +28,10 @@ end
 
 function M:update(primary,now,active)
  local c=self.c
- if not active or not c.live(primary) then self.scanAt=nil;return end
+ if not active or not c.live(primary) then self.scanAt,self.since,self.asked=nil,nil,{};return end
+ -- Nada durante la carga: se espera a que la partida lleve un rato estable.
+ if not self.since or now<self.since then self.since=now end
+ if now-self.since<settle then return end
  if self.scanAt and now>=self.scanAt and now-self.scanAt<interval then return end
  self.scanAt=now
  local ok,volumes=pcall(FindAllOf,'BP_SublevelHidingVolume_C')
@@ -39,6 +44,11 @@ function M:update(primary,now,active)
     if not volume.mEnabled or volume.BeginOverlapAction~=hideAction then return end
     if not volume:IsPawnOverlapping(primary) then return end
     if count(volume.HidingRequestHandles)>0 then return end
+    -- Una petición cada pocos segundos como mucho, por si el juego tarda en ocultar.
+    local key=volume:GetAddress()
+    local at=self.asked[key]
+    if at and now>=at and now-at<retry then return end
+    self.asked[key]=now
     volume:HideSubevels()
     c.log('Paredes de la cabaña: '..(volume:GetFullName():match('([^%.:]+)$') or 'volumen')..' vuelve a ocultar sus paredes con P1 dentro')
    end)

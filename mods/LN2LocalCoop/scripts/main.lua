@@ -1629,7 +1629,8 @@ LoopInGameThreadWithDelay(16,safe(function()
  else television:reset() end
  -- También durante las órdenes y escenas de la historia, cuando P2 no lleva a Six.
  pcall(sixCutaway.update,sixCutaway,pc.Pawn,now,state.playAsSix and state.enabled and playing and playable
-  and live(driver.pawn) and not UE.GetGameplayStatics():IsGamePaused(pc))
+  and spawn.phase=='active' and not spawn.pending and not death.pending and native:ready()
+  and live(driver.pawn) and world(pc.Pawn,driver.pawn) and not UE.GetGameplayStatics():IsGamePaused(pc))
  if storyPair and playing then
   storyItems:update(pc.Pawn,nativeSix or driver.pawn,firstPath,now,eventsPaused,eventPair)
   weapons:update(pc.Pawn,nativeSix or driver.pawn,now,eventsPaused)
