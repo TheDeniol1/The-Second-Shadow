@@ -9,6 +9,9 @@
 local Mud={};Mud.__index=Mud
 local sourcePath='/Game/Levels/Wilderness/SubLevels/LVL_1_550_Swamp.LVL_1_550_Swamp:PersistentLevel.BP_DeepMudVolume_2'
 local retry=3
+local levelPath='/Game/Levels/Wilderness/SubLevels/LVL_1_550_Swamp.LVL_1_550_Swamp:PersistentLevel.LVL_1_550_Swamp_C_1'
+-- Media altura de la cápsula: 63 de pie, 40 agachado.
+local crouchedBelow=50
 local maxSpawns=3
 local level='/Game/Levels/Wilderness/SubLevels/LVL_1_550_Swamp.LVL_1_550_Swamp_C:'
 local volume='/Game/GameplayLogic/AbilitySetOverrides/SpecialCase/BP_DeepMudVolume.BP_DeepMudVolume_C:'
@@ -71,6 +74,39 @@ function Mud:pin(volume,pawn,index,label)
  if n<=3 or n%50==0 then api.log('Barro profundo: '..label..' vuelve a seguir a P'..index..' ('..n..' veces)') end
 end
 
+-- El guion del pantano solo mira a "el jugador": si está agachado nadie es
+-- visto y, si no, dispara. Se le hace mirar al Mono que está de pie en el
+-- barro; con los dos agachados o los dos de pie sigue mirando a P1.
+function Mud:watchLevel(source,first,second)
+ local api=self.api
+ local level=StaticFindObject(levelPath)
+ if not api.live(level) then return self:unrouteLevel() end
+ local box=source.BoxComponent
+ local function exposed(pawn)
+  if not api.live(box) or not box:IsOverlappingActor(pawn) then return false,false end
+  return pawn.CapsuleComponent:GetScaledCapsuleHalfHeight()>=crouchedBelow,true
+ end
+ local open1,in1=exposed(first)
+ local open2,in2=exposed(second)
+ local target
+ if not (in1 or in2) then target=false
+ elseif open2 and not open1 then target=true
+ else target='p1' end
+ local address=level:GetAddress()
+ if self.levelAddress==address and self.levelTarget==target then return end
+ if api.native:routeActor(address,target) then
+  self.levelAddress,self.levelTarget=address,target
+  api.log('Barro profundo: el Cazador del pantano mira a '..(target==true and 'P2' or (target=='p1' and 'P1' or 'quien diga la regla')))
+ end
+end
+
+function Mud:unrouteLevel()
+ if not self.levelAddress then return end
+ local api,address=self.api,self.levelAddress
+ self.levelAddress,self.levelTarget=nil,nil
+ pcall(function()api.native:routeActor(address,false)end)
+end
+
 function Mud:step(first,second,now,events)
  local api=self.api
  self.first,self.second=first,second
@@ -87,6 +123,7 @@ function Mud:step(first,second,now,events)
   self.kept=address
   api.log('Barro profundo: el barro del nivel responde siempre P1')
  end
+ self:watchLevel(source,first,second)
  if not api.live(self.copy) then self.copy=nil;self:spawn(source,first,now) end
  if api.live(self.copy) then self:pin(self.copy,second,2,'la copia') end
 end
@@ -226,6 +263,7 @@ end
 
 function Mud:release()
  local api=self.api
+ self:unrouteLevel()
  local copy=self.copy
  self.copy=nil
  if self.kept then
