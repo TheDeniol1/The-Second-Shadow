@@ -1105,6 +1105,17 @@ local function inspect()
    return string.format('%s=(%.0f, %.0f, %.0f) oculto=%s colision=%s',label,v.X,v.Y,v.Z,tostring(actor.bHidden),tostring(actor:GetActorEnableCollision()))
   end
   log('Cabaña: '..at('P1',pc and pc.Pawn)..' | '..at('Mono invisible',driver.pawn)..' | '..at('Six',sixControl:actor()))
+  -- Propiedades y funciones de las piezas que ocultan paredes y subniveles.
+  local seen={}
+  for _,class in ipairs({'BP_SublevelHidingVolume_C','RoomVolumeController','RoomVolume'}) do
+   for _,actor in ipairs(FindAllOf(class) or {}) do
+    local okName,full=pcall(function()return actor:GetFullName()end)
+    if okName and full and not seen[class..(full:find('InCabin',1,true) and 'c' or '')] and (full:find('Cabin',1,true) or class~='RoomVolume') then
+     seen[class..(full:find('InCabin',1,true) and 'c' or '')]=true
+     pcall(sixControl.traceObject,sixControl,'Cabaña '..class,actor)
+    end
+   end
+  end
  end) end
  -- Para los informes de "no me puedo mover": estado del control de cada jugador.
  local okControl,errControl=pcall(function()
