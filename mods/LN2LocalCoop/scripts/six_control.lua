@@ -80,7 +80,7 @@ end
 
 function Six:restore()
  self:restoreAI()
- self.override,self.assist,self.climb,self.fall=nil,nil,nil,nil
+ self.override,self.assist,self.climb,self.fall,self.drop=nil,nil,nil,nil,nil
  local pair=self.pair
  self.pair=nil
  if not pair or not self.c.live(pair.proxy) then return end
@@ -407,23 +407,44 @@ function Six:watchClimb(input,now)
 end
 
 -- Six no puede morir, y mientras P2 la controla su gestor de límites está
--- apagado: si cae por un precipicio se quedaría fuera del nivel. Si lleva
--- cayendo Six.fallTime segundos y ya está Six.fallDepth por debajo de P1, o
--- se queda parada Six.lostDepth por debajo durante Six.lostTime, hay que
--- llevarla junto a P1.
-Six.fallTime=2
-Six.fallDepth=500
+-- apagado: si cae por un precipicio se quedaría fuera del nivel, o en un suelo
+-- muy abajo del que no puede volver. Se mide la caída de la propia Six (desde
+-- el punto más alto antes de caer): si cae Six.dropDepth o más y queda al
+-- menos Six.belowP1 por debajo de P1 durante Six.fallTime segundos (cayendo
+-- o ya en el suelo), vuelve junto a P1. Sin caída, también vuelve si se queda
+-- Six.lostDepth por debajo de P1 durante Six.lostTime.
+Six.fallTime=1
+Six.dropDepth=500
+Six.belowP1=300
 Six.lostTime=3
 Six.lostDepth=3000
 function Six:fell(now)
  local c,ai=self.c,self.ai
  local at=ai and location(c,ai.actor)
  local primary=location(c,self.primary)
- if not (at and primary) then self.fall=nil;return false end
+ if not (at and primary) then self.fall,self.drop=nil,nil;return false end
  local below=primary.Z-at.Z
  local ok,mode=pcall(function()return ai.actor.CharacterMovement.MovementMode end)
  local falling=ok and mode==3
- local kind=(falling and below>=Six.fallDepth and 'cae') or (below>=Six.lostDepth and 'abajo') or nil
+ local drop=self.drop
+ if falling then
+  if not drop or drop.landed then drop={top=at.Z,mode=mode};self.drop=drop end
+  if at.Z>drop.top then drop.top=at.Z end
+ elseif drop and not drop.landed then
+  drop.landed=true
+ end
+ local dropped=drop and drop.top-at.Z or 0
+ if drop and drop.landed and dropped<Six.dropDepth then self.drop,drop,dropped=nil,nil,0 end
+ if drop and dropped>=Six.dropDepth and not drop.logged then
+  drop.logged=true
+  c.log(string.format('Jugar como Six: Six cayó %.0f (modo %s), %.0f por debajo de P1',dropped,tostring(mode),below))
+ end
+ -- Diagnóstico: una vez cada vez que Six queda muy por debajo de P1.
+ if below>=Six.dropDepth and not self.deepLogged then
+  self.deepLogged=true
+  c.log(string.format('Jugar como Six: Six %.0f por debajo de P1 (modo %s, caída medida %.0f)',below,tostring(mode),dropped))
+ elseif below<Six.belowP1 then self.deepLogged=nil end
+ local kind=(dropped>=Six.dropDepth and below>=Six.belowP1 and 'cae') or (below>=Six.lostDepth and 'abajo') or nil
  local fall=self.fall
  if not kind then self.fall=nil;return false end
  if not fall or fall.kind~=kind then self.fall={kind=kind,since=now};return false end
@@ -431,12 +452,13 @@ function Six:fell(now)
  if not fall.logged then
   fall.logged=true
   c.log(string.format('Jugar como Six: Six %s %.0f por debajo de P1; vuelve junto a P1',
-   kind=='cae' and 'lleva cayendo y está' or 'se quedó',below))
+   kind=='cae' and 'cayó y está' or 'se quedó',below))
  end
  return true
 end
 -- Si no se pudo mover (pausa, escena...), se vuelve a intentar pasado un rato.
 function Six:landed(ok,now)
+ if ok then self.drop=nil end
  if ok or not self.fall then self.fall=nil else self.fall.since=now end
 end
 
