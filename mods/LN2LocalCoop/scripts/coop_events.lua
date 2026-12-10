@@ -138,7 +138,7 @@ function E:boxInteraction(pc,second,firstGrab,secondGrab,target,now,hit)
 end
 -- Lookups the DLL resolved to P2 because the asking script was handling P2.
 function E:frameRule(clock)
- local reads=self.api.native.routeFrames and self.api.native:routeFrames(true)
+ local reads=self.api.native.routeFrames and self.api.native:routeFrames(not self.framesOff)
  if not reads then return end
  local base=self.frameBase or reads
  self.frameBase=base
@@ -240,11 +240,18 @@ function E:interact(now,hit,clock)
    ..(#self.parts>0 and (' (y '..#self.parts..' componentes)') or ''))
  end
 end
+-- Prueba de rendimiento (diag.events=1, F11): apaga o enciende solo la regla
+-- de fotogramas, sin tocar el resto de Eventos de P2.
+function E:toggleFrames()
+ self.framesOff=not self.framesOff
+ if self.enabled and self.api.native.routeFrames then self.api.native:routeFrames(not self.framesOff) end
+ self.api.log('Eventos P2: regla de fotogramas '..(self.framesOff and 'APAGADA' or 'encendida')..' (F11)')
+end
 function E:setEnabled(on)
  if on==self.enabled then return end
  if on then
   self.enabled=self.api.native:routeActive(true)
-  if self.enabled and self.api.native.routeFrames then self.frameBase=self.api.native:routeFrames(true) end
+  if self.enabled and self.api.native.routeFrames then self.frameBase=self.api.native:routeFrames(not self.framesOff) end
  else
   self.enabled=false
   self.actor,self.parts=nil,nil

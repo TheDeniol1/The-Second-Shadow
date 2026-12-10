@@ -180,6 +180,7 @@ state.fillScreen=('\n'..savedPreferences..'\n'):match('\ncamera%.fill=1\r?\n')~=
 -- eventos nuevos: revisa cada consulta del juego y daba tirones en la Escuela.
 -- Se enciende a mano con diag.subject=1 en preferences.ini.
 state.subjectTrace=('\n'..savedPreferences..'\n'):match('\ndiag%.subject=1\r?\n')~=nil
+state.eventsDiag=('\n'..savedPreferences..'\n'):match('\ndiag%.events=1\r?\n')~=nil
 -- Desde la 1.0 Beta 1 todas las ayudas vienen encendidas y Eventos de P2 forma parte
 -- del juego. Los ajustes de antes (sin prefs.version=2) guardaban el impulso y los
 -- eventos como experimentos apagados: se encienden una vez y luego se respeta lo que elijas.
@@ -307,6 +308,7 @@ local function save()
   f:write('prefs.version=2\n')
   if devF6 then f:write('dev.f6=1\n') end
   if state.subjectTrace then f:write('diag.subject=1\n') end
+  if state.eventsDiag then f:write('diag.events=1\n') end
   local appearanceKeys={}
   for key,value in pairs(state.appearance)do
    if type(key)=='string'and key:match('^[%w_]+$')and type(value)=='string'and not value:find('[\r\n]')then appearanceKeys[#appearanceKeys+1]=key end
@@ -1143,6 +1145,12 @@ local function inspect()
  end
 end
 bind(Key.F8,'F8',inspect)
+-- Prueba de rendimiento: con diag.events=1, F11 apaga o enciende la regla de
+-- fotogramas de Eventos de P2.
+if state.eventsDiag then
+ bind(Key.F11,'F11',function()events:toggleFrames()end)
+ log('Prueba de rendimiento: F11 apaga o enciende la regla de fotogramas de Eventos de P2')
+end
 local movementKeys={'W','A','S','D'}
 pcall(function()
  local settings=StaticFindObject('/Script/Engine.Default__InputSettings')
