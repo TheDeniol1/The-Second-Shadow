@@ -24,6 +24,8 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 - **Six vuelve si cae al vacío.** Six no puede morir y, mientras P2 la controla, el gestor del juego que la devuelve está apagado. Ahora, si cae 5 m o más y queda 3 m por debajo de P1 durante 1 segundo (cayendo o ya en el suelo), o se queda parada a más de 30 m por debajo durante 3 segundos, vuelve junto a P1 y se ve el aviso «Este no es su final».
 - **Salto mantenido.** Si P2 mantenía pulsado saltar con Six, la animación del salto se quedaba atascada hasta volver a pulsar. Ahora el salto se suelta solo a los 0,25 s y no se repite hasta que P2 suelte el botón.
 
+- **Paredes de la cabaña del Cazador.** Al salir del sótano con Six, las paredes y el techo tapaban la cámara. El volumen del juego que las oculta (`BP_SublevelHidingVolume`) las volvía a mostrar cuando «salía» el Mono invisible de P2, que no tiene colisión, aunque P1 siguiera dentro. Ahora, jugando como Six, si P1 está dentro y las paredes se ven, el mod le pide al volumen que las oculte otra vez.
+
 ## Armas
 
 - Las armas duplicadas vuelven a aparecer al empezar una partida nueva sin cerrar el juego. El mod recordaba las armas de la partida anterior por su dirección de memoria, y el juego puede reutilizarla para otra arma: la nueva se daba por gastada o por copia. Ahora se olvida todo al cambiar de mundo y solo cuenta el mismo objeto.

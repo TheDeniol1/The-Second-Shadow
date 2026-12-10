@@ -16,7 +16,6 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 | Jugar como Six | Six se queda mirando hacia abajo a un lado cuando P2 la controla. | Corrección incluida, falta comprobarla en partida |
 | Escuela | El rendimiento baja mucho en la zona de los pupitres apilados cuando P2 juega como Mono. | Causa confirmada (Eventos de P2). Corrección incluida, falta comprobarla en partida |
 | Cámara | La cámara se queda atrás cuando un jugador reaparece o Six sale del cuadro. | Reportado, en investigación |
-| Bosque | Fallo visual al principio, cuando Six ayuda a Mono a subir. | Reportado, falta una captura |
 | Jugar como Six | Al interactuar con objetos de la historia, la animación la hace Mono en lugar de Six, o Mono la repite. | Reportado, en investigación |
 | Jugar como Six | Al pausar, abrir el menú o cambiar de ventana, a veces Mono se queda quieto y el menú no se abre. | Reportado, en investigación |
 | Armas | Las armas duplicadas no aparecieron al empezar una partida nueva con dos Monos, y la copia no se podía usar. | Corrección incluida para que aparezcan, falta comprobarla; lo de usarla sigue en investigación |
