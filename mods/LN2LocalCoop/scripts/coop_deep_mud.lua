@@ -17,14 +17,14 @@ local traced={
  level..'TryDetectPlayer',level..'ShouldAutoDetect',level..'Playpal_CrouchAmountChanged',
  level..'BndEvt__BP_DeepMudVolume_2_K2Node_ActorBoundEvent_25_ActorBeginOverlapSignature__DelegateSignature',
  level..'BndEvt__BP_DeepMudVolume_2_K2Node_ActorBoundEvent_26_ActorEndOverlapSignature__DelegateSignature',
- volume..'CrouchAmountChanged',volume..'ApplyAbilitySetOverride',volume..'RemoveAbilitySetOverride',
+ volume..'ApplyAbilitySetOverride',volume..'RemoveAbilitySetOverride',
  volume..'ForceExhale',volume..'CheckCanEmerge',
  volume..'BndEvt__BoxComponent_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature',
  volume..'BndEvt__BoxComponent_K2Node_ComponentBoundEvent_2_ComponentEndOverlapSignature__DelegateSignature',
 }
 
 function Mud.new(api)
- return setmetatable({api=api,spawns=0,pins={0,0},hooks={},said={}},Mud)
+ return setmetatable({api=api,spawns=0,pins={0,0},hooks={},said={},boards={}},Mud)
 end
 
 function Mud:who(pawn,first,second)
@@ -118,14 +118,77 @@ function Mud:describe(value)
  return name:match('([%w_]+)$') or name
 end
 
+-- Dueño (P1, P2 o nada) de la pizarra que avisó del agacharse.
+function Mud:owner(wrapper)
+ local api=self.api
+ for index,pawn in ipairs({self.first,self.second}) do
+  if api.live(pawn) then
+   local ok,own=pcall(function()return pawn:GetChalkboardBlueprint()end)
+   if ok and api.live(own) and api.same(own,wrapper) then return pawn,index end
+  end
+ end
+ local outer=wrapper
+ for _=1,3 do
+  local ok,next=pcall(function()return outer:GetOuter()end)
+  if not ok or not api.live(next) then return end
+  outer=next
+  for index,pawn in ipairs({self.first,self.second}) do
+   if api.live(pawn) and (api.same(outer,pawn) or api.same(outer,pawn.Controller)) then return pawn,index end
+  end
+ end
+end
+
+-- Cada volumen escucha el agacharse de los dos Monos y gana el último aviso.
+-- Si el aviso era del otro Mono, se repite con la pizarra del que sigue.
+function Mud:crouchChanged(volume,wrapper,key)
+ local api=self.api
+ if self.replaying or not self.kept then return end
+ if not api.live(volume) or not api.live(wrapper) then return end
+ local mine=self.source and volume:GetAddress()==self.source or (self.copy and api.same(volume,self.copy))
+ if not mine then return end
+ local pawn,index=self:owner(wrapper)
+ if not pawn then return end
+ self.boards[index]=wrapper
+ local followed=volume.ControlledPawn
+ if api.same(followed,pawn) then return end
+ local want=api.same(followed,self.first) and 1 or (api.same(followed,self.second) and 2 or nil)
+ local board=want and self.boards[want]
+ if not api.live(board) then return end
+ self.replaying=true
+ local ok,err=pcall(function()volume:CrouchAmountChanged(board,key)end)
+ self.replaying=false
+ self.fixes=(self.fixes or 0)+1
+ if not ok and self.fixError~=tostring(err) then
+  self.fixError=tostring(err)
+  api.log('Barro profundo: no se pudo repetir el agacharse: '..tostring(err))
+ elseif ok and (self.fixes<=3 or self.fixes%200==0) then
+  api.log('Barro profundo: agacharse de P'..index..' ignorado en el volumen de P'..want..' ('..self.fixes..' veces)')
+ end
+end
+
 -- Engancha las funciones del pantano cuando su clase ya está cargada.
 function Mud:watch(now)
  local api=self.api
- if not api.trace or not api.trace() then return end
  if self.nextWatch and now<self.nextWatch and now>=self.nextWatch-2 then return end
  self.nextWatch=now+2
+ local fix=volume..'CrouchAmountChanged'
+ if not self.hooks[fix] then
+  local ok,err=pcall(function()
+   if not api.live(StaticFindObject(fix)) then return end
+   RegisterHook(fix,function()end,function(ctx,wrapper,key)
+    local ok,problem=pcall(function()self:crouchChanged(ctx:get(),wrapper:get(),key:get())end)
+    if not ok and self.fixError~=tostring(problem) then
+     self.fixError=tostring(problem)
+     api.log('Barro profundo: '..tostring(problem))
+    end
+   end)
+   self.hooks[fix]=true
+  end)
+  if not ok then self.hooks[fix]=true;api.log('Barro profundo: sin gancho de agacharse: '..tostring(err)) end
+ end
+ if not api.trace or not api.trace() then return end
  for _,path in ipairs(traced) do
-  if not self.hooks[path] then
+  if not self.hooks['trace '..path] then
    local ok,err=pcall(function()
     if not api.live(StaticFindObject(path)) then return end
     local name=path:match(':(.+)$')
@@ -142,9 +205,9 @@ function Mud:watch(now)
       api.log('Pantano: '..name:gsub('BndEvt__',''):sub(1,60)..' | '..line)
      end)
     end)
-    self.hooks[path]=true
+    self.hooks['trace '..path]=true
    end)
-   if not ok then self.hooks[path]=true;api.log('Pantano: sin gancho en '..path..': '..tostring(err)) end
+   if not ok then self.hooks['trace '..path]=true;api.log('Pantano: sin gancho en '..path..': '..tostring(err)) end
   end
  end
 end
@@ -184,6 +247,7 @@ end
 function Mud:reset()
  self:release()
  self.source,self.spawnedAt=nil,nil
+ self.boards={}
 end
 
 return Mud

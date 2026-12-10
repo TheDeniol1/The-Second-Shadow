@@ -55,6 +55,18 @@ inside[100]={[2]=true}
 source.ControlledPawn=second
 mud:update(first,second,wild,0.2,true)
 check(source.ControlledPawn==second,'deep mud: without P1 inside the level volume is left alone')
+-- A crouch report from the other Mono is replayed with the followed Mono's board.
+local boardP1,boardP2=object(501),object(502)
+function first:GetChalkboardBlueprint()return boardP1 end
+function second:GetChalkboardBlueprint()return boardP2 end
+local replays={}
+source.CrouchAmountChanged=function(_,board,key)replays[#replays+1]={board=board,key=key}end
+source.ControlledPawn=first
+mud:crouchChanged(source,boardP1,'k')
+check(#replays==0,'deep mud: a report from the followed Mono is left alone')
+mud:crouchChanged(source,boardP2,'k')
+check(#replays==1 and replays[1].board==boardP1 and replays[1].key=='k','deep mud: a report from the other Mono is replayed with the followed board')
+source.ControlledPawn=second
 local parts=mud:state(first,second)
 check(parts[1]:find('barro sigue a P2',1,true) and parts[2]:find('copia sigue a P2',1,true),'deep mud: state names who each volume follows')
 mud:update(first,second,wild,0.3,false)
