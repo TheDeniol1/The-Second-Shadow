@@ -4,13 +4,27 @@
 -- volumen saltaba de uno a otro (el sonido de sumergirse se repetía) y P1 no
 -- quedaba escondido. El volumen del nivel sigue a P1 y una copia en el mismo
 -- sitio sigue a P2; las consultas de jugador de la copia responden P2.
+-- Las del volumen del nivel responden siempre P1: la regla de marcos lo
+-- llevaba a P2 y el volumen escuchaba el agacharse de P2 aunque siguiera a P1.
 local Mud={};Mud.__index=Mud
 local sourcePath='/Game/Levels/Wilderness/SubLevels/LVL_1_550_Swamp.LVL_1_550_Swamp:PersistentLevel.BP_DeepMudVolume_2'
 local retry=3
 local maxSpawns=3
+local level='/Game/Levels/Wilderness/SubLevels/LVL_1_550_Swamp.LVL_1_550_Swamp_C:'
+local volume='/Game/GameplayLogic/AbilitySetOverrides/SpecialCase/BP_DeepMudVolume.BP_DeepMudVolume_C:'
+-- Solo con diag.subject=1: quién entra en cada función del pantano.
+local traced={
+ level..'TryDetectPlayer',level..'ShouldAutoDetect',level..'Playpal_CrouchAmountChanged',
+ level..'BndEvt__BP_DeepMudVolume_2_K2Node_ActorBoundEvent_25_ActorBeginOverlapSignature__DelegateSignature',
+ level..'BndEvt__BP_DeepMudVolume_2_K2Node_ActorBoundEvent_26_ActorEndOverlapSignature__DelegateSignature',
+ volume..'CrouchAmountChanged',volume..'ApplyAbilitySetOverride',volume..'RemoveAbilitySetOverride',
+ volume..'ForceExhale',volume..'CheckCanEmerge',
+ volume..'BndEvt__BoxComponent_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature',
+ volume..'BndEvt__BoxComponent_K2Node_ComponentBoundEvent_2_ComponentEndOverlapSignature__DelegateSignature',
+}
 
 function Mud.new(api)
- return setmetatable({api=api,spawns=0,pins={0,0}},Mud)
+ return setmetatable({api=api,spawns=0,pins={0,0},hooks={},said={}},Mud)
 end
 
 function Mud:who(pawn,first,second)
@@ -59,6 +73,7 @@ end
 
 function Mud:step(first,second,now,events)
  local api=self.api
+ self.first,self.second=first,second
  local source=StaticFindObject(sourcePath)
  if not api.live(source) or not api.live(first) or not api.live(second) then return self:reset() end
  local address=source:GetAddress()
@@ -68,6 +83,10 @@ function Mud:step(first,second,now,events)
  end
  self:pin(source,first,1,'el barro del nivel')
  if not events then return self:release() end
+ if self.kept~=address and api.native:routeActor(address,'p1') then
+  self.kept=address
+  api.log('Barro profundo: el barro del nivel responde siempre P1')
+ end
  if not api.live(self.copy) then self.copy=nil;self:spawn(source,first,now) end
  if api.live(self.copy) then self:pin(self.copy,second,2,'la copia') end
 end
@@ -77,10 +96,56 @@ function Mud:update(first,second,path,now,events)
   if self.copy or self.source then self:reset() end
   return
  end
+ pcall(self.watch,self,now)
  local ok,err=pcall(self.step,self,first,second,now,events)
  if not ok and self.error~=err then
   self.error=err
   self.api.log('Barro profundo: '..tostring(err))
+ end
+end
+
+function Mud:describe(value)
+ local api=self.api
+ local ok,object=pcall(function()return value:get()end)
+ if not ok then object=value end
+ local kind=type(object)
+ if kind=='number' or kind=='boolean' or kind=='string' or object==nil then return tostring(object) end
+ local named,name=pcall(function()return object:GetFullName()end)
+ if not named or type(name)~='string' then return kind end
+ local who=self:who(object,self.first,self.second)
+ if who=='P1' or who=='P2' then return who end
+ if self.copy and api.same(object,self.copy) then return 'copia' end
+ return name:match('([%w_]+)$') or name
+end
+
+-- Engancha las funciones del pantano cuando su clase ya está cargada.
+function Mud:watch(now)
+ local api=self.api
+ if not api.trace or not api.trace() then return end
+ if self.nextWatch and now<self.nextWatch and now>=self.nextWatch-2 then return end
+ self.nextWatch=now+2
+ for _,path in ipairs(traced) do
+  if not self.hooks[path] then
+   local ok,err=pcall(function()
+    if not api.live(StaticFindObject(path)) then return end
+    local name=path:match(':(.+)$')
+    RegisterHook(path,function(ctx,...)
+     local args={...}
+     pcall(function()
+      local parts={self:describe(ctx)}
+      for i=1,#args do parts[#parts+1]=self:describe(args[i]) end
+      local line=table.concat(parts,' ')
+      local key=name..' '..line
+      local clock=os.clock()
+      if self.said[key] and clock-self.said[key]<1 then return end
+      self.said[key]=clock
+      api.log('Pantano: '..name:gsub('BndEvt__',''):sub(1,60)..' | '..line)
+     end)
+    end)
+    self.hooks[path]=true
+   end)
+   if not ok then self.hooks[path]=true;api.log('Pantano: sin gancho en '..path..': '..tostring(err)) end
+  end
  end
 end
 
@@ -94,6 +159,7 @@ function Mud:state(first,second)
  if api.live(self.copy) then
   parts[#parts+1]='copia sigue a '..self:who(self.copy.ControlledPawn,first,second)..' sumergido='..tostring(self.copy.bSubmerged)
  end
+ if self.kept then parts[#parts+1]='barro del nivel fijado a P1' end
  return parts
 end
 
@@ -101,6 +167,13 @@ function Mud:release()
  local api=self.api
  local copy=self.copy
  self.copy=nil
+ if self.kept then
+  local kept=self.kept
+  self.kept=nil
+  pcall(function()api.native:routeActor(kept,false)end)
+  local reads=api.native.keepReads and api.native:keepReads()
+  api.log('Barro profundo: el barro del nivel deja de fijarse a P1 ('..tostring(reads or '?')..' consultas)')
+ end
  if api.live(copy) then
   pcall(function()api.native:routeActor(copy:GetAddress(),false)end)
   pcall(function()copy:K2_DestroyActor()end)

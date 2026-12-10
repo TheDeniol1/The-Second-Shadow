@@ -190,11 +190,19 @@ function M:gadget(held)
 end
 function M:routeActor(address,target)
  if self.api and self.api.route_actor then
-  local ok,err=pcall(self.api.route_actor,address,target and 1 or 0)
+  local value=target=='p1' and 2 or (target and 1 or 0)
+  local ok,err=pcall(self.api.route_actor,address,value)
   if not ok then self.log('Redireccion de evento (actor): '..tostring(err)) end
   return ok
  end
  return false
+end
+-- Consultas de jugador que un actor fijado a P1 respondió P1 desde la última llamada.
+function M:keepReads()
+ if self.api and self.api.route_keep_reads then
+  local ok,n=pcall(self.api.route_keep_reads)
+  if ok then return n end
+ end
 end
 function M:routeClear()
  if self.api and self.api.route_clear then pcall(self.api.route_clear) end

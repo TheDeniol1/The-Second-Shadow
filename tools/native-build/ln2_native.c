@@ -185,6 +185,7 @@ static unsigned int slot_reads;
 static uintptr_t box_pawn,box_primary;
 static DWORD box_route_tick;
 static unsigned int box_route_reads;
+static unsigned int keep_reads;
 
 enum { weapon_dispatch_call=0xa5fe6f, multicast_dispatch=0x53b370, max_hit_receivers=32 };
 typedef struct {
@@ -539,33 +540,38 @@ static void subject_reset(void){
  subject_grab[0]=subject_grab[1]=0;
 }
 
-static void route_player(unsigned char *frame,unsigned char *code,void *result){
+/* Returns 1 when the actor is kept on P1: the later rules leave it alone. */
+static int route_player(unsigned char *frame,unsigned char *code,void *result){
  uintptr_t graph=*(uintptr_t*)(frame+0x10);
  uintptr_t actor=*(uintptr_t*)(frame+0x18);
  if(vent_actor && graph==vent_graph && actor==vent_actor && owns_second()){
   *(uintptr_t*)result=pawn;
   vent_reads++;
-  return;
+  return 0;
  }
  if(cage_graph && graph==cage_graph && code==cage_code &&
     owns_second() && second_crossed_tripwire(actor)){
   *(uintptr_t*)result=pawn;
   cage_reads++;
-  return;
+  return 0;
  }
- if(!route_enabled || !owns_second())return;
+ if(!route_enabled || !owns_second())return 0;
  if(weapon_hit){
-  if(weapon_hit->instigator!=pawn)return;
+  if(weapon_hit->instigator!=pawn)return 0;
   if(hit_recipient(weapon_hit,actor)){
    *(uintptr_t*)result=pawn;
    weapon_hit_reads++;
-   return;
+   return 0;
   }
  }else{
   for(size_t i=0;i<route_count;i++)
-   if(route_entries[i].actor==actor && route_entries[i].target==1){
-    *(uintptr_t*)result=pawn;
-    return;
+   if(route_entries[i].actor==actor){
+    if(route_entries[i].target==1){*(uintptr_t*)result=pawn;return 0;}
+    if(route_entries[i].target==2){
+     if(primary_pawn)*(uintptr_t*)result=primary_pawn;
+     keep_reads++;
+     return 1;
+    }
    }
  }
  /* Lua renews this only during P2's final music box interaction. */
@@ -574,6 +580,7 @@ static void route_player(unsigned char *frame,unsigned char *code,void *result){
   *(uintptr_t*)result=pawn;
   box_route_reads++;
  }
+ return 0;
 }
 
 static int slot_names_second(unsigned char *frame,uintptr_t second){
@@ -598,13 +605,13 @@ static void interaction_player(void *context,void *stack,void *result){
  if(GetCurrentThreadId()!=game_thread)return;
  uintptr_t original=*(uintptr_t*)result;
  if(route_enabled || subject_enabled)return_slot_note(frame,(uintptr_t)result);
- route_player(frame,code,result);
- if(slot_count && route_enabled && !weapon_hit && primary_pawn && *(uintptr_t*)result==primary_pawn &&
+ int kept=route_player(frame,code,result);
+ if(!kept && slot_count && route_enabled && !weapon_hit && primary_pawn && *(uintptr_t*)result==primary_pawn &&
     owns_second() && slot_names_second(frame,pawn)){
   *(uintptr_t*)result=pawn;
   slot_reads++;
  }
- if(frame_rule_enabled && route_enabled && !weapon_hit && owns_second() &&
+ if(!kept && frame_rule_enabled && route_enabled && !weapon_hit && owns_second() &&
     *(uintptr_t*)result==primary_pawn && primary_pawn &&
     frame_names_second(frame,pawn,primary_pawn,(uintptr_t)result)){
   *(uintptr_t*)result=pawn;
@@ -703,7 +710,7 @@ static int route_actor(lua_State *L){
  uintptr_t addr=(uintptr_t)toint(L,1,&valid);
  if(!valid || !addr)return luaerr(L,"Expected an actor address");
  long long target=toint(L,2,&valid);
- if(!valid || (target!=0 && target!=1))return luaerr(L,"Expected route target zero or one");
+ if(!valid || target<0 || target>2)return luaerr(L,"Expected route target zero, one or two");
  if(game_thread && GetCurrentThreadId()!=game_thread)
   return luaerr(L,"Routing must run on the bound game thread");
  for(size_t i=0;i<route_count;i++)
@@ -718,6 +725,11 @@ static int route_actor(lua_State *L){
  route_entries[route_count].target=(int)target;
  route_count++;
  return 0;
+}
+
+/* Player lookups kept on P1 by a target-two actor since the last call. */
+static int route_keep_reads(lua_State *L){
+ pushint(L,keep_reads);keep_reads=0;return 1;
 }
 
 static int route_clear(lua_State *L){
@@ -1406,6 +1418,7 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  field(L,"vent",route_vent);
  field(L,"cage",route_cage);
  field(L,"route_actor",route_actor);
+ field(L,"route_keep_reads",route_keep_reads);
  field(L,"route_frames",route_frames);
  field(L,"route_slot",route_slot);
  field(L,"route_clear",route_clear);

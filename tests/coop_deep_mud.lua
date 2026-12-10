@@ -44,6 +44,7 @@ local mud=Mud.new(api)
 mud:update(first,second,wild,0,true)
 local copy=copies[1]
 check(copy and routes[200]==true,'deep mud: a copy for P2 answers P2')
+check(routes[100]=='p1','deep mud: the level volume always answers P1')
 source.ControlledPawn=second
 inside[100]={[1]=true,[2]=true};inside[200]={[1]=true,[2]=true}
 copy.ControlledPawn=first
@@ -58,6 +59,7 @@ local parts=mud:state(first,second)
 check(parts[1]:find('barro sigue a P2',1,true) and parts[2]:find('copia sigue a P2',1,true),'deep mud: state names who each volume follows')
 mud:update(first,second,wild,0.3,false)
 check(not copy.valid and routes[200]==false,'deep mud: events off removes the copy and its route')
+check(routes[100]==false,'deep mud: events off unpins the level volume')
 mud:update(first,second,wild,1,true)
 check(#copies==1,'deep mud: no new copy before the retry delay')
 mud:update(first,second,wild,4,true)
