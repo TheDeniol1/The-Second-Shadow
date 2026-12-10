@@ -184,6 +184,45 @@ do
  guard:update({X=1,Y=0,Z=0},{x=0,y=1},t+10)
  guard:update({X=1,Y=0,Z=0},{x=0,y=1},t+20)
  assert(guard.ai,'no AI help on flat ground')
+ -- Salto mantenido: la acción se suelta sola tras el pulso y no se repite.
+ local a2=guard.ai.animator
+ guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=true},t+30)
+ assert(a2.held.Jump,'jump starts on press')
+ guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=true},t+30.3)
+ assert(not a2.held.Jump,'a held jump is released after its pulse')
+ guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=true},t+31)
+ assert(not a2.held.Jump,'holding does not jump again')
+ guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=false},t+31.1)
+ guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=true},t+31.2)
+ assert(a2.held.Jump,'releasing and pressing jumps again')
+ guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=false},t+31.3)
+ -- Caída al vacío: Six vuelve junto a P1.
+ first2.Pawn.position={X=100,Y=0,Z=10}
+ story2.position={X=100,Y=0,Z=10}
+ story2.CharacterMovement.MovementMode=3
+ assert(not guard:fell(t+40),'a fall starts')
+ story2.position={X=100,Y=0,Z=10-Six.dropDepth-10}
+ assert(not guard:fell(t+40.2),'a deep fall starts the count')
+ story2.CharacterMovement.MovementMode=1
+ assert(not guard:fell(t+40.2+Six.fallTime-.1),'landing does not forget the fall')
+ assert(guard:fell(t+40.2+Six.fallTime+.1),'landing far below after a deep fall brings Six back')
+ guard:landed(false,t+40.2+Six.fallTime+.1)
+ assert(not guard:fell(t+40.2+Six.fallTime+.2),'a refused move waits before retrying')
+ guard:landed(true,t+43)
+ story2.position={X=100,Y=0,Z=10}
+ guard:fell(t+44)
+ -- Una caída corta (saltar un escalón) no cuenta, aunque luego baje por una escalera.
+ story2.CharacterMovement.MovementMode=3
+ guard:fell(t+45)
+ story2.position={X=100,Y=0,Z=-100}
+ guard:fell(t+45.2)
+ story2.CharacterMovement.MovementMode=1
+ guard:fell(t+45.3)
+ story2.position={X=100,Y=0,Z=-800}
+ assert(not guard:fell(t+46) and not guard:fell(t+50),'walking down after a short drop is not lost')
+ story2.position={X=100,Y=0,Z=10-Six.lostDepth-10}
+ assert(not guard:fell(t+70) and guard:fell(t+70+Six.lostTime+.1),'standing far below P1 for a while is lost')
+ story2.CharacterMovement.MovementMode=1
 end
 print('PASS: story Six is the only active body, with reversible controls, story orders, pause, and Dark Six handoff.')
 

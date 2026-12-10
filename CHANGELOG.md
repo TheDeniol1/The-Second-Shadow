@@ -21,6 +21,12 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 - El registro dice por qué el adaptador nativo no deja agacharse a Six y qué animación del juego tiene a Six sin control.
 - Six ya no se queda mirando hacia abajo a un lado: al tomar P2 el control se suelta el punto al que miraba la IA (su Lookinator), que antes se quedaba fijo.
 - Corregido un error del diagnóstico de agarres que aparecía en el registro al abrir el juego.
+- **Six vuelve si cae al vacío.** Six no puede morir y, mientras P2 la controla, el gestor del juego que la devuelve está apagado. Ahora, si cae 5 m o más y queda 3 m por debajo de P1 durante 1 segundo (cayendo o ya en el suelo), o se queda parada a más de 30 m por debajo durante 3 segundos, vuelve junto a P1 y se ve el aviso «Este no es su final».
+- **Salto mantenido.** Si P2 mantenía pulsado saltar con Six, la animación del salto se quedaba atascada hasta volver a pulsar. Ahora el salto se suelta solo a los 0,25 s y no se repite hasta que P2 suelte el botón.
+
+## Armas
+
+- Las armas duplicadas vuelven a aparecer al empezar una partida nueva sin cerrar el juego. El mod recordaba las armas de la partida anterior por su dirección de memoria, y el juego puede reutilizarla para otra arma: la nueva se daba por gastada o por copia. Ahora se olvida todo al cambiar de mundo y solo cuenta el mismo objeto.
 
 ## Rendimiento
 

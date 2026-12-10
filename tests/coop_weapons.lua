@@ -125,5 +125,31 @@ check(#spawned==2,'weapons: no copies when P2 cannot hold items')
 second.pickup=object(3)
 w2:reset()
 check(axe2.valid,'weapons: reset never touches level weapons')
+-- Partida nueva: el arma de antes se gastó en manos de P2 y otra ocupa su dirección.
+do
+ local w3=Weapons.new(api)
+ local old=weapon(80,'/Game/Levels/X/SubLevels/LVL_C.LVL_C:PersistentLevel.BP_ItemWeapon_5',0)
+ w3:update(first,second,0,false)
+ local oldCopy=spawned[#spawned]
+ oldCopy.holder=second
+ w3:update(first,second,2,false)
+ oldCopy.valid=false
+ w3:update(first,second,4,false)
+ local before=#spawned
+ old.valid=false
+ local fresh=weapon(80,'/Game/Levels/X/SubLevels/LVL_C.LVL_C:PersistentLevel.BP_ItemWeapon_5',0)
+ w3:update(first,second,10,false)
+ check(#spawned==before+1 and spawned[#spawned].at.X==60,'weapons: a new weapon at an old address gets its own copy')
+ local mid=#spawned
+ -- Otro mundo (volver al menú y empezar de nuevo): se olvida todo.
+ local newWorld={valid=true,GetAddress=function()return 901 end,SpawnActor=world.SpawnActor}
+ local getWorld=first.GetWorld
+ function first:GetWorld()return newWorld end
+ w3:update(first,second,20,false)
+ check(#spawned>mid and fresh.valid,'weapons: a new world starts the copies again')
+ first.GetWorld=getWorld
+ fresh.valid=false
+ for _,c in ipairs(components) do if c:GetOwner()==fresh then c.GetOwner=function()return {valid=false} end end end
+end
 FindAllOf,StaticFindObject=oldFindAll,oldFind
 print('PASS: one weapon per player: '..n..' checks')

@@ -43,6 +43,7 @@ local languages={en={
  ["Interferencia y sonido de televisor al reagrupar."]="TV static and sound when regrouping.",
  ["Volviendo al punto de control en %d…"]="Returning to checkpoint in %d…",
  ["Reagrupando en %d…"]="Regrouping in %d…",
+ ["Este no es su final"]="This is not her end",
  ["El jugador 2 volvió con el jugador 1"]="Player 2 was brought back to Player 1",
  ["Logros"]="Achievements",
  ["Logros de Steam y logros propios de The Second Shadow."]="Steam achievements and The Second Shadow's own achievements.",
