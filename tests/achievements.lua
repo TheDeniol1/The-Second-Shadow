@@ -141,6 +141,18 @@ function failing:AddChild(c) calls=calls+1 if calls==1 then error('boom') end re
 local okFail=pcall(GameMenu.insertBefore,failing,widget('Logros'),a,live)
 assert(not okFail and a.parent==failing and b.parent==failing,'a failed insertion restores the original buttons')
 
+-- El botón Multijugador entra en cuanto el juego ha puesto Ajustes en el panel.
+do
+ local ready=GameMenu.new({state={language='es'},live=live,log=function()end,registry=registry(),multiplayer={}})
+ local host=widget('menu')
+ host.ButtonPanel=panel()
+ function host:GetClass() return {GetFName=function() return {ToString=function() return 'WDG_PauseMenu_C' end} end} end
+ assert(not ready:panelReady(host),'an empty panel is not ready')
+ host.ButtonSettings=widget('ButtonSettings')
+ assert(not ready:panelReady(host),'the anchor must already be in the panel')
+ host.ButtonPanel:AddChild(host.ButtonSettings)
+ assert(ready:panelReady(host),'ready once the game placed its buttons')
+end
 -- Clic del botón del juego abre la pantalla; Esc la cierra. Textos en el idioma del mod.
 local state={language='es',enabled=true,playAsSix=false,split=true}
 local menu=GameMenu.new({state=state,live=live,log=function()end,registry=registry(),keyDown=function(k) return k==pressed end,

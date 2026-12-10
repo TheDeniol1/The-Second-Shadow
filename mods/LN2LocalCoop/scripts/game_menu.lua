@@ -362,6 +362,26 @@ end
 
 -- Versión prudente: botón con estilo propio, añadido al final del panel y con un
 -- registro por paso para localizar cualquier fallo del motor.
+-- El panel del menú ya tiene los botones del juego delante de los que va el nuestro.
+function M:panelReady(menu)
+ local ok,ready=pcall(function()
+  local panel=menu.ButtonPanel
+  if not self.live(panel) then return false end
+  local cls=className(menu)
+  local present={}
+  for i=0,panel:GetChildrenCount()-1 do
+   local c=panel:GetChildAt(i)
+   if self.live(c) then present[c:GetAddress()]=true end
+  end
+  for _,entry in ipairs(self.entries)do
+   local anchor=menu[entry.anchor(cls)]
+   if not (self.live(anchor) and present[anchor:GetAddress()]) then return false end
+  end
+  return true
+ end)
+ return ok and ready==true
+end
+
 function M:inject(menu)
  if not self.live(menu) then return end
  local key=menu:GetAddress()
@@ -958,7 +978,10 @@ function M:tick(pc,dt)
     local key=menu:GetAddress()
     self.seen=self.seen or {}
     self.seen[key]=self.seen[key] or os.clock()
-    if shown(menu) and os.clock()-self.seen[key]>1.5 then self:inject(menu) else
+    -- En cuanto el juego ha puesto sus botones en el panel se añade el nuestro.
+    -- La espera de 1,5 s queda solo como respaldo si no se pueden leer.
+    local waited=os.clock()-self.seen[key]
+    if shown(menu) and (waited>1.5 or (waited>.1 and self:panelReady(menu))) then self:inject(menu) else
      keep[#keep+1]=menu
      self.waitLogged=self.waitLogged or {}
      if os.clock()-self.seen[key]>5 and not self.waitLogged[key] then
