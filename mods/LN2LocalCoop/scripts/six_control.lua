@@ -80,6 +80,7 @@ end
 
 function Six:restore()
  self:restoreAI()
+ self.override,self.assist,self.climb=nil,nil,nil
  local pair=self.pair
  self.pair=nil
  if not pair or not self.c.live(pair.proxy) then return end
@@ -144,12 +145,13 @@ function Six:takeInput(controller,actor)
  c.log('Jugar como Six: entrada de P2 en '..actor:GetFullName())
 end
 
-function Six:sync(second,proxy,first,paused,scene,ready)
+function Six:sync(second,proxy,first,paused,scene,ready,intent,now)
  local c=self.c
  if not (c.live(proxy) and c.live(first) and c.live(second) and c.live(second.Player)
   and second.Player.ControllerId==1 and c.same(second.Pawn,proxy) and c.same(proxy.Controller,second)
   and c.world(first,proxy) and not c.same(first.Pawn,proxy)) then self:restore();return end
 
+ self.primary=first.Pawn
  local story=c.storyPawn(proxy)
  local pair=self.pair
  if pair and (not c.same(proxy,pair.proxy) or not c.same(story,pair.actor)) then
@@ -197,8 +199,14 @@ function Six:sync(second,proxy,first,paused,scene,ready)
  local reason=(not ready and 'preparando') or (scripted and 'orden de la historia') or (scene and 'escena')
   or (cooperativeScene and 'escena cooperativa') or (controller:IsMoveInputIgnored() and 'entrada bloqueada por el juego')
   or (blocked and 'animacion del juego') or nil
- self:note(reason)
- if not ready or scripted or blocked then
+ if reason=='animacion del juego' and c.live(control) then
+  local asset=control.mCurrentAnimStateAsset
+  self.animation=c.live(asset) and asset:GetFullName() or nil
+ else self.animation=nil end
+ now=now or os.clock()
+ reason=self:guard(reason,scene or cooperativeScene,intent,now,first.Pawn,story,controller)
+ self:note(reason,now)
+ if reason then
   self:restoreAI()
  elseif paused then
   if not pair.paused then self:stop() end
@@ -207,6 +215,86 @@ function Six:sync(second,proxy,first,paused,scene,ready)
  end
  pair.paused=paused
  return story
+end
+
+-- Red de seguridad de Six (P2), como la de P1.
+-- 1. Si una orden de la historia o un bloqueo de entrada del juego deja a P2
+--    sin Six mientras intenta moverse durante Six.rescueAfter segundos, fuera
+--    de una escena, P2 toma el control. Cuando P2 deja de tocar los controles
+--    durante Six.idleReturn segundos, la orden vuelve a la historia.
+-- 2. Si P2 empuja contra una escalera o una pared para trepar sin avanzar y P1
+--    está más arriba, la IA de Six (que sabe subir) la lleva hasta P1 y
+--    después devuelve el control.
+Six.rescueAfter=6
+Six.idleReturn=3
+Six.climbAfter=1.5
+Six.climbLimit=8
+Six.climbHeight=120
+Six.climbReach=700
+local overridable={['orden de la historia']=true,['entrada bloqueada por el juego']=true}
+local function location(c,actor)
+ if not c.live(actor) then return end
+ local ok,at=pcall(actor.K2_GetActorLocation,actor)
+ return ok and at or nil
+end
+function Six:guard(reason,scene,intent,now,primary,story,controller)
+ local c=self.c
+ if intent then self.intentAt=now end
+ if scene then
+  if self.override then c.log('Jugar como Six: escena; la red de seguridad devuelve Six al juego') end
+  self.override,self.assist,self.climb=nil,nil,nil
+  return reason
+ end
+ local assist=self.assist
+ if assist then
+  local a,b=location(c,story),location(c,primary)
+  local done=not (a and b) or now>=assist.untl or math.abs(b.Z-a.Z)<60
+  if done then
+   self.assist=nil
+   c.log('Jugar como Six: la ayuda para trepar termina'..((a and b and math.abs(b.Z-a.Z)<60) and ' junto a P1' or ' (tiempo agotado)'))
+  else return reason or 'ayuda para trepar' end
+ end
+ local override=self.override
+ if override then
+  if not reason or not overridable[reason] then
+   self.override=nil
+  elseif now-(self.intentAt or now)>=Six.idleReturn then
+   self.override=nil
+   c.log('Jugar como Six: P2 suelta los controles; la orden vuelve a la historia ('..reason..')')
+   return reason
+  else return nil end
+ end
+ if reason and overridable[reason] and intent and self.reason==reason and self.reasonSince
+  and now-self.reasonSince>=Six.rescueAfter then
+  self.override={reason=reason}
+  if reason=='entrada bloqueada por el juego' and c.live(controller) then
+   pcall(function()controller:ResetIgnoreMoveInput()end)
+  end
+  c.log(string.format('Jugar como Six: red de seguridad, P2 toma el control tras %d s (%s)',Six.rescueAfter,reason))
+  return nil
+ end
+ return reason
+end
+
+-- P2 controla a Six y empuja sin avanzar: ¿hay que pedir ayuda a la IA?
+function Six:watchClimb(input,now)
+ local c,ai=self.c,self.ai
+ local pushing=input and (math.abs(input.x or 0)+math.abs(input.y or 0)>.5 or input.jump)
+ local at=ai and location(c,ai.actor)
+ local primary=location(c,self.primary)
+ if not (pushing and at and primary) then self.climb=nil;return end
+ local dx,dy=primary.X-at.X,primary.Y-at.Y
+ if primary.Z-at.Z<Six.climbHeight or dx*dx+dy*dy>Six.climbReach*Six.climbReach then self.climb=nil;return end
+ local climb=self.climb
+ if not climb or math.abs(at.X-climb.at.X)+math.abs(at.Y-climb.at.Y)+math.abs(at.Z-climb.at.Z)>40 then
+  self.climb={at={X=at.X,Y=at.Y,Z=at.Z},since=now};return
+ end
+ if now-climb.since>=Six.climbAfter then
+  self.climb=nil
+  self.assist={untl=now+Six.climbLimit}
+  c.log(string.format('Jugar como Six: no puede trepar hasta P1 (%.0f más arriba); la IA de Six la lleva',primary.Z-at.Z))
+  self:restoreAI()
+ end
 end
 
 -- Registro para los informes de "Six no se mueve": por qué P2 no tiene el
@@ -219,12 +307,16 @@ function Six:note(reason,now)
   self.reason,self.reasonSince,self.reasonLogged=reason,now,false
  elseif reason and not self.reasonLogged and now-self.reasonSince>=Six.reportAfter then
   self.reasonLogged=true
-  self.c.log(string.format('Jugar como Six: P2 lleva %d s sin controlar a Six (%s)',Six.reportAfter,reason))
+  self.c.log(string.format('Jugar como Six: P2 lleva %d s sin controlar a Six (%s)',Six.reportAfter,reason)
+   ..(reason=='animacion del juego' and self.animation and (': '..self.animation) or ''))
  end
 end
 
-function Six:update(direction,input)
+function Six:update(direction,input,now)
  local ai=self.ai
+ if not ai then return end
+ self:watchClimb(input,now or os.clock())
+ ai=self.ai
  if not ai then return end
  local a=ai.animator
  local x,y=input.x,input.y

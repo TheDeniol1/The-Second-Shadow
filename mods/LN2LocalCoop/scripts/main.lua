@@ -55,7 +55,7 @@ local Lift=require('coop_lift')
 local ledgeRescue,primaryRecovery
 local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=true}
 local function log(s) print('[LN2LocalCoop] '..s..'\n') end
-local function live(o) return o~=nil and o:IsValid() and not o:HasAnyInternalFlags(EInternalObjectFlags.PendingKill) end
+local function live(o) return o~=nil and o~=false and o:IsValid() and not o:HasAnyInternalFlags(EInternalObjectFlags.PendingKill) end
 local function same(a,b) return live(a) and live(b) and a:GetAddress()==b:GetAddress() end
 local function world(a,b) return live(a) and live(b) and same(a:GetWorld(),b:GetWorld()) end
 local call=Call.new(live,same,log,function(pawn)
@@ -1597,7 +1597,8 @@ LoopInGameThreadWithDelay(16,safe(function()
   local story
   if ready or sixControl:actor() then
    story=sixControl:sync(driver.pc,driver.pawn,pc,paused or not fg,
-    cinematicBlocked or (locked and not (hoist:ownsPawn(pc.Pawn) or rescueOwnsPrimary)),stageReady)
+    cinematicBlocked or (locked and not (hoist:ownsPawn(pc.Pawn) or rescueOwnsPrimary)),stageReady,
+    intent and fg and not paused,now)
   end
   if story and not nativeSix then
    sixAppearance:observeOutfit(driver.pawn,story)
@@ -1638,7 +1639,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   local holding=hoist:blocks(nativeSix)
   call:input(nativeSix,fg and not holding and sixControl.ai~=nil and routedInput.call)
   if holding then sixControl:stop()
-  elseif fg then sixControl:update(routedDirection,routedInput) end
+  elseif fg then sixControl:update(routedDirection,routedInput,now) end
   status(rescuing and 'Ayuda de la mano: pulsa F1 / F2 o LB para retirarla' or
    (sixControl.ai and 'Cooperativo activado' or 'Secuencia del juego'))
   return
