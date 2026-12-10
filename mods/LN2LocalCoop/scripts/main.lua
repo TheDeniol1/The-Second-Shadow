@@ -1627,9 +1627,11 @@ LoopInGameThreadWithDelay(16,safe(function()
   local locked,follower=television:update(pc.Pawn,driver.pawn,UE.GetGameplayStatics():GetTimeSeconds(pc),eventsPaused)
   tvBlocked=locked and same(follower,driver.pawn)
  else television:reset() end
+ -- También durante las órdenes y escenas de la historia, cuando P2 no lleva a Six.
+ pcall(sixCutaway.update,sixCutaway,pc.Pawn,now,state.playAsSix and state.enabled and playing and playable
+  and live(driver.pawn) and not UE.GetGameplayStatics():IsGamePaused(pc))
  if storyPair and playing then
   storyItems:update(pc.Pawn,nativeSix or driver.pawn,firstPath,now,eventsPaused,eventPair)
-  pcall(sixCutaway.update,sixCutaway,pc.Pawn,now,nativeSix~=nil and not eventsPaused)
   weapons:update(pc.Pawn,nativeSix or driver.pawn,now,eventsPaused)
  else storyItems:reset() end
  local watchBox=eventPair and playing
