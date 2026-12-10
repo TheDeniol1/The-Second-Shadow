@@ -95,12 +95,37 @@ local function full(o)
 end
 
 -- Parámetros de textura de un material del juego: {nombre=textura}.
+-- Si el material no es una instancia (UE4SS devuelve un TrivialObject), se sube por
+-- Parent hasta la primera instancia con parámetros.
+local PROBE={'BaseColor','Base Color','BaseColorTexture','BaseColorMap','Albedo','AlbedoTexture','Diffuse','DiffuseTexture',
+ 'Color','ColorTexture','Texture','MainTexture','Tex_BaseColor','T_BaseColor','D','BC',
+ 'Normal','NormalMap','NormalTexture','Normal Map','Tex_Normal','N'}
 function Skin:textureParams(material)
  local out={}
- local list=material.TextureParameterValues
- for i=1,#list do
-  local e=list[i]
-  out[#out+1]={name=fname(e.ParameterInfo.Name),texture=e.ParameterValue}
+ local m=material
+ for _=1,6 do
+  if not self.live(m) then break end
+  pcall(function()
+   local list=m.TextureParameterValues
+   local n=list:GetArrayNum()
+   for i=1,n do
+    local e=list[i]
+    out[#out+1]={name=fname(e.ParameterInfo.Name),texture=e.ParameterValue}
+   end
+  end)
+  if #out>0 then break end
+  local ok,parent=pcall(function() return m.Parent end)
+  m=ok and parent or nil
+ end
+ return out
+end
+
+-- Respaldo: pregunta a la instancia dinámica por nombres habituales de parámetros.
+function Skin:probeParams(mid)
+ local out={}
+ for _,name in ipairs(PROBE) do
+  local ok,t=pcall(function() return mid:K2_GetTextureParameterValue(FName(name)) end)
+  if ok and self.live(t) then out[#out+1]={name=name,texture=t} end
  end
  return out
 end
@@ -134,8 +159,10 @@ function Skin:monoMaterials(component)
   self.loggedMono=true
   for i,m in ipairs(list) do
    local names={}
-   for _,p in ipairs(self:textureParams(m)) do names[#names+1]=p.name..'='..full(p.texture):match('[^%.]+$') end
-   self.log('Personaje P2: material de Mono '..(i-1)..' '..full(m)..' | '..table.concat(names,', '))
+   for _,p in ipairs(self:textureParams(m)) do names[#names+1]=p.name..'='..(full(p.texture):match('[^%.]+$') or '?') end
+   local cls='?'
+   pcall(function() cls=m:GetClass():GetFName():ToString() end)
+   self.log('Personaje P2: material de Mono '..(i-1)..' ['..cls..'] '..full(m)..' | '..table.concat(names,', '))
   end
  end
  return found
@@ -150,6 +177,7 @@ function Skin:dress(visual,component,c)
    local mid=visual:CreateDynamicMaterialInstance(i-1,parent,FName('None'))
    if self.live(mid) then
     local params=self:textureParams(parent)
+    if #params==0 then params=self:probeParams(mid) end
     local colorParam=pick(params,{'basecolor','albedo','diffuse','color','_d$','_bc$','_d%.','_bc%.'})
     local normalParam=pick(params,{'normal','_n$','_n%.'})
     local color=self:asset(slot.color,'Texture2D')
