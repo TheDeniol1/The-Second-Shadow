@@ -1240,6 +1240,7 @@ do
   if not ok then log('Zonas de prueba no disponibles: '..tostring(err)) end
  end
 end
+local hideWatchAt,hideWatchLine
 local requestCountdown=0
 LoopInGameThreadWithDelay(16,safe(function()
  if devZones then
@@ -1566,6 +1567,28 @@ LoopInGameThreadWithDelay(16,safe(function()
   subjects:holding(held(pc.Pawn),held(driver.pawn))
  end
  subjects:update(now)
+ -- Diagnóstico del Cazador en el Bosque: si cada jugador está agachado (altura
+ -- de cápsula) y si el juego lo da por escondido. Se anota solo cuando cambia.
+ if storyPair and playing and firstPath:find('/Game/Levels/Wilderness/',1,true)
+   and (not hideWatchAt or now<hideWatchAt or now-hideWatchAt>=.5) then
+  hideWatchAt=now
+  local parts={}
+  for _,entry in ipairs({{'P1',pc.Pawn},{nativeSix and 'Six' or 'P2',nativeSix or driver.pawn}}) do
+   local ok,text=pcall(function()
+    local pawn=entry[2]
+    local height=pawn.CapsuleComponent:GetScaledCapsuleHalfHeight()
+    local foliage=pawn.BPC_PlayerFoliageHandler
+    local hidden,grass,alerted='?','?','?'
+    if live(foliage) then
+     hidden,grass,alerted=tostring(foliage.Hidden),tostring(foliage.InGrassLocomotion),tostring(foliage.AlertedAI)
+    end
+    return string.format('%s altura=%d escondido=%s hierba=%s alerta=%s',entry[1],math.floor(height+.5),hidden,grass,alerted)
+   end)
+   parts[#parts+1]=ok and text or (entry[1]..' ?')
+  end
+  local line=table.concat(parts,' | ')
+  if line~=hideWatchLine then hideWatchLine=line;log('Escondite: '..line) end
+ end
  local film=not ending and cinematicNative:snapshot(firstPath)or nil
  local localSceneBlocked=cinematics:update(not nativeSix and film or nil)
  local storyBlocked=(nativeSix and film and film.key~=nil and not film.allowInput)
