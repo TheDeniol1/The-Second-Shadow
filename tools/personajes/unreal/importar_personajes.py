@@ -121,16 +121,22 @@ for character in CONFIG['personajes']:
     mesh = run(os.path.join(SRC, character['fbx']), DEST, character['malla'], mesh_options(skeleton))
     if mesh.get_editor_property('skeleton') != skeleton:
         raise RuntimeError(character['malla'] + ' no se unio a SKEL_Player')
-    slots = mesh.get_editor_property('materials')
+    # get_editor_property devuelve copias de las ranuras: se arma una lista nueva con
+    # cada ranura ya cambiada y se asigna entera (si no, la malla queda sin materiales).
     done = []
-    for slot in slots:
+    slots = []
+    for slot in mesh.get_editor_property('materials'):
         key = str(slot.get_editor_property('material_slot_name'))
         spec = character['materiales'].get(key)
         if not spec:
             raise RuntimeError('%s: ranura sin material en personajes.json: %s' % (character['malla'], key))
         slot.set_editor_property('material_interface', material(spec))
+        slots.append(slot)
         done.append(key)
     mesh.set_editor_property('materials', slots)
+    for slot in mesh.get_editor_property('materials'):
+        if not slot.get_editor_property('material_interface'):
+            raise RuntimeError('%s: la ranura %s quedo sin material' % (character['malla'], slot.get_editor_property('material_slot_name')))
     assets.save_loaded_asset(mesh)
     log('%s: materiales %s' % (character['malla'], ', '.join(done)))
 
