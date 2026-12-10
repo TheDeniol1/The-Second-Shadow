@@ -138,13 +138,15 @@ function E:boxInteraction(pc,second,firstGrab,secondGrab,target,now,hit)
 end
 -- Lookups the DLL resolved to P2 because the asking script was handling P2.
 function E:frameRule(clock)
- local reads=self.api.native.routeFrames and self.api.native:routeFrames(true)
+ local reads=self.api.native.routeFrames and self.api.native:routeFrames(not self.framesOff)
  if not reads then return end
  local base=self.frameBase or reads
  self.frameBase=base
  local total=reads-base
  if total>(self.frameLogged or 0) and (not self.frameAt or clock-self.frameAt>=5) then
-  self.api.log('Eventos P2: '..total..' consultas resueltas por contexto a P2')
+  local queries=self.api.native.readableQueries and self.api.native:readableQueries()
+  self.api.log('Eventos P2: '..total..' consultas resueltas por contexto a P2'
+   ..(queries and (' | comprobaciones de memoria a Windows: '..queries) or ''))
   self.frameLogged,self.frameAt=total,clock
  end
  self.frameTotal=total
@@ -203,10 +205,39 @@ function E:bossRoute(first,second,clock)
  end
  self.bossHeld=on or nil
 end
+-- El barro profundo del Bosque trata a cada jugador que entra guardándolo en
+-- un local de su gráfica (0xa8) y luego pregunta por «el jugador», que siempre
+-- era P1: P1 no quedaba sumergido y el sonido de sumergirse se repetía. Con esta
+-- regla, mientras trata a P2 la consulta responde P2.
+-- Desactivada: con ella el Cazador también veía a P2. Se deja la estructura
+-- para cuando sepamos qué guarda de verdad ese local.
+local slotRules={
+ --{path='/Game/GameplayLogic/AbilitySetOverrides/SpecialCase/BP_DeepMudVolume.BP_DeepMudVolume_C:ExecuteUbergraph_BP_DeepMudVolume',offset=0xa8,label='barro profundo'},
+}
+function E:slots(clock)
+ local api=self.api
+ if not api.native.routeSlot then return end
+ self.slotGraphs=self.slotGraphs or {}
+ if self.slotScan and clock>=self.slotScan and clock-self.slotScan<1 then return end
+ self.slotScan=clock
+ for _,rule in ipairs(slotRules) do
+  local graph=self.slotGraphs[rule.path]
+  if not api.live(graph) then
+   -- Una gráfica nueva sustituye a todas las anteriores (solo hay una regla).
+   if self.slotGraphs[rule.path] then self.slotReads=(self.slotReads or 0)+(api.native:routeSlot() or 0) end
+   graph=StaticFindObject(rule.path)
+   if api.live(graph) and api.native:routeSlot(graph:GetAddress(),rule.offset) then
+    self.slotGraphs[rule.path]=graph
+    api.log('Eventos P2: '..rule.label..' responde a P2 mientras trata a P2')
+   else self.slotGraphs[rule.path]=nil end
+  end
+ end
+end
 function E:interact(now,hit,clock)
  if not self.enabled then return end
  local api=self.api
  self:frameRule(clock or now or 0)
+ pcall(self.slots,self,clock or now or 0)
  local second=api.driver.pawn
  local pc=api.p1()
  local first=pc and pc.Pawn
@@ -238,13 +269,24 @@ function E:interact(now,hit,clock)
    ..(#self.parts>0 and (' (y '..#self.parts..' componentes)') or ''))
  end
 end
+-- Prueba de rendimiento (diag.events=1, F11): apaga o enciende solo la regla
+-- de fotogramas, sin tocar el resto de Eventos de P2.
+function E:toggleFrames()
+ self.framesOff=not self.framesOff
+ if self.enabled and self.api.native.routeFrames then self.api.native:routeFrames(not self.framesOff) end
+ self.api.log('Eventos P2: regla de fotogramas '..(self.framesOff and 'APAGADA' or 'encendida')..' (F11)')
+end
 function E:setEnabled(on)
  if on==self.enabled then return end
  if on then
   self.enabled=self.api.native:routeActive(true)
-  if self.enabled and self.api.native.routeFrames then self.frameBase=self.api.native:routeFrames(true) end
+  if self.enabled and self.api.native.routeFrames then self.frameBase=self.api.native:routeFrames(not self.framesOff) end
  else
   self.enabled=false
+  if self.slotGraphs and self.api.native.routeSlot then
+   self.slotReads=(self.slotReads or 0)+(self.api.native:routeSlot() or 0)
+  end
+  self.slotGraphs,self.slotScan=nil,nil
   self.actor,self.parts=nil,nil
   self.lockHeld,self.lockBase,self.lockReads=nil,nil,nil
   if self.api.native.routeFrames then self.api.native:routeFrames(false) end
@@ -261,5 +303,8 @@ function E:mark()
  if hits then self.api.log('Eventos P2: consultas de golpe atribuidas al atacante P2: '..hits) end
  if self.box then self.api.log('Eventos P2: caja musical ('..self.box..')') end
  if self.enabled then self.api.log('Eventos P2: consultas resueltas por contexto a P2: '..(self.frameTotal or 0)) end
+ if self.slotGraphs and next(self.slotGraphs) then
+  self.api.log('Eventos P2: reglas de ranura activas (barro profundo)')
+ end
 end
 return E

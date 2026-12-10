@@ -54,12 +54,39 @@ static int read_gamepad(lua_State *L){
  pushint(L,state.right_x);pushint(L,state.right_y);
  return 7;
 }
+/* Readable memory check. VirtualQuery is a system call, and the player
+ * lookup hook checks frames and pawns thousands of times a second in busy
+ * rooms (School desks: heavy stutter with P2 events on). The game thread
+ * keeps the last committed regions it saw for a short time; memory the
+ * running scripts point at does not leave a committed region that fast.
+ * Other threads always ask Windows. */
+enum { readable_regions=8, readable_ttl_ms=100 };
+typedef struct { uintptr_t base,end; DWORD tick; } ReadableRegion;
+static ReadableRegion readable_cache[readable_regions];
+static unsigned int readable_next,readable_queries;
 static int readable(uintptr_t p,size_t size){
+ if(p<=0x10000 || p+size<p)return 0;
+ int cached=game_thread && GetCurrentThreadId()==game_thread;
+ DWORD now=0;
+ if(cached){
+  now=GetTickCount();
+  for(int i=0;i<readable_regions;i++){
+   const ReadableRegion *r=&readable_cache[i];
+   if(r->end && p>=r->base && p+size<=r->end && now-r->tick<readable_ttl_ms)return 1;
+  }
+ }
  MEMORY_BASIC_INFORMATION m;
- return p>0x10000 && VirtualQuery((void*)p,&m,sizeof(m)) && m.State==MEM_COMMIT
-  && !(m.Protect&(PAGE_NOACCESS|PAGE_GUARD)) && p+size>=p
-  && p+size<=(uintptr_t)m.BaseAddress+m.RegionSize;
+ readable_queries++;
+ if(!VirtualQuery((void*)p,&m,sizeof(m)) || m.State!=MEM_COMMIT || (m.Protect&(PAGE_NOACCESS|PAGE_GUARD)))return 0;
+ uintptr_t base=(uintptr_t)m.BaseAddress,end=base+m.RegionSize;
+ if(p+size>end)return 0;
+ if(cached){
+  ReadableRegion *r=&readable_cache[readable_next++%readable_regions];
+  r->base=base;r->end=end;r->tick=now;
+ }
+ return 1;
 }
+static void readable_forget(void){memset(readable_cache,0,sizeof(readable_cache));}
 static int identity(unsigned char *base,unsigned long timestamp,unsigned long image_size){
  if(!base || !readable((uintptr_t)base,4096) || *(unsigned short*)base!=0x5a4d)return 0;
  unsigned long off=*(unsigned long*)(base+60);
@@ -83,11 +110,13 @@ static int checked(lua_State *L){
   return luaerr(L,"P2 native input is not linked to its own chalkboard");
  return 1;
 }
+static int readable_stats(lua_State *L){pushint(L,readable_queries);readable_queries=0;return 1;}
 static int bind_owner(lua_State *L){
  int valid=0;
  uintptr_t values[5];
  for(int i=0;i<5;i++){values[i]=(uintptr_t)toint(L,i+1,&valid);if(!valid)return luaerr(L,"Expected five object addresses");}
  if(owner!=values[0] || pawn!=values[2] || primary_pawn!=values[4])clear_school_escort();
+ readable_forget();
  owner=values[0];player=values[1];pawn=values[2];primary=values[3];primary_pawn=values[4];
  game_thread=GetCurrentThreadId();checked(L);pushbool(L,1);return 1;
 }
@@ -145,9 +174,18 @@ static size_t route_count,route_capacity;
 static int route_enabled;
 static int frame_rule_enabled;
 static unsigned int frame_rule_reads;
+/* Slot rule: a Blueprint graph that handles each overlapping pawn keeps that
+ * pawn in one Ubergraph local. When the local holds P2, its player lookups
+ * answer P2 (the deep mud of the Wilderness handles each pawn this way). */
+enum { slot_rule_limit=4, slot_rule_depth=2 };
+static uintptr_t slot_graphs[slot_rule_limit];
+static int slot_offsets[slot_rule_limit];
+static int slot_count;
+static unsigned int slot_reads;
 static uintptr_t box_pawn,box_primary;
 static DWORD box_route_tick;
 static unsigned int box_route_reads;
+static unsigned int keep_reads;
 
 enum { weapon_dispatch_call=0xa5fe6f, multicast_dispatch=0x53b370, max_hit_receivers=32 };
 typedef struct {
@@ -502,34 +540,58 @@ static void subject_reset(void){
  subject_grab[0]=subject_grab[1]=0;
 }
 
-static void route_player(unsigned char *frame,unsigned char *code,void *result){
+/* Returns 1 when the actor is kept on P1: the later rules leave it alone. */
+static int route_player(unsigned char *frame,unsigned char *code,void *result){
  uintptr_t graph=*(uintptr_t*)(frame+0x10);
  uintptr_t actor=*(uintptr_t*)(frame+0x18);
  if(vent_actor && graph==vent_graph && actor==vent_actor && owns_second()){
   *(uintptr_t*)result=pawn;
   vent_reads++;
-  return;
+  return 0;
  }
  if(cage_graph && graph==cage_graph && code==cage_code &&
     owns_second() && second_crossed_tripwire(actor)){
   *(uintptr_t*)result=pawn;
   cage_reads++;
-  return;
+  return 0;
  }
- if(!route_enabled || !owns_second())return;
+ if(!route_enabled || !owns_second())return 0;
  if(weapon_hit){
-  if(weapon_hit->instigator!=pawn)return;
+  if(weapon_hit->instigator!=pawn)return 0;
   if(hit_recipient(weapon_hit,actor)){
    *(uintptr_t*)result=pawn;
    weapon_hit_reads++;
-   return;
+   return 0;
   }
  }else{
   for(size_t i=0;i<route_count;i++)
-   if(route_entries[i].actor==actor && route_entries[i].target==1){
-    *(uintptr_t*)result=pawn;
-    return;
+   if(route_entries[i].actor==actor){
+    if(route_entries[i].target==1){*(uintptr_t*)result=pawn;return 0;}
+    if(route_entries[i].target==2){
+     if(primary_pawn)*(uintptr_t*)result=primary_pawn;
+     keep_reads++;
+     return 1;
+    }
+    if(route_entries[i].target==3){*(uintptr_t*)result=pawn;return 1;}
    }
+  /* Targets two and three also decide for functions their scripts call,
+   * such as Blueprint library helpers, up to two frames down. */
+  unsigned char *caller=frame;
+  for(int d=0;d<2;d++){
+   uintptr_t previous=*(uintptr_t*)(caller+frame_previous);
+   if(!previous || !readable(previous,frame_previous+sizeof(uintptr_t)))break;
+   caller=(unsigned char*)previous;
+   uintptr_t owner_actor=*(uintptr_t*)(caller+frame_object);
+   for(size_t i=0;i<route_count;i++)
+    if(route_entries[i].actor==owner_actor){
+     if(route_entries[i].target==2){
+      if(primary_pawn)*(uintptr_t*)result=primary_pawn;
+      keep_reads++;
+      return 1;
+     }
+     if(route_entries[i].target==3){*(uintptr_t*)result=pawn;return 1;}
+    }
+  }
  }
  /* Lua renews this only during P2's final music box interaction. */
  if(box_pawn==pawn && box_primary==primary_pawn && GetTickCount()-box_route_tick<250 &&
@@ -537,6 +599,22 @@ static void route_player(unsigned char *frame,unsigned char *code,void *result){
   *(uintptr_t*)result=pawn;
   box_route_reads++;
  }
+ return 0;
+}
+
+static int slot_names_second(unsigned char *frame,uintptr_t second){
+ for(int d=0;d<slot_rule_depth && frame;d++){
+  uintptr_t node=*(uintptr_t*)(frame+frame_node);
+  for(int i=0;i<slot_count;i++){
+   if(node!=slot_graphs[i])continue;
+   uintptr_t locals=*(uintptr_t*)(frame+frame_locals);
+   if(!locals || !readable(locals+slot_offsets[i],sizeof(uintptr_t)))return 0;
+   return *(uintptr_t*)(locals+slot_offsets[i])==second;
+  }
+  uintptr_t previous=*(uintptr_t*)(frame+frame_previous);
+  frame=previous && readable(previous,frame_previous+sizeof(uintptr_t))?(unsigned char*)previous:NULL;
+ }
+ return 0;
 }
 
 static void interaction_player(void *context,void *stack,void *result){
@@ -546,8 +624,13 @@ static void interaction_player(void *context,void *stack,void *result){
  if(GetCurrentThreadId()!=game_thread)return;
  uintptr_t original=*(uintptr_t*)result;
  if(route_enabled || subject_enabled)return_slot_note(frame,(uintptr_t)result);
- route_player(frame,code,result);
- if(frame_rule_enabled && route_enabled && !weapon_hit && owns_second() &&
+ int kept=route_player(frame,code,result);
+ if(!kept && slot_count && route_enabled && !weapon_hit && primary_pawn && *(uintptr_t*)result==primary_pawn &&
+    owns_second() && slot_names_second(frame,pawn)){
+  *(uintptr_t*)result=pawn;
+  slot_reads++;
+ }
+ if(!kept && frame_rule_enabled && route_enabled && !weapon_hit && owns_second() &&
     *(uintptr_t*)result==primary_pawn && primary_pawn &&
     frame_names_second(frame,pawn,primary_pawn,(uintptr_t)result)){
   *(uintptr_t*)result=pawn;
@@ -620,12 +703,33 @@ static int route_cage(lua_State *L){
  return 0;
 }
 
+/* route_slot(graph, offset) adds a slot rule; route_slot(0) clears them all
+ * and returns how many lookups they answered with P2. */
+static int route_slot(lua_State *L){
+ int valid=0;
+ uintptr_t graph=(uintptr_t)toint(L,1,&valid);
+ if(!valid)return luaerr(L,"Expected a graph address");
+ if(game_thread && GetCurrentThreadId()!=game_thread)
+  return luaerr(L,"Slot rules must change on the bound game thread");
+ if(!graph){slot_count=0;pushint(L,slot_reads);slot_reads=0;return 1;}
+ long long offset=toint(L,2,&valid);
+ if(!valid || !readable(graph,struct_script) || offset<0 || offset%sizeof(uintptr_t)
+    || offset+(long long)sizeof(uintptr_t)>*(int*)(graph+struct_properties_size))
+  return luaerr(L,"Invalid slot rule");
+ for(int i=0;i<slot_count;i++)
+  if(slot_graphs[i]==graph){slot_offsets[i]=(int)offset;pushint(L,slot_reads);return 1;}
+ if(slot_count>=slot_rule_limit)return luaerr(L,"Too many slot rules");
+ slot_graphs[slot_count]=graph;slot_offsets[slot_count]=(int)offset;slot_count++;
+ pushint(L,slot_reads);
+ return 1;
+}
+
 static int route_actor(lua_State *L){
  int valid=0;
  uintptr_t addr=(uintptr_t)toint(L,1,&valid);
  if(!valid || !addr)return luaerr(L,"Expected an actor address");
  long long target=toint(L,2,&valid);
- if(!valid || (target!=0 && target!=1))return luaerr(L,"Expected route target zero or one");
+ if(!valid || target<0 || target>3)return luaerr(L,"Expected route target from zero to three");
  if(game_thread && GetCurrentThreadId()!=game_thread)
   return luaerr(L,"Routing must run on the bound game thread");
  for(size_t i=0;i<route_count;i++)
@@ -640,6 +744,20 @@ static int route_actor(lua_State *L){
  route_entries[route_count].target=(int)target;
  route_count++;
  return 0;
+}
+
+/* A Helios pawn's ChalkboardWrapper, the object its crouch reports come from. */
+static int pawn_board(lua_State *L){
+ int valid=0;
+ uintptr_t target=(uintptr_t)toint(L,1,&valid);
+ if(!valid || !target || !readable(target,0x678)){pushint(L,0);return 1;}
+ pushint(L,(long long)*(uintptr_t*)(target+0x670));
+ return 1;
+}
+
+/* Player lookups kept on P1 by a target-two actor since the last call. */
+static int route_keep_reads(lua_State *L){
+ pushint(L,keep_reads);keep_reads=0;return 1;
 }
 
 static int route_clear(lua_State *L){
@@ -684,7 +802,7 @@ static int route_active(lua_State *L){
   install_player_lookup(L,lookup);
   route_enabled=1;
  }else{
-  route_enabled=0;
+  route_enabled=0;slot_count=0;
   frame_rule_enabled=0;
   box_pawn=0;
   free(route_entries);route_entries=NULL;route_count=route_capacity=0;
@@ -1323,11 +1441,15 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  newtable(L,0,28);
  field(L,"bind",bind_owner);field(L,"crouch",crouch);field(L,"use_item",use_item);
  field(L,"six_crouch",six_crouch);
+ field(L,"readable_queries",readable_stats);
  field(L,"jump",jump);
  field(L,"vent",route_vent);
  field(L,"cage",route_cage);
  field(L,"route_actor",route_actor);
+ field(L,"route_keep_reads",route_keep_reads);
+ field(L,"pawn_board",pawn_board);
  field(L,"route_frames",route_frames);
+ field(L,"route_slot",route_slot);
  field(L,"route_clear",route_clear);
  field(L,"route_active",route_active);
  field(L,"route_hit_reads",route_hit_reads);

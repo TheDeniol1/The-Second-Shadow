@@ -52,7 +52,7 @@ local Finale=require('finale_scene')
 local FinaleNative=require('finale_native')
 local SecretEnding=require('secret_ending')
 local Lift=require('coop_lift')
-local ledgeRescue,primaryRecovery
+local ledgeRescue,primaryRecovery,weapons
 local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=true}
 local function log(s) print('[LN2LocalCoop] '..s..'\n') end
 local function live(o) return o~=nil and o~=false and o:IsValid() and not o:HasAnyInternalFlags(EInternalObjectFlags.PendingKill) end
@@ -176,6 +176,11 @@ end
 local function modCamera()return not state.cameraOriginal and (state.cameraMode==1 or state.cameraMode==2)end
 camera.framing=state.cameraMode==2
 state.fillScreen=('\n'..savedPreferences..'\n'):match('\ncamera%.fill=1\r?\n')~=nil
+-- La observación de consultas de jugador (Sujeto) es solo para investigar
+-- eventos nuevos: revisa cada consulta del juego y daba tirones en la Escuela.
+-- Se enciende a mano con diag.subject=1 en preferences.ini.
+state.subjectTrace=('\n'..savedPreferences..'\n'):match('\ndiag%.subject=1\r?\n')~=nil
+state.eventsDiag=('\n'..savedPreferences..'\n'):match('\ndiag%.events=1\r?\n')~=nil
 -- Desde la 1.0 Beta 1 todas las ayudas vienen encendidas y Eventos de P2 forma parte
 -- del juego. Los ajustes de antes (sin prefs.version=2) guardaban el impulso y los
 -- eventos como experimentos apagados: se encienden una vez y luego se respeta lo que elijas.
@@ -302,6 +307,8 @@ local function save()
   f:write('coop.enabled='..(state.coopWanted==false and '0' or '1')..'\n')
   f:write('prefs.version=2\n')
   if devF6 then f:write('dev.f6=1\n') end
+  if state.subjectTrace then f:write('diag.subject=1\n') end
+  if state.eventsDiag then f:write('diag.events=1\n') end
   local appearanceKeys={}
   for key,value in pairs(state.appearance)do
    if type(key)=='string'and key:match('^[%w_]+$')and type(value)=='string'and not value:find('[\r\n]')then appearanceKeys[#appearanceKeys+1]=key end
@@ -427,6 +434,8 @@ local driver=Driver.new({live=live,same=same,sameWorld=world,
 })
 local events=Events.new({live=live,same=same,world=world,p1=p1,driver=driver,native=native,log=log,
  input=p2Input,primaryGrab=function(pawn)return ledgeRescue.base:held(pawn)end})
+local DeepMud=require('coop_deep_mud')
+local deepMud=DeepMud.new({live=live,same=same,native=native,log=log,trace=function()return state.subjectTrace end})
 local subjects=SubjectTrace.new({native=native,log=log,
  name=function(index)
   local ok,text=pcall(function()return FName(index):ToString()end)
@@ -447,6 +456,24 @@ local subjects=SubjectTrace.new({native=native,log=log,
 local previous
 local function status(s) state.status=s; if previous~=s then previous=s; log(s) end end
 local separationFX=SeparationFX.new(live,same,log,native.api)
+-- Suelta lo que lleva un jugador antes de retirar su cuerpo. Si el cuerpo de
+-- P2 desaparece con un objeto en la mano, el objeto queda enganchado a un
+-- cuerpo que ya no existe: no se puede volver a coger y la animación de quien
+-- lo lleve después se rompe (T-pose).
+local function dropHeld(pawn,who)
+ if not live(pawn) then log(who..' no tiene cuerpo al volver al punto de control');return end
+ local ok,err=pcall(function()
+  local interface=pawn:GetPlayerPickupInterface()
+  local pickup=live(interface) and interface:GetCurrentlyHeldPickup() or nil
+  if not (live(pickup) and same(pickup:GetHolderIfHeld(),pawn)) then
+   if live(pickup) then log(who..' tenía '..pickup:GetFullName()..' pero ya no lo sujetaba') end
+   return
+  end
+  pickup:ForceDrop(false)
+  log(who..' suelta '..pickup:GetFullName()..' antes de volver al punto de control')
+ end)
+ if not ok then log('No se pudo soltar el objeto de '..who..': '..tostring(err)) end
+end
 local function clearSeparation()
  separation:reset();separationFX:clear();state.separationCountdown=nil
 end
@@ -474,7 +501,13 @@ local death=Death.new({live=live,same=same,sameWorld=world,
   clearSeparation()
   state.menu=false;state.menuPage='home';controls.capture=nil
   local pc=p1();spawn:invalidate(pc and pc.Pawn)
-  driver:stop();driver:remove()
+  driver:stop()
+  dropHeld(driver.pawn,'P2')
+  driver:remove()
+  -- El punto de control devuelve las armas del nivel. Las copias de P2 se
+  -- retiran aquí: si no, la que P2 llevaba se quedaba enganchada a su cuerpo
+  -- retirado y ya no servía.
+  if weapons then weapons:reset() end
   log(who..(lost and ' se perdio fuera de camara' or ' murio')..'; esperando el checkpoint para ambos')
  end,
  restart=function(pc,who)
@@ -538,7 +571,7 @@ local bullyHead=BullyHead.new({live=live,same=same,world=world,native=native,log
   local ok,err=pcall(hats.hideForSix,hats,driver.pc,driver.pawn,p1())
   if not ok then log('Cabeza de P2: mascara en modo Six: '..tostring(err)) end
  end})
-local weapons=Weapons.new({live=live,same=same,world=world,log=log})
+weapons=Weapons.new({live=live,same=same,world=world,log=log})
 local bullyRules=BullyRules.new({live=live,same=same,world=world,native=native,log=log})
 local pawnClass,elevatorCache
 local lift=Lift.new({log=log,
@@ -732,7 +765,7 @@ local function disable(reason)
  sixControl:restore()
  finalBridge:reset()
  finale:reset()
- state.enabled=false; setSplit(p1(),false); clearSeparation();gamepad:restore(); death:reset();spawn:disable(); driver:stop(); driver:remove(); status(reason or 'Desactivado')
+ state.enabled=false; setSplit(p1(),false); clearSeparation();gamepad:restore(); death:reset();spawn:disable(); driver:stop(); if live(driver.pawn) then dropHeld(driver.pawn,'P2') end; driver:remove(); status(reason or 'Desactivado')
 end
 local function retireDarkSix(pc,lastHit)
  local okSecret,secretError=pcall(secretEnding.darkSixRetired,secretEnding,state.playAsSix)
@@ -1055,9 +1088,49 @@ local function inspect()
    if ai then
     sixControl.lookTraced=nil
     sixControl:traceLook({Six=ai.actor,controlador=ai.actor.Controller,animador=ai.animator,cerebro=ai.brain})
+    local components=function(actor)
+     local list={}
+     if not live(actor) then return list end
+     local ok,found=pcall(function()return actor:K2_GetComponentsByClass(StaticFindObject('/Script/Engine.ActorComponent'))end)
+     if not ok or not found then return list end
+     if type(found)=='table' then
+      for _,part in ipairs(found)do
+       if type(part)~='nil' and type(part.get)=='function' then part=part:get() end
+       if live(part)then list[#list+1]=part end
+      end
+     else
+      found:ForEach(function(_,element)local part=element:get();if live(part)then list[#list+1]=part end end)
+     end
+     return list
+    end
+    pcall(sixControl.traceSneak,sixControl,{{label='Six',list=components(ai.actor)},
+     {label='su controlador',list=components(ai.actor.Controller)}})
+    log('Jugar como Six: P2 pulsa agacharse='..tostring((p2Input(p1()) or {}).sneak==true))
    end
   else
    log('Control P2: adaptador nativo '..(native:ready() and 'listo' or 'sin enlazar'))
+  end
+  -- Escondite en el barro del Bosque: variables del volumen de barro profundo
+  -- y del script del pantano, para saber qué decide si el Cazador te ve.
+  for _,class in ipairs({'BP_DeepMudVolume_C','LVL_1_550_Swamp_C'}) do
+   pcall(function()
+    for _,object in ipairs(FindAllOf(class) or {}) do
+     if live(object) and object:GetFullName():find('/Wilderness/',1,true) and not object:GetFullName():find('Default__',1,true) then sixControl:traceObject('Escondite '..class,object) end
+    end
+   end)
+  end
+  -- Escondite en el agua del Bosque: el estado de visibilidad de cada jugador.
+  local visibilityClass=StaticFindObject('/Script/Helios.VisibilityComponent')
+  for _,entry in ipairs({{'P1',pc.Pawn},{'P2',sixControl.ai and sixControl.ai.actor or driver.pawn}}) do
+   pcall(function()
+    local found=entry[2]:K2_GetComponentsByClass(visibilityClass)
+    local list={}
+    if type(found)=='table' then
+     for _,part in ipairs(found)do if type(part.get)=='function' then part=part:get() end;list[#list+1]=part end
+    else found:ForEach(function(_,element)list[#list+1]=element:get()end) end
+    for _,part in ipairs(list)do sixControl:traceObject(entry[1]..' visibilidad',part) end
+    if #list==0 then log('Escondite: '..entry[1]..' no tiene VisibilityComponent') end
+   end)
   end
  end)
  if not okControl then log('Diagnostico de control: '..tostring(errControl)) end
@@ -1114,6 +1187,14 @@ local function inspect()
  end
 end
 bind(Key.F8,'F8',inspect)
+-- Prueba de rendimiento: con diag.events=1, F11 apaga o enciende la regla de
+-- fotogramas de Eventos de P2.
+if state.eventsDiag then
+ -- La prueba empieza con la regla apagada, por si F11 no llega al juego.
+ events.framesOff=true
+ bind(Key.F11,'F11',function()events:toggleFrames()end)
+ log('Prueba de rendimiento: la regla de fotogramas de Eventos de P2 empieza APAGADA; F11 la enciende o apaga')
+end
 local movementKeys={'W','A','S','D'}
 pcall(function()
  local settings=StaticFindObject('/Script/Engine.Default__InputSettings')
@@ -1168,8 +1249,29 @@ local function confirmCheckpoint(first)
  local restarting=death:confirmReload(first)
  if spawning or restarting then log('Punto de control: el juego confirmo la reaparicion de P1') end
 end
+-- Herramienta de pruebas para saltar entre zonas (F5). Solo existe en copias de
+-- desarrollo: zonas_debug.lua no está en el repositorio ni en el ZIP público.
+local devZones
+do
+ local f=root and io and io.open(root..'zonas_debug.lua','r')
+ if f then
+  f:close()
+  local ok,err=pcall(function()
+   devZones=require('zonas_debug').install({log=log,live=live,p1=p1,root=root,bind=bind,
+    down=function(key)local pc=p1();return pc and down(pc,key)end,
+    gameplay=function()local pc=p1();return pc and spawnNative:playingGame(pc) and not UE.GetGameplayStatics():IsGamePaused(pc)end})
+  end)
+  if not ok then log('Zonas de prueba no disponibles: '..tostring(err)) end
+ end
+end
+local hideWatchAt,hideWatchLine
 local requestCountdown=0
 LoopInGameThreadWithDelay(16,safe(function()
+ if devZones then
+  local ok,err=pcall(devZones.tick,devZones)
+  if not ok and devZones.tickError~=err then log('Zonas de prueba: '..tostring(err)) end
+  devZones.tickError=not ok and err or nil
+ end
  local pc=p1()
  if autoCoop and pc then
   autoCoop=false
@@ -1476,11 +1578,15 @@ LoopInGameThreadWithDelay(16,safe(function()
   bullyHead:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
   bullyRules:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
  else bullyRules:reset() end
+ -- En modo Six el barro del nivel también debe seguir a P1 (sin copia).
+ if storyPair and playing then
+  deepMud:update(pc.Pawn,nativeSix or driver.pawn,firstPath,now,eventPair and events.enabled)
+ else deepMud:reset() end
  local liftOk,liftError=pcall(lift.update,lift,storyPair and playing and not ending and not musicBoxLocked
   and {now=now,first=pc.Pawn,second=nativeSix or driver.pawn,paused=eventsPaused} or nil)
  if not liftOk and lift.error~=tostring(liftError)then log('Elevador: '..tostring(liftError))end
  lift.error=not liftOk and tostring(liftError)or nil
- subjects:setEnabled(eventPair and playing and state.eventRedirect,now)
+ subjects:setEnabled(state.subjectTrace and eventPair and playing and state.eventRedirect,now)
  if subjects.enabled then
   local held=function(pawn)
    local ok,actor=pcall(events.heldObject,events,pawn)
@@ -1489,6 +1595,31 @@ LoopInGameThreadWithDelay(16,safe(function()
   subjects:holding(held(pc.Pawn),held(driver.pawn))
  end
  subjects:update(now)
+ -- Diagnóstico del Cazador en el Bosque: si cada jugador está agachado (altura
+ -- de cápsula) y si el juego lo da por escondido. Se anota solo cuando cambia.
+ if storyPair and playing and firstPath:find('/Game/Levels/Wilderness/',1,true)
+   and (not hideWatchAt or now<hideWatchAt or now-hideWatchAt>=.5) then
+  hideWatchAt=now
+  local parts={}
+  for _,entry in ipairs({{'P1',pc.Pawn},{nativeSix and 'Six' or 'P2',nativeSix or driver.pawn}}) do
+   local ok,text=pcall(function()
+    local pawn=entry[2]
+    local height=pawn.CapsuleComponent:GetScaledCapsuleHalfHeight()
+    local foliage=pawn.BPC_PlayerFoliageHandler
+    local hidden,grass,alerted='?','?','?'
+    if live(foliage) then
+     hidden,grass,alerted=tostring(foliage.Hidden),tostring(foliage.InGrassLocomotion),tostring(foliage.AlertedAI)
+    end
+    return string.format('%s altura=%d escondido=%s hierba=%s alerta=%s',entry[1],math.floor(height+.5),hidden,grass,alerted)
+   end)
+   parts[#parts+1]=ok and text or (entry[1]..' ?')
+  end
+  pcall(function()
+   for _,part in ipairs(deepMud:state(pc.Pawn,nativeSix or driver.pawn)) do parts[#parts+1]=part end
+  end)
+  local line=table.concat(parts,' | ')
+  if line~=hideWatchLine then hideWatchLine=line;log('Escondite: '..line) end
+ end
  local film=not ending and cinematicNative:snapshot(firstPath)or nil
  local localSceneBlocked=cinematics:update(not nativeSix and film or nil)
  local storyBlocked=(nativeSix and film and film.key~=nil and not film.allowInput)

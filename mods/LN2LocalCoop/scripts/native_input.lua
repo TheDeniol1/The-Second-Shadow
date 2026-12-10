@@ -190,11 +190,27 @@ function M:gadget(held)
 end
 function M:routeActor(address,target)
  if self.api and self.api.route_actor then
-  local ok,err=pcall(self.api.route_actor,address,target and 1 or 0)
+  -- 'p1' y 'p2' deciden también por las funciones que llama el actor.
+  local value=target=='p1' and 2 or (target=='p2' and 3 or (target and 1 or 0))
+  local ok,err=pcall(self.api.route_actor,address,value)
   if not ok then self.log('Redireccion de evento (actor): '..tostring(err)) end
   return ok
  end
  return false
+end
+-- Consultas de jugador que un actor fijado a P1 respondió P1 desde la última llamada.
+function M:keepReads()
+ if self.api and self.api.route_keep_reads then
+  local ok,n=pcall(self.api.route_keep_reads)
+  if ok then return n end
+ end
+end
+-- Dirección del ChalkboardWrapper de un peón Helios, o nil.
+function M:pawnBoard(address)
+ if self.api and self.api.pawn_board then
+  local ok,board=pcall(self.api.pawn_board,address)
+  if ok and board and board~=0 then return board end
+ end
 end
 function M:routeClear()
  if self.api and self.api.route_clear then pcall(self.api.route_clear) end
@@ -217,6 +233,16 @@ function M:routeActive(on)
  self.routeEnabled=false
  return false
 end
+-- Regla de ranura: una gráfica que guarda en un local al peón que está tratando
+-- responde P2 cuando ese local es P2. Sin argumentos las borra todas y devuelve
+-- cuántas consultas respondieron. nil sin soporte en el adaptador.
+function M:routeSlot(graph,offset)
+ if not self.api or not self.api.route_slot then return nil end
+ local ok,reads=pcall(self.api.route_slot,graph or 0,offset or 0)
+ if ok then return reads end
+ if reads~=self.slotError then self.log('Eventos por ranura: '..tostring(reads)) end
+ self.slotError=reads
+end
 -- Rule 1: lookups from a script whose frame names only P2 return P2.
 -- Returns the number of lookups resolved this way, or nil without support.
 function M:routeFrames(on)
@@ -225,6 +251,13 @@ function M:routeFrames(on)
  if ok then return reads end
  if reads~=self.frameError then self.log('Eventos por contexto: '..tostring(reads)) end
  self.frameError=reads
+end
+-- Comprobaciones de memoria que el adaptador tuvo que pedir a Windows desde la
+-- última vez (para medir los tirones de Eventos de P2).
+function M:readableQueries()
+ if not (self.api and self.api.readable_queries) then return nil end
+ local ok,count=pcall(self.api.readable_queries)
+ return ok and count or nil
 end
 function M:weaponHitRoutes()
  if self.api and self.api.route_hit_reads then return self.api.route_hit_reads() end

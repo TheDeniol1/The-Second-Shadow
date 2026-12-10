@@ -22,6 +22,17 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 - Six ya no se queda mirando hacia abajo a un lado: al tomar P2 el control se suelta el punto al que miraba la IA (su Lookinator), que antes se quedaba fijo.
 - Corregido un error del diagnóstico de agarres que aparecía en el registro al abrir el juego.
 
+## Rendimiento
+
+- La observación de consultas de jugador («Sujeto»), que solo sirve para investigar eventos nuevos, ya no está siempre encendida. Revisaba cada consulta del juego y coincidía con los tirones de la Escuela. Se activa a mano con `diag.subject=1` en `preferences.ini`.
+- **Eventos de P2 sin tirones.** Para saber a qué jugador pregunta el juego, el adaptador nativo comprobaba con Windows miles de veces por segundo que cada dirección de memoria se podía leer. Ahora recuerda durante 0,1 segundos las zonas ya comprobadas. El registro de la regla de fotogramas dice cuántas comprobaciones hizo.
+- El adaptador nativo se compila ahora con MinGW (instrucciones en `tools/native-build/README.md`).
+
+## Puntos de control
+
+- Si alguien muere mientras P2 lleva un objeto, P2 lo suelta antes de volver al punto de control. Antes el objeto quedaba enganchado al cuerpo retirado de P2: no se podía volver a coger y un jugador quedaba en T-pose.
+- Las copias de objetos que usa P2 se borran en cada muerte y se vuelven a crear, para que ninguna quede enganchada tras el punto de control. El registro dice qué llevaba P2 al morir.
+
 ## Menú
 
 - El botón Multijugador aparece en el menú de pausa y en el principal en cuanto el juego termina de poner sus botones, en lugar de esperar siempre 1,5 segundos.
