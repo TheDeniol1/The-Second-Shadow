@@ -217,6 +217,16 @@ function M:routeActive(on)
  self.routeEnabled=false
  return false
 end
+-- Regla de ranura: una gráfica que guarda en un local al peón que está tratando
+-- responde P2 cuando ese local es P2. Sin argumentos las borra todas y devuelve
+-- cuántas consultas respondieron. nil sin soporte en el adaptador.
+function M:routeSlot(graph,offset)
+ if not self.api or not self.api.route_slot then return nil end
+ local ok,reads=pcall(self.api.route_slot,graph or 0,offset or 0)
+ if ok then return reads end
+ if reads~=self.slotError then self.log('Eventos por ranura: '..tostring(reads)) end
+ self.slotError=reads
+end
 -- Rule 1: lookups from a script whose frame names only P2 return P2.
 -- Returns the number of lookups resolved this way, or nil without support.
 function M:routeFrames(on)

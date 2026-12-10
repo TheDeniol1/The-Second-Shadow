@@ -174,6 +174,14 @@ static size_t route_count,route_capacity;
 static int route_enabled;
 static int frame_rule_enabled;
 static unsigned int frame_rule_reads;
+/* Slot rule: a Blueprint graph that handles each overlapping pawn keeps that
+ * pawn in one Ubergraph local. When the local holds P2, its player lookups
+ * answer P2 (the deep mud of the Wilderness handles each pawn this way). */
+enum { slot_rule_limit=4, slot_rule_depth=2 };
+static uintptr_t slot_graphs[slot_rule_limit];
+static int slot_offsets[slot_rule_limit];
+static int slot_count;
+static unsigned int slot_reads;
 static uintptr_t box_pawn,box_primary;
 static DWORD box_route_tick;
 static unsigned int box_route_reads;
@@ -568,6 +576,21 @@ static void route_player(unsigned char *frame,unsigned char *code,void *result){
  }
 }
 
+static int slot_names_second(unsigned char *frame,uintptr_t second){
+ for(int d=0;d<slot_rule_depth && frame;d++){
+  uintptr_t node=*(uintptr_t*)(frame+frame_node);
+  for(int i=0;i<slot_count;i++){
+   if(node!=slot_graphs[i])continue;
+   uintptr_t locals=*(uintptr_t*)(frame+frame_locals);
+   if(!locals || !readable(locals+slot_offsets[i],sizeof(uintptr_t)))return 0;
+   return *(uintptr_t*)(locals+slot_offsets[i])==second;
+  }
+  uintptr_t previous=*(uintptr_t*)(frame+frame_previous);
+  frame=previous && readable(previous,frame_previous+sizeof(uintptr_t))?(unsigned char*)previous:NULL;
+ }
+ return 0;
+}
+
 static void interaction_player(void *context,void *stack,void *result){
  unsigned char *frame=stack;
  unsigned char *code=*(unsigned char**)(frame+0x20);
@@ -576,6 +599,11 @@ static void interaction_player(void *context,void *stack,void *result){
  uintptr_t original=*(uintptr_t*)result;
  if(route_enabled || subject_enabled)return_slot_note(frame,(uintptr_t)result);
  route_player(frame,code,result);
+ if(slot_count && route_enabled && !weapon_hit && primary_pawn && *(uintptr_t*)result==primary_pawn &&
+    owns_second() && slot_names_second(frame,pawn)){
+  *(uintptr_t*)result=pawn;
+  slot_reads++;
+ }
  if(frame_rule_enabled && route_enabled && !weapon_hit && owns_second() &&
     *(uintptr_t*)result==primary_pawn && primary_pawn &&
     frame_names_second(frame,pawn,primary_pawn,(uintptr_t)result)){
@@ -649,6 +677,27 @@ static int route_cage(lua_State *L){
  return 0;
 }
 
+/* route_slot(graph, offset) adds a slot rule; route_slot(0) clears them all
+ * and returns how many lookups they answered with P2. */
+static int route_slot(lua_State *L){
+ int valid=0;
+ uintptr_t graph=(uintptr_t)toint(L,1,&valid);
+ if(!valid)return luaerr(L,"Expected a graph address");
+ if(game_thread && GetCurrentThreadId()!=game_thread)
+  return luaerr(L,"Slot rules must change on the bound game thread");
+ if(!graph){slot_count=0;pushint(L,slot_reads);slot_reads=0;return 1;}
+ long long offset=toint(L,2,&valid);
+ if(!valid || !readable(graph,struct_script) || offset<0 || offset%sizeof(uintptr_t)
+    || offset+(long long)sizeof(uintptr_t)>*(int*)(graph+struct_properties_size))
+  return luaerr(L,"Invalid slot rule");
+ for(int i=0;i<slot_count;i++)
+  if(slot_graphs[i]==graph){slot_offsets[i]=(int)offset;pushint(L,slot_reads);return 1;}
+ if(slot_count>=slot_rule_limit)return luaerr(L,"Too many slot rules");
+ slot_graphs[slot_count]=graph;slot_offsets[slot_count]=(int)offset;slot_count++;
+ pushint(L,slot_reads);
+ return 1;
+}
+
 static int route_actor(lua_State *L){
  int valid=0;
  uintptr_t addr=(uintptr_t)toint(L,1,&valid);
@@ -713,7 +762,7 @@ static int route_active(lua_State *L){
   install_player_lookup(L,lookup);
   route_enabled=1;
  }else{
-  route_enabled=0;
+  route_enabled=0;slot_count=0;
   frame_rule_enabled=0;
   box_pawn=0;
   free(route_entries);route_entries=NULL;route_count=route_capacity=0;
@@ -1358,6 +1407,7 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  field(L,"cage",route_cage);
  field(L,"route_actor",route_actor);
  field(L,"route_frames",route_frames);
+ field(L,"route_slot",route_slot);
  field(L,"route_clear",route_clear);
  field(L,"route_active",route_active);
  field(L,"route_hit_reads",route_hit_reads);

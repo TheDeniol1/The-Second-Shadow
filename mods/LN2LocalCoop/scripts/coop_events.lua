@@ -205,10 +205,37 @@ function E:bossRoute(first,second,clock)
  end
  self.bossHeld=on or nil
 end
+-- El barro profundo del Bosque trata a cada jugador que entra guardándolo en
+-- un local de su gráfica (0xa8) y luego pregunta por «el jugador», que siempre
+-- era P1: P1 no quedaba sumergido y el sonido de sumergirse se repetía. Con esta
+-- regla, mientras trata a P2 la consulta responde P2.
+local slotRules={
+ {path='/Game/GameplayLogic/AbilitySetOverrides/SpecialCase/BP_DeepMudVolume.BP_DeepMudVolume_C:ExecuteUbergraph_BP_DeepMudVolume',offset=0xa8,label='barro profundo'},
+}
+function E:slots(clock)
+ local api=self.api
+ if not api.native.routeSlot then return end
+ self.slotGraphs=self.slotGraphs or {}
+ if self.slotScan and clock>=self.slotScan and clock-self.slotScan<1 then return end
+ self.slotScan=clock
+ for _,rule in ipairs(slotRules) do
+  local graph=self.slotGraphs[rule.path]
+  if not api.live(graph) then
+   -- Una gráfica nueva sustituye a todas las anteriores (solo hay una regla).
+   if self.slotGraphs[rule.path] then self.slotReads=(self.slotReads or 0)+(api.native:routeSlot() or 0) end
+   graph=StaticFindObject(rule.path)
+   if api.live(graph) and api.native:routeSlot(graph:GetAddress(),rule.offset) then
+    self.slotGraphs[rule.path]=graph
+    api.log('Eventos P2: '..rule.label..' responde a P2 mientras trata a P2')
+   else self.slotGraphs[rule.path]=nil end
+  end
+ end
+end
 function E:interact(now,hit,clock)
  if not self.enabled then return end
  local api=self.api
  self:frameRule(clock or now or 0)
+ pcall(self.slots,self,clock or now or 0)
  local second=api.driver.pawn
  local pc=api.p1()
  local first=pc and pc.Pawn
@@ -254,6 +281,10 @@ function E:setEnabled(on)
   if self.enabled and self.api.native.routeFrames then self.frameBase=self.api.native:routeFrames(not self.framesOff) end
  else
   self.enabled=false
+  if self.slotGraphs and self.api.native.routeSlot then
+   self.slotReads=(self.slotReads or 0)+(self.api.native:routeSlot() or 0)
+  end
+  self.slotGraphs,self.slotScan=nil,nil
   self.actor,self.parts=nil,nil
   self.lockHeld,self.lockBase,self.lockReads=nil,nil,nil
   if self.api.native.routeFrames then self.api.native:routeFrames(false) end
@@ -270,5 +301,8 @@ function E:mark()
  if hits then self.api.log('Eventos P2: consultas de golpe atribuidas al atacante P2: '..hits) end
  if self.box then self.api.log('Eventos P2: caja musical ('..self.box..')') end
  if self.enabled then self.api.log('Eventos P2: consultas resueltas por contexto a P2: '..(self.frameTotal or 0)) end
+ if self.slotGraphs and next(self.slotGraphs) then
+  self.api.log('Eventos P2: reglas de ranura activas (barro profundo)')
+ end
 end
 return E
