@@ -30,6 +30,7 @@ local Hats=require('coop_hats')
 local HatsMenu=require('hats_menu')
 local SixAppearance=require('six_appearance')
 local SixControl=require('six_control')
+local SixCutaway=require('six_cutaway')
 local Hoist=require('six_hoist')
 local Camera=require('coop_camera')
 local CinematicTrace=require('cinematic_trace')
@@ -266,6 +267,7 @@ local function actionKey(name)
  local lib=StaticFindObject('/Script/Helios.Default__ChalkboardBlueprintsLibrary')
  return lib:MakeChalkboardSectionKeyFromName(FName('/FlowControl/'..name),{mType={PinCategory=FName('bool')}})
 end
+local sixCutaway=SixCutaway.new({live=live,world=world,log=log})
 local sixControl=SixControl.new({live=live,same=same,world=world,key=actionKey,log=log,
  storyPawn=function(pawn)return sixAppearance:storyPawn(pawn)end,
  crouch=function(animator,held)native:sixCrouch(animator,held)end,
@@ -1563,6 +1565,10 @@ LoopInGameThreadWithDelay(16,safe(function()
   local locked,follower=television:update(pc.Pawn,driver.pawn,UE.GetGameplayStatics():GetTimeSeconds(pc),eventsPaused)
   tvBlocked=locked and same(follower,driver.pawn)
  else television:reset() end
+ -- También durante las órdenes y escenas de la historia, cuando P2 no lleva a Six.
+ pcall(sixCutaway.update,sixCutaway,pc.Pawn,now,state.playAsSix and state.enabled and playing and playable
+  and spawn.phase=='active' and not spawn.pending and not death.pending and native:ready()
+  and live(driver.pawn) and world(pc.Pawn,driver.pawn) and not UE.GetGameplayStatics():IsGamePaused(pc))
  if storyPair and playing then
   storyItems:update(pc.Pawn,nativeSix or driver.pawn,firstPath,now,eventsPaused,eventPair)
   weapons:update(pc.Pawn,nativeSix or driver.pawn,now,eventsPaused)
