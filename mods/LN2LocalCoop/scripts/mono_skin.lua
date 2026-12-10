@@ -5,24 +5,12 @@
 local Skin={}
 Skin.__index=Skin
 
-local TEX='/Game/Mods/TheSecondShadow/Personajes/Texturas/'
-local function tex(name) return TEX..name..'.'..name end
--- Materiales por ranura, en el orden de la malla. Los materiales cocinados aparte no
--- traen sombreadores válidos para el juego (se veían grises), así que cada ranura usa
--- un material de Mono (kind: piel, ropa o pelo) con las texturas del personaje.
+-- Cada malla lleva sus propios materiales cocinados en el pak (los materiales de Mono
+-- son UMaterial sin parámetros de textura, así que no se pueden reutilizar).
 Skin.characters={
  {id='mono',label='Mono'},
- {id='kid',label='The Runaway Kid',mesh='/Game/Mods/TheSecondShadow/Personajes/SKM_RunawayKid.SKM_RunawayKid',slots={
-  {kind='skin',color=tex('T_RunawayKid_Body_D')},
-  {kind='cloth',color=tex('T_RunawayKid_Clothes_D')},
-  {kind='hair',color=tex('T_RunawayKid_Hair_D')},
- }},
- {id='low',label='Low',mesh='/Game/Mods/TheSecondShadow/Personajes/SKM_Low.SKM_Low',slots={
-  {kind='cloth',color=tex('T_Low_Outfit_BC'),normal=tex('T_Low_Outfit_N')},
-  {kind='cloth',color=tex('T_Low_Cape_BC'),normal=tex('T_Low_Cape_N')},
-  {kind='skin',color=tex('T_Low_Skin_BC'),normal=tex('T_Low_Skin_N')},
-  {kind='hair',color=tex('T_Low_Hair_BC'),normal=tex('T_Low_Hair_N')},
- }},
+ {id='kid',label='The Runaway Kid',mesh='/Game/Mods/TheSecondShadow/Personajes/SKM_RunawayKid.SKM_RunawayKid'},
+ {id='low',label='Low',mesh='/Game/Mods/TheSecondShadow/Personajes/SKM_Low.SKM_Low'},
 }
 local byId={}
 for _,c in ipairs(Skin.characters) do byId[c.id]=c end
@@ -85,118 +73,25 @@ function Skin:asset(path,class)
  return self.live(asset) and asset or nil
 end
 
-local function fname(v)
- local ok,r=pcall(function() return v:ToString() end)
- return ok and r or tostring(v)
-end
-local function full(o)
- local ok,r=pcall(function() return o:GetFullName() end)
- return ok and r or '?'
-end
-
--- Parámetros de textura de un material del juego: {nombre=textura}.
--- Si el material no es una instancia (UE4SS devuelve un TrivialObject), se sube por
--- Parent hasta la primera instancia con parámetros.
-local PROBE={'BaseColor','Base Color','BaseColorTexture','BaseColorMap','Albedo','AlbedoTexture','Diffuse','DiffuseTexture',
- 'Color','ColorTexture','Texture','MainTexture','Tex_BaseColor','T_BaseColor','D','BC',
- 'Normal','NormalMap','NormalTexture','Normal Map','Tex_Normal','N'}
-function Skin:textureParams(material)
- local out={}
- local m=material
- for _=1,6 do
-  if not self.live(m) then break end
-  pcall(function()
-   local list=m.TextureParameterValues
-   local n=list:GetArrayNum()
-   for i=1,n do
-    local e=list[i]
-    out[#out+1]={name=fname(e.ParameterInfo.Name),texture=e.ParameterValue}
-   end
-  end)
-  if #out>0 then break end
-  local ok,parent=pcall(function() return m.Parent end)
-  m=ok and parent or nil
- end
- return out
-end
-
--- Respaldo: pregunta a la instancia dinámica por nombres habituales de parámetros.
-function Skin:probeParams(mid)
- local out={}
- for _,name in ipairs(PROBE) do
-  local ok,t=pcall(function() return mid:K2_GetTextureParameterValue(FName(name)) end)
-  if ok and self.live(t) then out[#out+1]={name=name,texture=t} end
- end
- return out
-end
-
-local function pick(params,patterns)
- for _,pattern in ipairs(patterns) do
-  for _,p in ipairs(params) do
-   local n=p.name:lower()
-   local t=full(p.texture):lower()
-   if n:find(pattern) or t:match(pattern) then return p.name end
-  end
- end
-end
-
--- Material de Mono para cada tipo de ranura, por el nombre de su material.
-function Skin:monoMaterials(component)
- local found={}
- local list={}
- for i=0,component:GetNumMaterials()-1 do
-  local m=component:GetMaterial(i)
-  if self.live(m) then
-   list[#list+1]=m
-   local n=full(m):lower()
-   if not found.hair and n:find('hair') then found.hair=m end
-   if not found.skin and (n:find('skin') or n:find('body') or n:find('head')) then found.skin=m end
-   if not found.cloth and (n:find('cloth') or n:find('coat') or n:find('jacket') or n:find('trench')) then found.cloth=m end
-  end
- end
- found.any=list[1]
- if not self.loggedMono then
-  self.loggedMono=true
-  for i,m in ipairs(list) do
-   local names={}
-   for _,p in ipairs(self:textureParams(m)) do names[#names+1]=p.name..'='..(full(p.texture):match('[^%.]+$') or '?') end
-   local cls='?'
-   pcall(function() cls=m:GetClass():GetFName():ToString() end)
-   self.log('Personaje P2: material de Mono '..(i-1)..' ['..cls..'] '..full(m)..' | '..table.concat(names,', '))
-  end
- end
- return found
-end
-
-function Skin:dress(visual,component,c)
- local mono=self:monoMaterials(component)
- local lib=StaticFindObject('/Script/Engine.Default__KismetMaterialLibrary')
- for i,slot in ipairs(c.slots or {}) do
-  local parent=mono[slot.kind] or mono.cloth or mono.any
-  if self.live(parent) then
-   local mid=visual:CreateDynamicMaterialInstance(i-1,parent,FName('None'))
-   if self.live(mid) then
-    local params=self:textureParams(parent)
-    if #params==0 then params=self:probeParams(mid) end
-    local colorParam=pick(params,{'basecolor','albedo','diffuse','color','_d$','_bc$','_d%.','_bc%.'})
-    local normalParam=pick(params,{'normal','_n$','_n%.'})
-    local color=self:asset(slot.color,'Texture2D')
-    local normal=slot.normal and self:asset(slot.normal,'Texture2D')
-    if colorParam and color then mid:SetTextureParameterValue(FName(colorParam),color) end
-    if normalParam and normal then mid:SetTextureParameterValue(FName(normalParam),normal) end
-    self.log(string.format('Personaje P2: %s ranura %d (%s) sobre %s, color %s=%s, normal %s=%s',c.label,i-1,slot.kind,
-     full(parent):match('[^%.]+$') or '?',tostring(colorParam),tostring(color~=nil),tostring(normalParam),tostring(normal~=nil)))
-   end
-  end
- end
-end
-
 -- ¿Está instalado el paquete con la malla de ese personaje?
 function Skin:available(id)
  local c=byId[id]
  if not c then return false end
  if not c.mesh then return true end
  return self:asset(c.mesh)~=nil
+end
+
+-- Una línea con los materiales que quedaron en la malla, para ver si cargaron los del pak.
+function Skin:logMaterials(visual,label)
+ local names={}
+ pcall(function()
+  for i=0,visual:GetNumMaterials()-1 do
+   local m=visual:GetMaterial(i)
+   local ok,n=pcall(function() return m:GetFName():ToString() end)
+   names[#names+1]=ok and n or 'nil'
+  end
+ end)
+ self.log('Personaje P2: '..label..' materiales '..table.concat(names,', '))
 end
 
 function Skin:restore()
@@ -245,12 +140,12 @@ function Skin:apply(pawn,id)
   visual:SetSkeletalMesh(mesh,false)
   assert(self.same(visual.SkeletalMesh,mesh),'el motor rechazó la malla de '..c.label)
   visual:SetMasterPoseComponent(component,true)
+  -- Vuelve a los materiales propios de la malla nueva.
   pcall(function() for i=0,visual:GetNumMaterials()-1 do visual:SetMaterial(i,nil) end end)
-  local okDress,why=pcall(self.dress,self,visual,component,c)
-  if not okDress then self.log('Personaje P2: materiales: '..tostring(why)) end
   worn.id=id
   self:syncVisibility()
   self.log('Personaje P2: '..c.label)
+  self:logMaterials(visual,c.label)
   return true
  end
  local class=StaticFindObject('/Script/Engine.SkeletalMeshActor')
@@ -270,12 +165,11 @@ function Skin:apply(pawn,id)
  visual:SetSkeletalMesh(mesh,false)
  assert(self.same(visual.SkeletalMesh,mesh),'el motor rechazó la malla de '..c.label)
  visual:SetMasterPoseComponent(component,true)
- local okDress,why=pcall(self.dress,self,visual,component,c)
- if not okDress then self.log('Personaje P2: materiales: '..tostring(why)) end
  component.VisibilityBasedAnimTickOption=0 -- AlwaysTickPoseAndRefreshBones con la malla de Mono oculta.
  component:SetVisibility(false,false)
  self:syncVisibility()
  self.log('Personaje P2: '..c.label)
+ self:logMaterials(visual,c.label)
  return true
 end
 
