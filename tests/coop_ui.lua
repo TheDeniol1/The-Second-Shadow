@@ -36,12 +36,15 @@ end
 
 ui:sync(pc,state,preset)
 local menuObjects=#objects
-assert(visibleText('Extras') and visibleText('Rescate aéreo (experimental)') and visibleText('No') and not visibleText('Sí'),
+assert(visibleText('Extras') and visibleText('Rescate aéreo') and visibleText('No') and not visibleText('Sí'),
  'Extras uses the game layout: centered title, label and value, everything off at first')
-assert(not visibleText('[2] Rescate aéreo (experimental): No'),'option numbers are no longer shown')
+assert(not visibleText('[2] Rescate aéreo: No'),'option numbers are no longer shown')
+assert(not visibleText('Rescate aéreo (experimental)'),'the helpers are no longer marked experimental')
+assert(visibleText('v1.0 Beta 1'),'the menu shows the mod version')
 state.airRescue,state.jumpAssist,state.eventRedirect=true,true,true
 ui:sync(pc,state,preset)
-assert(visibleText('Sí') and visibleText('Impulso de compañero (experimental)') and visibleText('Eventos de P2 (experimental)'),'Extras refreshes the toggles')
+assert(visibleText('Sí') and visibleText('Impulso de compañero') and visibleText('Compatibilidad'),'Extras refreshes the toggles')
+assert(not visibleText('Eventos de P2'),'P2 events moved out of Extras into Compatibility')
 assert(#objects==menuObjects,'Extras reuses its widgets')
 assert(visibleText('Confirmar') and visibleText('Atrás') and visibleText('ESC'),'Confirm / Back prompts like the game menus')
 state.menuCursor=5
@@ -52,12 +55,20 @@ ui:sync(pc,state,preset)
 assert(visibleText('Bloqueado durante la partida.'),'Extras refreshes the lock when a game begins')
 state.language='en'
 ui:sync(pc,state,preset)
-assert(visibleText('Language') and visibleText('English') and visibleText('Midair rescue (experimental)') and visibleText('Yes'),
+assert(visibleText('Language') and visibleText('English') and visibleText('Midair rescue') and visibleText('Yes'),
  'the cached menu redraws immediately in English')
 assert(visibleText('Locked during gameplay.'),'the locked entry is localized')
 state.language='es'
 ui:sync(pc,state,preset)
 assert(visibleText('Idioma') and visibleText('Español'),'the same Extras option returns to Spanish')
+state.menuPage='compat'
+ui:sync(pc,state,preset)
+assert(visibleText('Compatibilidad') and visibleText('Eventos de P2') and visibleText('Sí'),'Compatibility holds the P2 events switch')
+state.menuPage='play'
+ui:sync(pc,state,preset)
+assert(visibleText('Local') and not visibleText('En línea') and not visibleText('En desarrollo'),'the online option is hidden in the 1.0')
+state.menuPage='extras'
+ui:sync(pc,state,preset)
 state.menuCursor=nil
 local cursor={X=0,Y=0}
 ui.layoutLib.GetMousePositionOnViewport=function()return cursor end

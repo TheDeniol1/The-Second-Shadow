@@ -1,3 +1,24 @@
+# v1.0 Beta 1 (en preparación)
+
+Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campaña tiene que poder terminarse en cooperativo. Lo que sigue es lo que ya está hecho; la lista crece hasta que salga.
+
+## Versión
+
+- La versión pasa a **1.0.0-beta.1** y se ve arriba a la derecha del menú Multijugador. También es la primera línea que el mod escribe en `UE4SS.log`, así que cada reporte dice qué versión era.
+- La versión vive en un solo archivo, `coop_version.lua`. `tools/empaquetar.py` la lee de ahí, comprueba que `package.json` y `docs/compatibilidad.json` dicen lo mismo y, al terminar, abre el ZIP para confirmar que trae todo.
+
+## Opciones
+
+- El agarre en el aire, el impulso de compañero y los Eventos de P2 dejan de ser experimentales y vienen activados.
+- Los Eventos de P2 forman parte del mod. Su interruptor pasa a **Multijugador → 4 → 4 · Compatibilidad**, para apagarlos solo si un evento se atasca.
+- Si vienes de la 0.9.0, el impulso de compañero y los Eventos de P2 se encienden una vez al actualizar. Después se respeta lo que elijas.
+- El modo en línea no entra en la 1.0 (llegará en la 1.1) y su opción ya no aparece en el menú.
+
+## Pruebas
+
+- Formulario de GitHub para reportar fallos, con versión, capítulo, modo, cámara, controles y `UE4SS.log`.
+- [Hoja de recorrido](docs/RECORRIDO-BETA.md) por capítulo, con columnas para Six, dos Monos, cámara y controles.
+
 # v0.9.0 Alpha
 
 Sucede a la v0.8.1 Alpha. Trae los logros propios del mod, un arma para cada jugador, elevadores que esperan a los dos, opciones de distancia entre jugadores, más controles para P2 y mejoras de cámara.

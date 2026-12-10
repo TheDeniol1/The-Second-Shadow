@@ -4,8 +4,8 @@
 -- la entrada remota. No toca el juego: main.lua pregunta remoteInput().
 local Proto=require('online_protocol')
 local M={};M.__index=M
--- v0.9.0 Alpha: el modo en línea sigue en desarrollo y no se incluye su adaptador.
--- Con enabled=false el menú lo muestra como «En desarrollo» y no se carga ninguna DLL.
+-- El modo en línea no entra en la 1.0 (llegará en la 1.1) y no se incluye su adaptador.
+-- Con enabled=false el menú no muestra la opción y no se carga ninguna DLL.
 M.enabled=false
 
 local HELLO_EVERY,PING_EVERY,LOST_AFTER,STALE_INPUT=1.0,1.0,6.0,0.35

@@ -24,7 +24,7 @@
     "file": "ln2_native_29.dll",
     "sha256": "3a8f8f1157a421e2aa354d97168ed5b1421de8467ba5b6fe204dc4d7129f93c9"
   },
-  "mod_version": "0.9.0-alpha",
+  "mod_version": "1.0.0-beta.1",
   "steam_icons_adapter": {
     "file": "ln2_steam_icons.dll",
     "sha256": "abc1960ac591b35b7ce13fd4fdc6559f362cc113960921b5e6d8957b2389b7be"
