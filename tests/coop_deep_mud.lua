@@ -105,31 +105,5 @@ mud:update(first,second,wild,4,true)
 check(#copies==2 and copies[2].valid,'deep mud: a new copy after the retry delay')
 mud:update(first,second,'BP_PlayerPawn_C /Game/Levels/School/PLVL_School.x',5,true)
 check(not copies[2].valid,'deep mud: leaving the Wilderness removes the copy')
--- Play as Six: the Hunter ignores the story Six and P2's hidden Mono in the swamp.
-local function classed(c,class)
- function c:GetClass()return {GetFName=function()return {ToString=function()return class end} end} end
- return c
-end
-local function sockets(names)
- local list={items=names}
- function list:ForEach(fn)for i,v in ipairs(self.items)do fn(i,{get=function()return v end})end end
- function list:Empty()self.items={} end
- return setmetatable(list,{__newindex=function(t,i,v)rawget(t,'items')[i]=v end})
-end
-local sixTarget=classed(object(700,{enabled=true}),'TargetComponent')
-function sixTarget:Disable()self.enabled=false end
-function sixTarget:Enable()self.enabled=true end
-local sixUse=classed(object(701,{enabled=true}),'UsableObjectReceiver')
-function sixUse:Disable()self.enabled=false end
-local proxyVisible=classed(object(702,{mSockets=sockets({'head','spine'})}),'VisibilityComponent')
-local six=object(3,{GetFullName=function()return 'BP_SixPawn_C /Game/Levels/Wilderness/PLVL_Wilderness.PLVL_Wilderness:PersistentLevel.BP_SixPawn_C_1' end,
- K2_GetComponentsByClass=function()return {sixTarget,sixUse} end})
-local proxy=object(4,{K2_GetComponentsByClass=function()return {proxyVisible} end})
-local sixMud=Mud.new(api)
-sixMud:update(first,six,wild,10,false,proxy)
-check(not sixTarget.enabled and sixUse.enabled and #proxyVisible.mSockets.items==0,
- "deep mud: Six stops being a target, P2's hidden Mono has nothing to see, and Six can still use objects")
-sixMud:update(first,six,'BP_PlayerPawn_C /Game/Levels/School/PLVL_School.x',11,false,proxy)
-check(sixTarget.enabled and proxyVisible.mSockets.items[2]=='spine','deep mud: leaving the swamp restores the target and the visibility points')
 StaticFindObject=oldFind
 print('PASS: '..n..' checks (deep mud follows P1 in the level volume and P2 in a copy).')

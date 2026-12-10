@@ -53,7 +53,7 @@ local FinaleNative=require('finale_native')
 local SecretEnding=require('secret_ending')
 local Lift=require('coop_lift')
 local ledgeRescue,primaryRecovery,weapons
-local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=true,hunterIgnoresSix=true}
+local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=true}
 local function log(s) print('[LN2LocalCoop] '..s..'\n') end
 local function live(o) return o~=nil and o~=false and o:IsValid() and not o:HasAnyInternalFlags(EInternalObjectFlags.PendingKill) end
 local function same(a,b) return live(a) and live(b) and a:GetAddress()==b:GetAddress() end
@@ -191,7 +191,6 @@ do
  state.airRescue=saved:match('\nrescue%.air=0\r?\n')==nil
  state.jumpAssist=state.prefsMigrated or saved:match('\nrescue%.jump=0\r?\n')==nil
  state.eventRedirect=state.prefsMigrated or saved:match('\nevents%.redirect=0\r?\n')==nil
- state.hunterIgnoresSix=saved:match('\nhunter%.ignoreSix=0\r?\n')==nil
 end
 if state.prefsMigrated then log('Ajustes de una versión anterior: impulso de compañero y Eventos de P2 encendidos') end
 state.separation=separation
@@ -305,7 +304,6 @@ local function save()
   f:write('rescue.air='..(state.airRescue and '1' or '0')..'\n')
   f:write('rescue.jump='..(state.jumpAssist and '1' or '0')..'\n')
   f:write('events.redirect='..(state.eventRedirect and '1' or '0')..'\n')
-  f:write('hunter.ignoreSix='..(state.hunterIgnoresSix==false and '0' or '1')..'\n')
   f:write('coop.enabled='..(state.coopWanted==false and '0' or '1')..'\n')
   f:write('prefs.version=2\n')
   if devF6 then f:write('dev.f6=1\n') end
@@ -437,9 +435,7 @@ local driver=Driver.new({live=live,same=same,sameWorld=world,
 local events=Events.new({live=live,same=same,world=world,p1=p1,driver=driver,native=native,log=log,
  input=p2Input,primaryGrab=function(pawn)return ledgeRescue.base:held(pawn)end})
 local DeepMud=require('coop_deep_mud')
-local deepMud=DeepMud.new({live=live,same=same,native=native,log=log,trace=function()return state.subjectTrace end,
- ignoreSix=function()return state.hunterIgnoresSix~=false end,
- traceObject=function(label,object)sixControl:traceObject(label,object)end})
+local deepMud=DeepMud.new({live=live,same=same,native=native,log=log,trace=function()return state.subjectTrace end})
 local subjects=SubjectTrace.new({native=native,log=log,
  name=function(index)
   local ok,text=pcall(function()return FName(index):ToString()end)
@@ -924,8 +920,6 @@ bind(Key.TWO,'Two',function()
   selectCamera(2)
  elseif extrasMenu() then
   state.airRescue=not state.airRescue;save()
- elseif compatMenu() then
-  state.hunterIgnoresSix=not state.hunterIgnoresSix;save()
  else
   assignGamepad(2)
  end
@@ -1586,7 +1580,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  else bullyRules:reset() end
  -- En modo Six el barro del nivel también debe seguir a P1 (sin copia).
  if storyPair and playing then
-  deepMud:update(pc.Pawn,nativeSix or driver.pawn,firstPath,now,eventPair and events.enabled,nativeSix and driver.pawn)
+  deepMud:update(pc.Pawn,nativeSix or driver.pawn,firstPath,now,eventPair and events.enabled)
  else deepMud:reset() end
  local liftOk,liftError=pcall(lift.update,lift,storyPair and playing and not ending and not musicBoxLocked
   and {now=now,first=pc.Pawn,second=nativeSix or driver.pawn,paused=eventsPaused} or nil)

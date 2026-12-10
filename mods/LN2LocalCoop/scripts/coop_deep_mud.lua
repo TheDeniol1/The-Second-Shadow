@@ -161,93 +161,6 @@ function Mud:unrouteLevel()
  for address in pairs(routed) do pcall(function()api.native:routeActor(address,false)end) end
 end
 
--- En modo Six, el Mono de P2 sigue en el mundo, oculto y sin colisión, pegado
--- a la Six de la historia. El Cazador apuntaba a ese Mono oculto (a la IA de
--- Six la ignora). Mientras el pantano está cargado se apagan la visibilidad y
--- el objetivo del Mono oculto y de Six, y se devuelven al salir.
-function Mud:components(actor)
- local api,list=self.api,{}
- for _,name in ipairs({'VisibilityComponent','TargetComponent'}) do
-  local ok,found=pcall(function()return actor:K2_GetComponentsByClass(StaticFindObject('/Script/Helios.'..name))end)
-  local parts={}
-  if ok and type(found)=='table' then
-   for _,part in ipairs(found) do
-    if type(part.get)=='function' then part=part:get() end
-    parts[#parts+1]=part
-   end
-  elseif ok and found then
-   pcall(function()found:ForEach(function(_,element)parts[#parts+1]=element:get()end)end)
-  end
-  for _,component in ipairs(parts) do
-   local exact=true
-   -- UsableObjectReceiver hereda de TargetComponent y sirve para usar objetos.
-   pcall(function()exact=component:GetClass():GetFName():ToString()==name end)
-   if api.live(component) and exact then list[#list+1]=component end
-  end
- end
- return list
-end
-
--- Apaga lo que hace visible y apuntable a un actor para el Cazador:
--- TargetComponent:Disable() y, en la visibilidad, se vacían los puntos
--- (mSockets) que los sensores trazan. Devuelve cómo restaurarlo.
-function Mud:conceal(component)
- local api=self.api
- local class=''
- pcall(function()class=component:GetClass():GetFName():ToString()end)
- if class=='TargetComponent' then
-  local ok=pcall(function()component:Disable()end)
-  return ok and {component=component,kind='target'}
- end
- local sockets={}
- local ok=pcall(function()
-  local list=component.mSockets
-  list:ForEach(function(_,element)sockets[#sockets+1]=element:get()end)
-  list:Empty()
- end)
- -- Los puntos originales se guardan una vez por componente: si el juego los
- -- devolvió vacíos entre dos pasos, se restauran igual los de la primera vez.
- self.sockets=self.sockets or {}
- local key=component:GetAddress()
- if #sockets>0 then self.sockets[key]=sockets end
- return ok and {component=component,kind='visibility',sockets=self.sockets[key] or sockets}
-end
-
-function Mud:reveal(part)
- local api=self.api
- if not api.live(part.component) then return end
- if part.kind=='target' then pcall(function()part.component:Enable()end);return end
- pcall(function()
-  local list=part.component.mSockets
-  for i,socket in ipairs(part.sockets) do list[i]=socket end
- end)
-end
-
-function Mud:ignoreSix(actors,on)
- local api=self.api
- if on and not self.ignored then
-  local parts,names={},{}
-  for _,actor in ipairs(actors) do
-   if api.live(actor) then
-    for _,component in ipairs(self:components(actor)) do
-     local part=self:conceal(component)
-     if part then
-      parts[#parts+1]=part
-      names[#names+1]=part.kind..(part.sockets and ('('..#part.sockets..')') or '')
-     end
-    end
-   end
-  end
-  self.ignored={parts=parts}
-  api.log('Barro profundo: el Cazador ignora a Six en el pantano: '..(#names>0 and table.concat(names,', ') or 'nada que apagar'))
- elseif not on and self.ignored then
-  local ignored=self.ignored
-  self.ignored=nil
-  for _,part in ipairs(ignored.parts) do self:reveal(part) end
-  api.log('Barro profundo: el Cazador vuelve a ver a Six')
- end
-end
-
 function Mud:step(first,second,now,events)
  local api=self.api
  self.first,self.second=first,second
@@ -259,10 +172,6 @@ function Mud:step(first,second,now,events)
   self.source,self.spawns,self.exhausted=address,0,nil
  end
  self:pin(source,first,1,'el barro del nivel')
- local isSix=false
- pcall(function()isSix=second:GetFullName():find('BP_SixPawn_C',1,true)~=nil end)
- local wanted=not api.ignoreSix or api.ignoreSix()
- self:ignoreSix({second,self.proxy},not events and isSix and wanted)
  if not events then return self:release() end
  if self.kept~=address and api.native:routeActor(address,'p1') then
   self.kept=address
@@ -273,8 +182,7 @@ function Mud:step(first,second,now,events)
  if api.live(self.copy) then self:pin(self.copy,second,2,'la copia') end
 end
 
-function Mud:update(first,second,path,now,events,proxy)
- self.proxy=proxy
+function Mud:update(first,second,path,now,events)
  if not path or not path:find('/Game/Levels/Wilderness/',1,true) then
   if self.copy or self.source then self:reset() end
   return
@@ -429,7 +337,6 @@ end
 
 function Mud:reset()
  self:release()
- if self.ignored then pcall(self.ignoreSix,self,nil,false) end
  self.source,self.spawnedAt=nil,nil
  self.boards={}
 end
