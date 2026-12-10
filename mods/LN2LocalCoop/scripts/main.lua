@@ -1077,6 +1077,35 @@ local function inspect()
  weapons:mark()
  inputState()
  local pc=p1(); log(Menu.version..' | '..state.status..' | spawn='..spawn.phase)
+ -- Diagnóstico de "las paredes de la cabaña tapan la cámara" (solo jugando como Six):
+ -- qué actores de los subniveles cargados pueden ocultar paredes y dónde están los cuerpos.
+ if state.playAsSix then pcall(function()
+  local words={'Hide','Visib','Cutaway','Occlu','Fade','Room','Wall','Mask','Reveal','Toggle','Trigger','Volume','Camera'}
+  local counts,examples={},{}
+  for _,actor in ipairs(FindAllOf('Actor') or {}) do
+   local okName,full=pcall(function()return actor:GetFullName()end)
+   if okName and full and (full:find('Cabin',1,true) or full:find('Wilderness',1,true)) then
+    local class=full:match('^(%S+)') or '?'
+    for _,word in ipairs(words) do
+     if class:find(word,1,true) then
+      counts[class]=(counts[class] or 0)+1
+      if not examples[class] then examples[class]=full:match('([^:]+)$') end
+      break
+     end
+    end
+   end
+  end
+  local parts={}
+  for class,count in pairs(counts) do parts[#parts+1]=class..'='..count..' ('..tostring(examples[class])..')' end
+  table.sort(parts)
+  log('Cabaña: actores candidatos: '..(#parts>0 and table.concat(parts,', ') or 'ninguno'))
+  local function at(label,actor)
+   if not live(actor) then return label..'=-' end
+   local v=actor:K2_GetActorLocation()
+   return string.format('%s=(%.0f, %.0f, %.0f) oculto=%s colision=%s',label,v.X,v.Y,v.Z,tostring(actor.bHidden),tostring(actor:GetActorEnableCollision()))
+  end
+  log('Cabaña: '..at('P1',pc and pc.Pawn)..' | '..at('Mono invisible',driver.pawn)..' | '..at('Six',sixControl:actor()))
+ end) end
  -- Para los informes de "no me puedo mover": estado del control de cada jugador.
  local okControl,errControl=pcall(function()
   if live(pc) then
