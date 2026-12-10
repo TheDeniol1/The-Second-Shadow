@@ -27,7 +27,7 @@ local traced={
 }
 
 function Mud.new(api)
- return setmetatable({api=api,spawns=0,pins={0,0},hooks={},said={},boards={}},Mud)
+ return setmetatable({api=api,spawns=0,pins={0,0},hooks={},said={},boards={},hidden={}},Mud)
 end
 
 function Mud:who(pawn,first,second)
@@ -105,6 +105,8 @@ function Mud:watchLevel(source,first,second,now)
  end
  local open1,in1=exposed(first)
  local open2,in2=exposed(second)
+ self:hide(first,1,in1 and not open1)
+ self:hide(second,2,in2 and not open2)
  local target
  if not (in1 or in2) then target=false
  elseif open2 and not open1 then target='p2'
@@ -125,6 +127,30 @@ function Mud:watchLevel(source,first,second,now)
  if changed then
   api.log('Barro profundo: el Cazador del pantano mira a '..(target=='p2' and 'P2' or (target=='p1' and 'P1' or 'quien diga la regla'))
    ..' ('..(#wanted-1)..' piezas del Cazador)')
+ end
+end
+
+-- El Cazador apunta solo a quien ve. Un Mono agachado en el barro queda
+-- escondido como en la hierba alta (BPC_PlayerFoliageHandler.Hidden).
+function Mud:hide(pawn,index,hidden)
+ local api=self.api
+ local foliage=api.live(pawn) and pawn.BPC_PlayerFoliageHandler
+ if not api.live(foliage) then return end
+ if hidden then
+  if not foliage.Hidden then foliage.Hidden=true end
+  if not self.hidden[index] then
+   self.hidden[index]=true
+   api.log('Barro profundo: P'..index..' agachado en el barro queda escondido')
+  end
+ elseif self.hidden[index] then
+  self.hidden[index]=nil
+  if not foliage.InGrassLocomotion then foliage.Hidden=false end
+ end
+end
+
+function Mud:unhide()
+ for index,pawn in pairs({self.first,self.second}) do
+  if self.hidden[index] then pcall(self.hide,self,pawn,index,false) end
  end
 end
 
@@ -292,6 +318,7 @@ end
 function Mud:release()
  local api=self.api
  self:unrouteLevel()
+ self:unhide()
  local copy=self.copy
  self.copy=nil
  if self.kept then
