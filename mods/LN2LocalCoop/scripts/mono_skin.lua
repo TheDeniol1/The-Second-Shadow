@@ -87,8 +87,13 @@ function Skin:logMaterials(visual,label)
  pcall(function()
   for i=0,visual:GetNumMaterials()-1 do
    local m=visual:GetMaterial(i)
-   local ok,n=pcall(function() return m:GetFName():ToString() end)
-   names[#names+1]=ok and n or 'nil'
+   -- Un material nulo no se puede leer: UE4SS cierra el juego en vez de dar un error.
+   if self.live(m) then
+    local ok,n=pcall(function() return m:GetFName():ToString() end)
+    names[#names+1]=ok and n or '?'
+   else
+    names[#names+1]='ninguno'
+   end
   end
  end)
  self.log('Personaje P2: '..label..' materiales '..table.concat(names,', '))
