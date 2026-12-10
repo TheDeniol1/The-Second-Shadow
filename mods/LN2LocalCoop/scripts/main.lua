@@ -839,6 +839,8 @@ RegisterHook('/Script/Helios.SpawningSystemsLibrary:RespawnPlayer',safe(function
 end))
 local keys,recent,held={},{},{}
 local callUntil,callFirst,callSecond
+-- Hasta cuándo se ve el aviso «Six no puede morir» tras volver de un abismo.
+local sixFallUntil=0
 local function trigger(name,fn)
  if not native:foreground() then return end
  local pc=p1()
@@ -1682,6 +1684,8 @@ LoopInGameThreadWithDelay(16,safe(function()
  local dangerous=separation.mode==Separation.RESTART
  state.separationCountdown=view and separation.notice and separation:remaining()
   and (dangerous and 'restart' or 'regroup')..':'..separation:remaining() or nil
+ -- Mismo aviso centrado que la cuenta atrás de Distancia entre jugadores.
+ if not state.separationCountdown and now<sixFallUntil then state.separationCountdown='sixfall:0' end
  local amount=view and dangerous and separation.amount or 0
  local distorted=separationFX:visual(pc,amount,now)
  local fallback=not distorted and view or nil
@@ -1777,7 +1781,11 @@ LoopInGameThreadWithDelay(16,safe(function()
   if holding then sixControl:stop()
   elseif fg then sixControl:update(routedDirection,routedInput,now) end
   -- Six no puede morir: si cae al vacío, vuelve junto a P1.
-  if sixControl:fell(now) then sixControl:landed(teleport:regroup(state.tp.effects),now) end
+  if sixControl:fell(now) then
+   local back=teleport:regroup(state.tp.effects)
+   sixControl:landed(back,now)
+   if back then sixFallUntil=now+4 end
+  end
   status(rescuing and 'Ayuda de la mano: pulsa F1 / F2 o LB para retirarla' or
    (sixControl.ai and 'Cooperativo activado' or 'Secuencia del juego'))
   return

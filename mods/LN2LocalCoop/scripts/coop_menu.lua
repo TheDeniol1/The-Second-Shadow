@@ -283,7 +283,8 @@ function M.badge(hud,state,font)
  hud:DrawText(Locale.notice(state.language,message),white,32,23,font,.68,false)
 end
 -- Cuenta atrás de Distancia entre jugadores, centrada arriba («Reagrupando en 3…»).
-local countdownText={restart='Volviendo al punto de control en %d…',regroup='Reagrupando en %d…'}
+local countdownText={restart='Volviendo al punto de control en %d…',regroup='Reagrupando en %d…',
+ sixfall='Six no puede morir: vuelve junto a Mono'}
 function M.countdown(hud,w,h,state,font)
  local kind,seconds=tostring(state.separationCountdown or ''):match('^(%a+):(%d+)$')
  if not kind or not countdownText[kind] then return end
