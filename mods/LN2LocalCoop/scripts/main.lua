@@ -261,7 +261,7 @@ local okAchievements,errAchievements=pcall(function()
    return live(pawn) and pawn:GetFullName():find('BP_PlayerPawn_C',1,true)~=nil and not UE.GetGameplayStatics():IsGamePaused(pc)end})
 end)
 if not okAchievements then log('Botón Multijugador no disponible: '..tostring(errAchievements)) end
-local sixAppearance=SixAppearance.new(live,same,log)
+local sixAppearance=SixAppearance.new(live,same,log,state.appearance)
 local hoist=Hoist.new({live=live,same=same,log=log,math=UE.GetKismetMathLibrary})
 local function actionKey(name)
  local lib=StaticFindObject('/Script/Helios.Default__ChalkboardBlueprintsLibrary')
@@ -863,6 +863,8 @@ local function playMenu()return state.menu and state.menuPage=='play'end
 local function cameraMenu()return state.menu and state.menuPage=='camera'end
 local function extrasMenu()return state.menu and state.menuPage=='extras'end
 local function compatMenu()return state.menu and state.menuPage=='compat'end
+local function sixStyleMenu()return state.menu and state.menuPage=='sixStyle'end
+local function sixStyle(field)sixAppearance:cycle(field);state.sixAppearanceFailed=false;save()end
 local function separationMenu()return state.menu and state.menuPage=='separation'end
 -- Filas de Distancia entre jugadores: 1 Al separarse, 2 Tolerancia, 3 Aviso, 4 Efecto de TV.
 local function separationOption(index)
@@ -910,6 +912,7 @@ bind(Key.ONE,'One',function()
  elseif cameraMenu() then selectCamera(1)
  elseif extrasMenu() then state.showStatus=not state.showStatus;save()
  elseif compatMenu() then state.eventRedirect=not state.eventRedirect;save()
+ elseif sixStyleMenu() then sixStyle('sixLook')
  else assignGamepad(1) end
 end)
 bind(Key.TWO,'Two',function()
@@ -924,6 +927,8 @@ bind(Key.TWO,'Two',function()
   selectCamera(2)
  elseif extrasMenu() then
   state.airRescue=not state.airRescue;save()
+ elseif sixStyleMenu() then
+  sixStyle('sixOutfit')
  else
   assignGamepad(2)
  end
@@ -931,7 +936,11 @@ end)
 bind(Key.THREE,'Three',function()
  if separationMenu() then separationOption(3);return end
  local pc=p1()
- if homeMenu() and pc and not state.playAsSix then
+ if homeMenu() and state.playAsSix then
+  -- Jugando como Six, la opción 3 personaliza a Dark Six en vez de los sombreros de Mono.
+  state.menuPage='sixStyle'
+  driver:stop()
+ elseif homeMenu() and pc then
   if hatsMenu:open(pc,hats:selected()) then
    state.menuPage='hatsGame'
   else
@@ -1405,7 +1414,7 @@ LoopInGameThreadWithDelay(16,safe(function()
    if result=='saved' then save()
    elseif result=='back' then state.menuPage='home' end
   end
-  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or compatMenu() or separationMenu()) and fg and menuDown(pc,'BackSpace') then
+  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or compatMenu() or sixStyleMenu() or separationMenu()) and fg and menuDown(pc,'BackSpace') then
    state.menuPage=Menu.parentPage(state.menuPage)
   end
   if state.menu and state.menuPage=='online' and fg

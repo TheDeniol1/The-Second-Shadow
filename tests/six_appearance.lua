@@ -111,6 +111,24 @@ chapter='Wilderness';direct:resetWardrobe()
 assert(direct:sync(p2,pawn,p1,true) and actor.SkeletalMeshComponent.SkeletalMesh==jumper
  and actor.SkeletalMeshComponent.materials[0]==shadow,'an earlier checkpoint restores the jumper silhouette')
 direct:restore()
+-- Personalizar a Dark Six: aspecto normal y ropa fija.
+local style={sixLook='normal',sixOutfit='raincoat'}
+chapter='Wilderness'
+local custom=Six.new(appearance.live,appearance.same,function()end,style)
+assert(custom:sync(p2,pawn,p1,true) and actor.SkeletalMeshComponent.SkeletalMesh==raincoat
+ and not actor.SkeletalMeshComponent.materials,'a normal look with a fixed raincoat skips the shadow material')
+assert(custom:darkVisual(pawn)==actor,'the normal look still plays the Dark Six role')
+style.sixLook='dark'
+assert(custom:sync(p2,pawn,p1,true) and actor.SkeletalMeshComponent.materials[0]==shadow,'switching back to shadow re-applies the hologram')
+style.sixLook='normal';style.sixOutfit='jumper'
+assert(custom:sync(p2,pawn,p1,true) and actor.SkeletalMeshComponent.SkeletalMesh==jumper
+ and not actor.SkeletalMeshComponent.materials[0],'switching to normal clears the hologram and swaps the outfit')
+assert(custom:cycle('sixLook')=='dark' and custom:cycle('sixLook')=='normal','the look cycles shadow and normal')
+assert(custom:cycle('sixOutfit')=='raincoat' and custom:cycle('sixOutfit')=='auto' and custom:cycle('sixOutfit')=='jumper',
+ 'the outfit cycles auto, starting clothes and raincoat')
+style.sixLook='bogus'
+assert(custom:choice()=='dark','unknown saved values fall back to shadow')
+custom:restore()
 chapter='School'
 local beforeFailure=spawns
 jumper.Skeleton={}
@@ -120,4 +138,4 @@ failAttach=true
 assert(not appearance:sync(p2,pawn,p1) and actor.destroyed and component.bVisible,'failed attachment rolls back to Mono')
 assert(not appearance:sync(p2,pawn,p1) and spawns==beforeFailure+1,'failed attachment is not retried for the same pawn')
 StaticFindObject,FName=previousFind,previousFName
-print('PASS: Six visual attachment, Dark Six wardrobe through handoff, direct chapter load, visibility and rollback.')
+print('PASS: Six visual attachment, Dark Six customization, Dark Six wardrobe through handoff, direct chapter load, visibility and rollback.')

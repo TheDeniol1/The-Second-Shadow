@@ -26,6 +26,8 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 - **Paredes de la cabaña del Cazador.** Al salir del sótano con Six, las paredes y el techo tapaban la cámara. El volumen del juego que las oculta (`BP_SublevelHidingVolume`) las volvía a mostrar cuando «salía» el Mono invisible de P2, que no tiene colisión, aunque P1 siguiera dentro. Ahora, jugando como Six, si P1 está dentro y las paredes se ven, el mod le pide al volumen que las oculte otra vez.
 
+- **Personalizar a Dark Six.** Con Jugar como Six activo, la opción 3 del menú Multijugador deja de ser «Sombrero del jugador 2 (solo Mono)» y pasa a **Personalizar a Dark Six**. Ahí P2 elige el **Aspecto** (Sombra, con el holograma de siempre, o Normal, sin efecto) y la **Ropa** (según el capítulo, ropa inicial o impermeable amarillo). Se aplica a P2 cuando va vestida de Six porque la Six de la historia no está; mientras P2 controla a la Six de la historia, ella conserva su ropa. Con aspecto Normal sigue contando como Dark Six para el final oculto.
+
 ## Armas
 
 - Las armas duplicadas vuelven a aparecer al empezar una partida nueva sin cerrar el juego. El mod recordaba las armas de la partida anterior por su dirección de memoria, y el juego puede reutilizarla para otra arma: la nueva se daba por gastada o por copia. Ahora se olvida todo al cambiar de mundo y solo cuenta el mismo objeto.
