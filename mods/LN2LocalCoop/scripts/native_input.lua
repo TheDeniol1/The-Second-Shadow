@@ -204,6 +204,13 @@ function M:keepReads()
   if ok then return n end
  end
 end
+-- Dirección del ChalkboardWrapper de un peón Helios, o nil.
+function M:pawnBoard(address)
+ if self.api and self.api.pawn_board then
+  local ok,board=pcall(self.api.pawn_board,address)
+  if ok and board and board~=0 then return board end
+ end
+end
 function M:routeClear()
  if self.api and self.api.route_clear then pcall(self.api.route_clear) end
 end

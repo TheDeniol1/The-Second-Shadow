@@ -121,20 +121,17 @@ end
 -- Dueño (P1, P2 o nada) de la pizarra que avisó del agacharse.
 function Mud:owner(wrapper)
  local api=self.api
+ local address=wrapper:GetAddress()
  for index,pawn in ipairs({self.first,self.second}) do
   if api.live(pawn) then
-   local ok,own=pcall(function()return pawn:GetChalkboardBlueprint()end)
-   if ok and api.live(own) and api.same(own,wrapper) then return pawn,index end
+   local board=api.native.pawnBoard and api.native:pawnBoard(pawn:GetAddress())
+   if board==address then return pawn,index end
   end
  end
- local outer=wrapper
- for _=1,3 do
-  local ok,next=pcall(function()return outer:GetOuter()end)
-  if not ok or not api.live(next) then return end
-  outer=next
-  for index,pawn in ipairs({self.first,self.second}) do
-   if api.live(pawn) and (api.same(outer,pawn) or api.same(outer,pawn.Controller)) then return pawn,index end
-  end
+ if not self.unknownBoard then
+  self.unknownBoard=true
+  local ok,name=pcall(function()return wrapper:GetFullName()end)
+  api.log('Barro profundo: pizarra de agacharse sin dueño conocido: '..tostring(ok and name or address))
  end
 end
 
@@ -183,6 +180,7 @@ function Mud:watch(now)
     end
    end)
    self.hooks[fix]=true
+   api.log('Barro profundo: cada volumen atiende solo el agacharse del Mono que sigue')
   end)
   if not ok then self.hooks[fix]=true;api.log('Barro profundo: sin gancho de agacharse: '..tostring(err)) end
  end

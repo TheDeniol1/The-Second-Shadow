@@ -727,6 +727,15 @@ static int route_actor(lua_State *L){
  return 0;
 }
 
+/* A Helios pawn's ChalkboardWrapper, the object its crouch reports come from. */
+static int pawn_board(lua_State *L){
+ int valid=0;
+ uintptr_t target=(uintptr_t)toint(L,1,&valid);
+ if(!valid || !target || !readable(target,0x678)){pushint(L,0);return 1;}
+ pushint(L,(long long)*(uintptr_t*)(target+0x670));
+ return 1;
+}
+
 /* Player lookups kept on P1 by a target-two actor since the last call. */
 static int route_keep_reads(lua_State *L){
  pushint(L,keep_reads);keep_reads=0;return 1;
@@ -1419,6 +1428,7 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  field(L,"cage",route_cage);
  field(L,"route_actor",route_actor);
  field(L,"route_keep_reads",route_keep_reads);
+ field(L,"pawn_board",pawn_board);
  field(L,"route_frames",route_frames);
  field(L,"route_slot",route_slot);
  field(L,"route_clear",route_clear);

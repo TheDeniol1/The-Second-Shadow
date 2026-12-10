@@ -57,8 +57,7 @@ mud:update(first,second,wild,0.2,true)
 check(source.ControlledPawn==second,'deep mud: without P1 inside the level volume is left alone')
 -- A crouch report from the other Mono is replayed with the followed Mono's board.
 local boardP1,boardP2=object(501),object(502)
-function first:GetChalkboardBlueprint()return boardP1 end
-function second:GetChalkboardBlueprint()return boardP2 end
+api.native.pawnBoard=function(_,address)return ({[1]=501,[2]=502})[address] end
 local replays={}
 source.CrouchAmountChanged=function(_,board,key)replays[#replays+1]={board=board,key=key}end
 source.ControlledPawn=first
