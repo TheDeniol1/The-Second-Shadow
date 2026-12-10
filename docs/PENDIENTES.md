@@ -15,6 +15,7 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 | Jugar como Six | Algunas escaleras y superficies para trepar no funcionan con Six. | Ayuda automática incluida (la IA de Six la lleva hasta P1); falta comprobarla y hacer la lista por capítulo |
 | Jugar como Six | Six se queda mirando hacia abajo a un lado cuando P2 la controla. | Corrección incluida, falta comprobarla en partida |
 | Jugar como Six | Six no puede morir: si cae por un precipicio, puede quedarse fuera del nivel. El juego tiene un gestor que la devuelve cuando se sale de los límites, pero el mod lo apaga mientras P2 la controla. Opciones: dejar ese gestor encendido o llevarla junto a P1 si cae muy por debajo. | Observación, sin probar |
+| Escuela | El rendimiento baja mucho en la zona de los pupitres apilados cuando P2 juega como Mono. | En investigación: se sospecha del desvío de Eventos de P2 |
 | Cámara | La cámara se queda atrás cuando un jugador reaparece o Six sale del cuadro. | Reportado, en investigación |
 | Bosque | Fallo visual al principio, cuando Six ayuda a Mono a subir. | Reportado, falta una captura |
 | Controles | A veces un jugador deja de poder moverse hasta reiniciar el juego. | Red de seguridad incluida para P1 y para Six (P2); falta confirmarlas en partida |

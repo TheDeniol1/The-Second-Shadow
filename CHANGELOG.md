@@ -26,6 +26,10 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 - La observación de consultas de jugador («Sujeto»), que solo sirve para investigar eventos nuevos, ya no está siempre encendida. Revisaba cada consulta del juego y coincidía con los tirones de la Escuela. Se activa a mano con `diag.subject=1` en `preferences.ini`.
 
+## Puntos de control
+
+- Si alguien muere mientras P2 lleva un objeto, P2 lo suelta antes de volver al punto de control. Antes el objeto quedaba enganchado al cuerpo retirado de P2: no se podía volver a coger y un jugador quedaba en T-pose.
+
 ## Menú
 
 - El botón Multijugador aparece en el menú de pausa y en el principal en cuanto el juego termina de poner sus botones, en lugar de esperar siempre 1,5 segundos.

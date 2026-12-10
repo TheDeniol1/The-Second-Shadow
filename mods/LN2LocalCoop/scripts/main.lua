@@ -452,6 +452,21 @@ local subjects=SubjectTrace.new({native=native,log=log,
 local previous
 local function status(s) state.status=s; if previous~=s then previous=s; log(s) end end
 local separationFX=SeparationFX.new(live,same,log,native.api)
+-- Suelta lo que lleva un jugador antes de retirar su cuerpo. Si el cuerpo de
+-- P2 desaparece con un objeto en la mano, el objeto queda enganchado a un
+-- cuerpo que ya no existe: no se puede volver a coger y la animación de quien
+-- lo lleve después se rompe (T-pose).
+local function dropHeld(pawn,who)
+ if not live(pawn) then return end
+ local ok,err=pcall(function()
+  local interface=pawn:GetPlayerPickupInterface()
+  local pickup=live(interface) and interface:GetCurrentlyHeldPickup() or nil
+  if not (live(pickup) and same(pickup:GetHolderIfHeld(),pawn)) then return end
+  pickup:ForceDrop(false)
+  log(who..' suelta '..pickup:GetFullName()..' antes de volver al punto de control')
+ end)
+ if not ok then log('No se pudo soltar el objeto de '..who..': '..tostring(err)) end
+end
 local function clearSeparation()
  separation:reset();separationFX:clear();state.separationCountdown=nil
 end
@@ -479,7 +494,9 @@ local death=Death.new({live=live,same=same,sameWorld=world,
   clearSeparation()
   state.menu=false;state.menuPage='home';controls.capture=nil
   local pc=p1();spawn:invalidate(pc and pc.Pawn)
-  driver:stop();driver:remove()
+  driver:stop()
+  dropHeld(driver.pawn,'P2')
+  driver:remove()
   log(who..(lost and ' se perdio fuera de camara' or ' murio')..'; esperando el checkpoint para ambos')
  end,
  restart=function(pc,who)
@@ -737,7 +754,7 @@ local function disable(reason)
  sixControl:restore()
  finalBridge:reset()
  finale:reset()
- state.enabled=false; setSplit(p1(),false); clearSeparation();gamepad:restore(); death:reset();spawn:disable(); driver:stop(); driver:remove(); status(reason or 'Desactivado')
+ state.enabled=false; setSplit(p1(),false); clearSeparation();gamepad:restore(); death:reset();spawn:disable(); driver:stop(); dropHeld(driver.pawn,'P2'); driver:remove(); status(reason or 'Desactivado')
 end
 local function retireDarkSix(pc,lastHit)
  local okSecret,secretError=pcall(secretEnding.darkSixRetired,secretEnding,state.playAsSix)
