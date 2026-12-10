@@ -1148,8 +1148,10 @@ bind(Key.F8,'F8',inspect)
 -- Prueba de rendimiento: con diag.events=1, F11 apaga o enciende la regla de
 -- fotogramas de Eventos de P2.
 if state.eventsDiag then
+ -- La prueba empieza con la regla apagada, por si F11 no llega al juego.
+ events.framesOff=true
  bind(Key.F11,'F11',function()events:toggleFrames()end)
- log('Prueba de rendimiento: F11 apaga o enciende la regla de fotogramas de Eventos de P2')
+ log('Prueba de rendimiento: la regla de fotogramas de Eventos de P2 empieza APAGADA; F11 la enciende o apaga')
 end
 local movementKeys={'W','A','S','D'}
 pcall(function()
