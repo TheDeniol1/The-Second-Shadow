@@ -190,7 +190,8 @@ function M:gadget(held)
 end
 function M:routeActor(address,target)
  if self.api and self.api.route_actor then
-  local value=target=='p1' and 2 or (target and 1 or 0)
+  -- 'p1' y 'p2' deciden también por las funciones que llama el actor.
+  local value=target=='p1' and 2 or (target=='p2' and 3 or (target and 1 or 0))
   local ok,err=pcall(self.api.route_actor,address,value)
   if not ok then self.log('Redireccion de evento (actor): '..tostring(err)) end
   return ok

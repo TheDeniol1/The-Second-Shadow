@@ -68,6 +68,8 @@ check(#replays==1 and replays[1].board==boardP1 and replays[1].key=='k','deep mu
 source.ControlledPawn=second
 -- The swamp script watches the Mono standing in the mud.
 local level=object(900)
+local hunter=object(950,{BP_Hunter_Audio=object(951)})
+FindAllOf=function(name)if name=='BP_Hunter_C' then return {hunter} end end
 StaticFindObject=function(path)if path:find('LVL_1_550_Swamp_C_1',1,true) then return level end return source end
 local heights={[1]=63,[2]=63}
 for i,pawn in ipairs({first,second}) do
@@ -79,13 +81,13 @@ mud:update(first,second,wild,0.4,true)
 check(routes[900]=='p1','deep mud: P1 standing in the mud is the one the Hunter watches')
 heights={[1]=40,[2]=63}
 mud:update(first,second,wild,0.5,true)
-check(routes[900]==true,'deep mud: P2 standing beside a crouched P1 is the one the Hunter watches')
+check(routes[900]=='p2' and routes[950]=='p2' and routes[951]=='p2','deep mud: P2 standing beside a crouched P1 is the one the Hunter watches')
 heights={[1]=40,[2]=40}
 mud:update(first,second,wild,0.6,true)
 check(routes[900]=='p1','deep mud: both crouched keeps the Hunter on a hidden P1')
 inside[100]={}
 mud:update(first,second,wild,0.7,true)
-check(routes[900]==false,'deep mud: out of the mud the swamp script goes back to the usual rules')
+check(routes[900]==false and routes[950]==false,'deep mud: out of the mud the swamp script goes back to the usual rules')
 inside[100]={[2]=true}
 StaticFindObject=function(path)if path:find('LVL_1_550_Swamp_C_1',1,true) then return nil end return source end
 source.ControlledPawn=second
