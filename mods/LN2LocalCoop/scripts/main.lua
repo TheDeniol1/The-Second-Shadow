@@ -1051,6 +1051,11 @@ local function inspect()
   end
   if state.playAsSix then
    log('Control de Six: P2 '..(sixControl.ai and 'la controla' or ('sin control ('..tostring(sixControl.reason or 'sin Six en escena')..')')))
+   local ai=sixControl.ai
+   if ai then
+    sixControl.lookTraced=nil
+    sixControl:traceLook({Six=ai.actor,controlador=ai.actor.Controller,animador=ai.animator,cerebro=ai.brain})
+   end
   else
    log('Control P2: adaptador nativo '..(native:ready() and 'listo' or 'sin enlazar'))
   end

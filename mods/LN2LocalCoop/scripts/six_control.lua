@@ -143,6 +143,42 @@ function Six:takeInput(controller,actor)
  ai.brain.mAllowEventDriven=false
  ai.animator:SetMoveSpeedRate(1)
  c.log('Jugar como Six: entrada de P2 en '..actor:GetFullName())
+ self:traceLook({Six=actor,controlador=controller,animador=ai.animator,cerebro=ai.brain})
+end
+
+-- Diagnóstico de "Six se queda mirando hacia abajo a un lado": una vez por
+-- partida, las propiedades de mirada de Six y de su IA, para saber cuál se
+-- queda congelada cuando P2 toma el control.
+local lookWords={'Look','Head','Gaze','Focus','Aim'}
+function Six:traceLook(objects)
+ if self.lookTraced then return end
+ self.lookTraced=true
+ local c=self.c
+ for _,label in ipairs({'Six','controlador','animador','cerebro'}) do
+  local object=objects[label]
+  local ok,err=pcall(function()
+   if not c.live(object) then return end
+   local names={}
+   local class=object:GetClass()
+   local depth=0
+   while class and class:IsValid() and depth<8 do
+    class:ForEachProperty(function(property)
+     local name=property:GetFName():ToString()
+     for _,word in ipairs(lookWords) do
+      if name:find(word,1,true) then
+       local okValue,value=pcall(function()return object[name] end)
+       local shown=okValue and type(value)~='userdata' and tostring(value) or ''
+       names[#names+1]=name..(shown~='' and ('='..shown) or '')
+       break
+      end
+     end
+    end)
+    class=class:GetSuperStruct();depth=depth+1
+   end
+   c.log('Jugar como Six: mirada en '..label..' ('..object:GetFullName()..'): '..(#names>0 and table.concat(names,', ') or 'ninguna'))
+  end)
+  if not ok then c.log('Jugar como Six: no se pudo leer la mirada en '..label..': '..tostring(err)) end
+ end
 end
 
 function Six:sync(second,proxy,first,paused,scene,ready,intent,now)

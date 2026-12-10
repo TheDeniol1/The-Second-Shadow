@@ -13,6 +13,7 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 | Campaña | Puzles, persecuciones y escenas del Hospital, la Ciudad Pálida y la Torre pueden bloquear el progreso o dejar a P2 quieto. | En pruebas |
 | Jugar como Six | Six no se agacha en algunos casos. | Reportado, en investigación |
 | Jugar como Six | Algunas escaleras y superficies para trepar no funcionan con Six. | Ayuda automática incluida (la IA de Six la lleva hasta P1); falta comprobarla y hacer la lista por capítulo |
+| Jugar como Six | Six se queda mirando hacia abajo a un lado cuando P2 la controla. | Reportado, en investigación |
 | Cámara | La cámara se queda atrás cuando un jugador reaparece o Six sale del cuadro. | Reportado, en investigación |
 | Bosque | Fallo visual al principio, cuando Six ayuda a Mono a subir. | Reportado, falta una captura |
 | Controles | A veces un jugador deja de poder moverse hasta reiniciar el juego. | Red de seguridad incluida para P1 y para Six (P2); falta confirmarlas en partida |
