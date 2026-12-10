@@ -24,6 +24,16 @@ El ZIP trae su propio UE4SS y su propia lista de mods (`ue4ss/Mods/mods.txt`), c
 
 Si vienes de la v0.8.1, la v0.8.0 o la v0.7.0 instalada con `Instalar.ps1`, basta con arrastrar la carpeta Helios encima. Tu `preferences.ini` se queda como está.
 
+### Instalación limpia (si vienes de la v0.7.0 o algo falla)
+
+Si instalaste UE4SS a mano en algún momento, pueden quedar archivos sueltos que el ZIP no reemplaza y que hacen que el mod funcione a medias. Con el juego cerrado:
+
+1. Guarda una copia de `Helios\Binaries\Win64\ue4ss\Mods\LN2LocalCoop\scripts\preferences.ini` (tus ajustes).
+2. En `Helios\Binaries\Win64`, borra `dwmapi.dll`, la carpeta `ue4ss` y, si existen, `UE4SS.dll`, `UE4SS-settings.ini`, `xinput1_3.dll` y la carpeta `Mods`.
+3. Arrastra otra vez la carpeta **Helios** del ZIP y vuelve a poner tu `preferences.ini` en su sitio.
+
+La primera línea de `UE4SS.log` con LN2LocalCoop dice la versión instalada: así compruebas que ya no es la anterior.
+
 ## Diagnóstico
 
 Revisa `Helios\Binaries\Win64\ue4ss\UE4SS.log` buscando LN2LocalCoop, «Adaptador nativo cargado» y «Menú del juego». Si me reportas un fallo, dime el capítulo, checkpoint, controles y cámara que usabas, junto con los pasos para repetirlo. Elimina rutas personales del registro antes de compartirlo.
