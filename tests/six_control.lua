@@ -134,5 +134,52 @@ canon=story
 second.Player.ControllerId=0
 assert(not six:sync(second,proxy,pc,false,false,true))
 assert(brain.tick and not proxy.bHidden,'a reused P1 controller cannot become an input owner')
+do
+ -- Red de seguridad: una orden de la historia que no termina no deja a P2 sin Six.
+ local proxy2,story2=pawn(1),pawn(12)
+ local second2={Pawn=proxy2,world=world,Player={ControllerId=1}}
+ proxy2.Controller=second2
+ local first2={Pawn=pawn(0),world=world}
+ local brain2,_,animator2,orders2=connect(story2)
+ local logs={}
+ local guard=Six.new({live=live,same=same,world=function(a,b)return a.world==b.world end,
+  key=function(name)return name end,log=function(s)logs[#logs+1]=s end,storyPawn=function()return story2 end,
+  crouch=function()end,park=function()end})
+ orders2.mQueuedScriptedOrders={{}}
+ guard:sync(second2,proxy2,first2,false,false,true,true,0)
+ guard:sync(second2,proxy2,first2,false,false,true,true,Six.rescueAfter-1)
+ assert(not guard.ai,'a story order keeps Six for a while')
+ guard:sync(second2,proxy2,first2,false,true,true,true,Six.rescueAfter+1)
+ assert(not guard.ai,'never during a scene')
+ guard:sync(second2,proxy2,first2,false,false,true,true,Six.rescueAfter+2)
+ guard:sync(second2,proxy2,first2,false,false,true,true,2*Six.rescueAfter+3)
+ assert(guard.ai and not brain2.tick,'P2 takes Six back after trying to move through a stuck order')
+ guard:sync(second2,proxy2,first2,false,false,true,false,2*Six.rescueAfter+4)
+ assert(guard.ai,'a short pause keeps control')
+ guard:sync(second2,proxy2,first2,false,false,true,false,2*Six.rescueAfter+3+Six.idleReturn+.1)
+ assert(not guard.ai and brain2.tick,'when P2 lets go the order returns to the story')
+ orders2.mQueuedScriptedOrders={}
+ -- Escaleras: P2 empuja sin avanzar con P1 encima; la IA de Six la lleva.
+ first2.Pawn.position={X=100,Y=0,Z=10+Six.climbHeight+80}
+ local t=50
+ guard:sync(second2,proxy2,first2,false,false,true,true,t)
+ assert(guard.ai)
+ guard:update({X=1,Y=0,Z=0},{x=0,y=1},t)
+ guard:update({X=1,Y=0,Z=0},{x=0,y=1},t+Six.climbAfter-.1)
+ assert(guard.ai,'a short push is not a stuck climb')
+ guard:update({X=1,Y=0,Z=0},{x=0,y=1},t+Six.climbAfter+.1)
+ assert(not guard.ai and brain2.tick,'a stuck climb hands Six to her AI')
+ guard:sync(second2,proxy2,first2,false,false,true,true,t+3)
+ assert(not guard.ai,'the AI keeps Six while she climbs')
+ story2.position={X=90,Y=0,Z=first2.Pawn.position.Z-20}
+ guard:sync(second2,proxy2,first2,false,false,true,true,t+4)
+ assert(guard.ai,'control returns once Six reaches P1')
+ assert(logs[#logs]:find('junto a P1',1,true) or logs[#logs-1]:find('junto a P1',1,true))
+ -- Sin P1 encima no hay ayuda: empujar contra una pared es cosa de P2.
+ first2.Pawn.position={X=100,Y=0,Z=story2.position.Z}
+ guard:update({X=1,Y=0,Z=0},{x=0,y=1},t+10)
+ guard:update({X=1,Y=0,Z=0},{x=0,y=1},t+20)
+ assert(guard.ai,'no AI help on flat ground')
+end
 print('PASS: story Six is the only active body, with reversible controls, story orders, pause, and Dark Six handoff.')
 

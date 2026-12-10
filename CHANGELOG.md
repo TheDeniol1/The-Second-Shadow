@@ -14,6 +14,13 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 - Si vienes de la 0.9.0, el impulso de compañero y los Eventos de P2 se encienden una vez al actualizar. Después se respeta lo que elijas.
 - El modo en línea no entra en la 1.0 (llegará en la 1.1) y su opción ya no aparece en el menú.
 
+## Jugar como Six
+
+- **Red de seguridad para P2.** Si una orden de la historia o un bloqueo del juego deja a P2 sin controlar a Six durante 6 segundos mientras intenta moverse, fuera de una escena, P2 recupera el control. Cuando P2 suelta los controles 3 segundos, la orden vuelve al juego para que los puzles sigan funcionando.
+- **Escaleras y paredes para trepar.** Si P2 empuja sin avanzar y P1 está más arriba y cerca, la IA de Six, que sí sabe subir, la lleva hasta P1 (como mucho 8 segundos) y después devuelve el control.
+- El registro dice por qué el adaptador nativo no deja agacharse a Six y qué animación del juego tiene a Six sin control.
+- Corregido un error del diagnóstico de agarres que aparecía en el registro al abrir el juego.
+
 ## Pruebas
 
 - Formulario de GitHub para reportar fallos, con versión, capítulo, modo, cámara, controles y `UE4SS.log`.

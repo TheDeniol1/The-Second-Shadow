@@ -49,8 +49,25 @@ function M:sixCrouch(animator,held)
  -- Una vez por intento fallido, para que el registro explique "Six no se agacha".
  if held and not ok and not self.sixCrouchRefused then
   self.sixCrouchRefused=true
-  self.log('Jugar como Six: el adaptador nativo no pudo agachar a Six')
+  self.log('Jugar como Six: el adaptador nativo no pudo agachar a Six ('..self:sixCrouchReason(pawn,animator)..')')
  elseif ok then self.sixCrouchRefused=nil end
+end
+-- Las mismas comprobaciones que six_crouch, para que el registro diga cuál falla.
+function M:sixCrouchReason(pawn,animator)
+ local live=self.live
+ local ok,reason=pcall(function()
+  if not self:ready() then return 'P2 no está enlazado al adaptador' end
+  if pawn:GetAddress()==self.pawn:GetAddress() then return 'Six es el cuerpo de reserva de P2' end
+  local controller=pawn.Controller
+  if not live(controller) then return 'Six no tiene controlador' end
+  if controller:GetAddress()==self.pc:GetAddress() then return 'Six la controla el mando de P2 directamente' end
+  if not (live(controller.Pawn) and controller.Pawn:GetAddress()==pawn:GetAddress()) then return 'el controlador de Six lleva otro cuerpo' end
+  if not (live(controller.mBodyAnimator) and controller.mBodyAnimator:GetAddress()==animator:GetAddress()) then
+   return 'el animador de Six cambió'
+  end
+  return 'sin pizarra de acciones o controlador de P1'
+ end)
+ return ok and reason or ('error: '..tostring(reason))
 end
 function M:jump(held,wasHeld)
  if not self:ready() or not self.api.jump then return false end
