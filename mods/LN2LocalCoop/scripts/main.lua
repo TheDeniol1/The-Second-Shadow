@@ -29,6 +29,8 @@ local Gamepad=require('coop_gamepad')
 local Hats=require('coop_hats')
 local HatsMenu=require('hats_menu')
 local SixAppearance=require('six_appearance')
+local MonoSkin=require('mono_skin')
+local CharPanel=require('char_panel')
 local SixControl=require('six_control')
 local SixCutaway=require('six_cutaway')
 local Hoist=require('six_hoist')
@@ -262,6 +264,8 @@ local okAchievements,errAchievements=pcall(function()
 end)
 if not okAchievements then log('Botón Multijugador no disponible: '..tostring(errAchievements)) end
 local sixAppearance=SixAppearance.new(live,same,log,state.appearance)
+local monoSkin=MonoSkin.new(live,same,log,state.appearance)
+local charPanel=CharPanel.new({live=live,log=log,skin=monoSkin,language=function()return state.language end})
 local hoist=Hoist.new({live=live,same=same,log=log,math=UE.GetKismetMathLibrary})
 local function actionKey(name)
  local lib=StaticFindObject('/Script/Helios.Default__ChalkboardBlueprintsLibrary')
@@ -277,6 +281,7 @@ local sixControl=SixControl.new({live=live,same=same,world=world,key=actionKey,l
  park=function()sixAppearance:restore()end})
 local function syncAppearance(second,pawn,first)
  if state.playAsSix then
+  if monoSkin.worn then monoSkin:restore() end
   local applied,reason
   local story=sixControl:actor()
   if story and world(pawn,story) then
@@ -288,7 +293,14 @@ local function syncAppearance(second,pawn,first)
   sixAppearance.hatError=not ok and err or nil
  else
   if sixAppearance.original then sixAppearance:restore() end
-  hats:sync(second,pawn,first)
+  -- Con otro personaje en lugar de Mono, el sombrero de P2 se oculta como con Six.
+  local okSkin,other=pcall(monoSkin.sync,monoSkin,second,pawn,first)
+  if not okSkin then log('Personaje P2: '..tostring(other)) end
+  if okSkin and other then
+   pcall(hats.hideForSix,hats,second,pawn,first)
+  else
+   hats:sync(second,pawn,first)
+  end
  end
 end
 local function save()
@@ -400,6 +412,7 @@ local driver=Driver.new({live=live,same=same,sameWorld=world,
   assert(not(first and same(pawn,first.Pawn)),'No se retirara al primer Mono')
   hats:cleanup()
   sixAppearance:restore()
+  monoSkin:restore()
   if live(pawn) then
    pc:UnPossess()
    pawn:K2_DestroyActor()
@@ -1420,16 +1433,28 @@ LoopInGameThreadWithDelay(16,safe(function()
   if state.menu and state.menuPage=='online' and fg
    and online:menuTick(function(key)return menuDown(pc,key)end)=='back' then state.menuPage='play' end
   if state.menu and state.menuPage=='hatsGame' then
+   -- Columna «Personaje» a la derecha de los sombreros.
+   if charPanel:show(pc) then
+    local character=charPanel:tick(function(key)return menuDown(pc,key)end)
+    if character then
+     log('Personaje P2 guardado: '..character)
+     if live(driver.pawn) then syncAppearance(driver.pc,driver.pawn,pc) end
+     save()
+    end
+   end
    local result=hatsMenu:tick()
    if result~=nil then
     if result then
      hats.preferences.hat=result
      log('Sombrero P2 guardado: '..result)
-     if live(driver.pawn) then hats:sync(driver.pc,driver.pawn,pc) end
+     if live(driver.pawn) then syncAppearance(driver.pc,driver.pawn,pc) end
      save()
     end
     state.menuPage='home'
    end
+  end
+  if not (state.menu and state.menuPage=='hatsGame') then charPanel:hide() end
+  if state.menu and state.menuPage=='hatsGame' then
   elseif not state.menu and hatsMenu:active() then
    -- Menú cerrado con la pantalla abierta: se devuelve a P1 su sombrero.
    hatsMenu:restore();hatsMenu.session=nil
