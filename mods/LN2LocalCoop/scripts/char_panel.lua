@@ -41,9 +41,7 @@ end
 
 function Panel:build(pc)
  local lib=StaticFindObject('/Script/UMG.Default__WidgetBlueprintLibrary')
- -- Mismas clases que la pantalla de logros (game_menu), que ya funcionan en el juego.
- -- UserWidget base y UMG.Button cerraban el juego con un acceso inválido.
- local w=lib:Create(pc,StaticFindObject('/Script/Helios.HeliosMenuWidget'),pc)
+ local w=lib:Create(pc,StaticFindObject('/Script/UMG.UserWidget'),pc)
  assert(self.live(w),'no se pudo crear la columna de personajes')
  local tree=w.WidgetTree
  if not self.live(tree) then
@@ -67,7 +65,8 @@ function Panel:build(pc)
  panel.title=self:text(tree,self:t('title'),34)
  add(panel.title)
  for _,c in ipairs(self.o.skin.characters) do
-  local button=StaticConstructObject(StaticFindObject('/Script/Helios.HeliosButton'),tree)
+  local button=StaticConstructObject(StaticFindObject('/Script/UMG.Button'),tree)
+  pcall(function() button:SetBackgroundColor({R=0,G=0,B=0,A=0}) end)
   local label=self:text(tree,c.label,26)
   button:SetContent(label)
   add(button,14)
