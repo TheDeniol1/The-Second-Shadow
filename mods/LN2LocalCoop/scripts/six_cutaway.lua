@@ -32,7 +32,9 @@ function M:update(primary,now,active)
  local ok,volumes=pcall(FindAllOf,'BP_SublevelHidingVolume_C')
  if not ok or not volumes then return end
  for _,volume in ipairs(volumes) do
-  if c.live(volume) and c.world(volume,primary) then
+  -- Sin comprobar el mundo: los volúmenes viven en subniveles que dan su propio
+  -- mundo; que P1 esté dentro ya dice que son de esta partida.
+  if c.live(volume) then
    local okCheck,err=pcall(function()
     if not volume.mEnabled or volume.BeginOverlapAction~=hideAction then return end
     if not volume:IsPawnOverlapping(primary) then return end
