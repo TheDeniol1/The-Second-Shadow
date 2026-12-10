@@ -164,7 +164,7 @@ end
 -- En modo Six, el Mono de P2 sigue en el mundo, oculto y sin colisión, pegado
 -- a la Six de la historia. El Cazador apuntaba a ese Mono oculto (a la IA de
 -- Six la ignora). Mientras el pantano está cargado se apagan la visibilidad y
--- el objetivo del Mono oculto y de Six, y se devuelven como estaban al salir.
+-- el objetivo del Mono oculto y de Six, y se devuelven al salir.
 function Mud:components(actor)
  local api,list=self.api,{}
  for _,name in ipairs({'VisibilityComponent','TargetComponent'}) do
@@ -188,31 +188,62 @@ function Mud:components(actor)
  return list
 end
 
+-- Apaga lo que hace visible y apuntable a un actor para el Cazador:
+-- TargetComponent:Disable() y, en la visibilidad, se vacían los puntos
+-- (mSockets) que los sensores trazan. Devuelve cómo restaurarlo.
+function Mud:conceal(component)
+ local api=self.api
+ local class=''
+ pcall(function()class=component:GetClass():GetFName():ToString()end)
+ if class=='TargetComponent' then
+  local ok=pcall(function()component:Disable()end)
+  return ok and {component=component,kind='target'}
+ end
+ local sockets={}
+ local ok=pcall(function()
+  local list=component.mSockets
+  list:ForEach(function(_,element)sockets[#sockets+1]=element:get()end)
+  list:Empty()
+ end)
+ -- Los puntos originales se guardan una vez por componente: si el juego los
+ -- devolvió vacíos entre dos pasos, se restauran igual los de la primera vez.
+ self.sockets=self.sockets or {}
+ local key=component:GetAddress()
+ if #sockets>0 then self.sockets[key]=sockets end
+ return ok and {component=component,kind='visibility',sockets=self.sockets[key] or sockets}
+end
+
+function Mud:reveal(part)
+ local api=self.api
+ if not api.live(part.component) then return end
+ if part.kind=='target' then pcall(function()part.component:Enable()end);return end
+ pcall(function()
+  local list=part.component.mSockets
+  for i,socket in ipairs(part.sockets) do list[i]=socket end
+ end)
+end
+
 function Mud:ignoreSix(actors,on)
  local api=self.api
  if on and not self.ignored then
-  local parts={}
+  local parts,names={},{}
   for _,actor in ipairs(actors) do
    if api.live(actor) then
     for _,component in ipairs(self:components(actor)) do
-     local active=false
-     pcall(function()active=component:IsActive()end)
-     if api.trace and api.trace() and api.traceObject then
-      pcall(api.traceObject,'Cazador e '..actor:GetFName():ToString()..' activo='..tostring(active),component)
+     local part=self:conceal(component)
+     if part then
+      parts[#parts+1]=part
+      names[#names+1]=part.kind..(part.sockets and ('('..#part.sockets..')') or '')
      end
-     pcall(function()component:Deactivate()end)
-     parts[#parts+1]={component=component,active=active}
     end
    end
   end
   self.ignored={parts=parts}
-  api.log('Barro profundo: el Cazador ignora a Six en el pantano ('..#parts..' componentes apagados)')
+  api.log('Barro profundo: el Cazador ignora a Six en el pantano: '..(#names>0 and table.concat(names,', ') or 'nada que apagar'))
  elseif not on and self.ignored then
   local ignored=self.ignored
   self.ignored=nil
-  for _,part in ipairs(ignored.parts) do
-   if part.active and api.live(part.component) then pcall(function()part.component:Activate(false)end) end
-  end
+  for _,part in ipairs(ignored.parts) do self:reveal(part) end
   api.log('Barro profundo: el Cazador vuelve a ver a Six')
  end
 end
