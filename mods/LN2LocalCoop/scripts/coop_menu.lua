@@ -1,4 +1,5 @@
-local M={name='The Second Shadow',version='v0.9.0 Alpha'}
+local Version=require('coop_version')
+local M={name='The Second Shadow',version=Version.label,semver=Version.semver}
 local Bindings=require('coop_bindings')
 local PadBindings=require('coop_padbindings')
 local Locale=require('coop_locale')
@@ -12,7 +13,10 @@ local cameraModes={'Compartida estable','Encuadre compartido','Dividida horizont
 local numberKeys={'One','Two','Three','Four','Five','Six','Seven','Eight','Nine'}
 M.numberKeys=numberKeys
 -- Páginas que se recorren con arriba / abajo y se confirman con Enter o A.
-M.cursorPages={home=true,play=true,camera=true,extras=true,gamepad=true,separation=true}
+M.cursorPages={home=true,play=true,camera=true,extras=true,gamepad=true,separation=true,compat=true}
+-- Página a la que se vuelve con Atrás; las que no salen aquí vuelven a la principal.
+local parents={online='play',compat='extras'}
+function M.parentPage(page) return parents[page] or 'home' end
 local separationModes={[0]='Desactivado','Reiniciar al checkpoint','Reagrupar'}
 
 -- Filas de una página, como las del menú del juego: texto centrado o etiqueta y valor.
@@ -22,12 +26,15 @@ function M.rows(state)
  local page=state.menuPage or 'home'
  if page=='play' then
   local online=state.online
-  return {
+  local rows={
    {action='One',label='Local',value=tr(state.enabled and 'Activo' or 'Inactivo'),
     note=state.enabled and 'Cooperativo activo. Confirma para retirar al jugador 2.' or 'Confirma para invitar al jugador 2.'},
-   {action='Two',label=online and online:tr('En línea') or 'En línea',disabled=not online,
-    note=online and online:tr('Juega con un amigo de Steam (en pruebas).') or 'En desarrollo'},
   }
+  -- El modo en línea no entra en la 1.0: sin su adaptador, la opción no se muestra.
+  if online then
+   rows[2]={action='Two',label=online:tr('En línea'),note=online:tr('Juega con un amigo de Steam (en pruebas).')}
+  end
+  return rows
  elseif page=='camera' then
   local details={'Sigue al jugador 1 y amplía la vista para incluir a ambos.','Enfoca a ambos jugadores.',
    'Jugador 1 arriba y jugador 2 abajo.','Jugador 1 a la izquierda y jugador 2 a la derecha.'}
@@ -50,12 +57,19 @@ function M.rows(state)
   elseif state.sixLocked then sixNote='Bloqueado durante la partida.' end
   return {
    {action='One',label='Indicador de estado',value=tr(state.showStatus and 'Visible' or 'Oculto')},
-   {action='Two',label='Rescate aéreo (experimental)',value=yes(state.airRescue),note='Permite atrapar al compañero mientras cae.'},
-   {action='Three',label='Impulso de compañero (experimental)',value=yes(state.jumpAssist),
+   {action='Two',label='Rescate aéreo',value=yes(state.airRescue),note='Permite atrapar al compañero mientras cae.'},
+   {action='Three',label='Impulso de compañero',value=yes(state.jumpAssist),
     note=tr('P1 F3 · P2 %s · El compañero pulsa agarre.',tr(Bindings.pretty(boostKey)))},
-   {action='Four',label='Eventos de P2 (experimental)',value=yes(state.eventRedirect),note='Los eventos compatibles siguen a quien los activa.'},
+   {action='Four',label='Compatibilidad',note='Ajustes para cuando una parte del juego falla en cooperativo.'},
    {action='Five',label='Jugar como Six',value=yes(state.playAsSix),disabled=state.sixLocked,note=sixNote},
    {action='Six',label='Idioma',value=state.language=='en' and 'English' or 'Español'},
+  }
+ elseif page=='compat' then
+  -- Eventos de P2 viene encendido. Apagarlo es una salida para cuando un evento se atasca.
+  return {
+   {action='One',label='Eventos de P2',value=yes(state.eventRedirect),
+    note=state.eventRedirect and 'P2 puede usar llaves, palancas y pasillos. Desactívalo solo si un evento se atasca.'
+     or 'Llaves, palancas y pasillos solo responden al jugador 1, como en el juego original.'},
   }
  elseif page=='separation' then
   local sep=state.separation or {mode=0,tolerance=10}
@@ -108,7 +122,7 @@ function M.rows(state)
 end
 
 local titles={home='Multijugador',play='Modalidad de juego',camera='Modos de cámara',extras='Extras',
- hats='Sombrero del jugador 2',gamepad='Asignar mando',separation='Distancia entre jugadores',teleport='Teletransporte',controls='Controles del jugador 2',online='En línea'}
+ hats='Sombrero del jugador 2',gamepad='Asignar mando',separation='Distancia entre jugadores',teleport='Teletransporte',controls='Controles del jugador 2',online='En línea',compat='Compatibilidad'}
 
 -- Estilo de los menús de Little Nightmares II: fondo oscurecido, título centrado y
 -- subrayado, opciones centradas (la elegida en blanco, el resto atenuadas) y las
@@ -133,6 +147,8 @@ function M.draw(hud,w,h,state,preset,font)
  local title=tr(titles[page] or 'Multijugador')
  text(title,cx,62*u,1.5,white,.5)
  rect(line,cx-90*u,122*u,180*u,2*u)
+ -- Versión arriba a la derecha, para que cada captura de un fallo diga cuál era.
+ text(M.version,w-40*u,24*u,.6,dim,1)
  -- Una fila: texto centrado, o etiqueta a la izquierda del centro y valor a la derecha.
  local rowH,top=50*u,150*u
  local function row(i,r,selected,count)

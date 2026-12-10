@@ -1,0 +1,97 @@
+# Hoja de recorrido de la Beta 1
+
+Esta hoja sirve para dos cosas: llevar la cuenta de lo que ya está probado en partida y guiar a quien pruebe la beta. Se recorre un capítulo cada vez, primero con **Jugar como Six** y después con **dos Monos**.
+
+La Beta 1 está lista cuando toda la columna **Six** está en ✅ o ⚠️ y la de **Dos Monos** no tiene ningún ⛔. Six tiene que ser 100 % jugable; dos Monos puede quedar con fallos menores anotados.
+
+## Cómo rellenarla
+
+| Marca | Significa |
+| --- | --- |
+| ✅ | Funciona sin ayuda. |
+| ⚠️ | Falla, pero se sale volviendo al punto de control o con el teletransporte. Explica cómo en Notas. |
+| ⛔ | Bloquea: hubo que cerrar el juego o no se puede seguir. Abre un issue y pon su número en Notas. |
+| — | Sin probar todavía. |
+
+En **Cámara** apunta si la cámara dejó a alguien fuera, se quedó atrás o tapó algo. En **Controles** apunta si alguien se quedó sin control más de 5 segundos fuera de una escena.
+
+Antes de cada sesión, apunta la cabecera:
+
+| Versión (menú Multijugador, arriba a la derecha) | Fecha | Quién prueba | Cámara | Controles (teclado / mando de cada jugador) |
+| --- | --- | --- | --- | --- |
+| | | | | |
+
+Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; si falta uno, añádelo donde toque.
+
+## 1. Bosque
+
+| Tramo | Six | Dos Monos | Cámara | Controles | Notas |
+| --- | --- | --- | --- | --- | --- |
+| Entrada de P2 por la televisión (partida nueva) | — | — | — | — | |
+| Bosque y trampas hasta la primera casa | — | — | — | — | |
+| Sótano: encontrar a Six | — | — | — | — | |
+| Escena de Six bajo la mesa | — | — | — | — | |
+| Ático (Six ayuda a Mono a subir) | — | — | — | — | Fallo visual reportado |
+| Persecución del Cazador | — | — | — | — | |
+| Disparo al Cazador desde la caseta | — | — | — | — | |
+| Pantano: agacharse bajo cobertura | — | — | — | — | |
+| La balsa y salida del capítulo | — | — | — | — | |
+
+## 2. Escuela
+
+| Tramo | Six | Dos Monos | Cámara | Controles | Notas |
+| --- | --- | --- | --- | --- | --- |
+| Llegada y primeros pasillos | — | — | — | — | |
+| Cabeza de abusón para cada jugador | — | — | — | — | Probado en la 0.9.0 |
+| Pasillos estrechos que rompen la cabeza | — | — | — | — | |
+| Aulas y escaleras con el objeto que se balancea | — | — | — | — | Pendiente de adaptar a P2 |
+| Abusones: empujones y combate con armas | — | — | — | — | Corrección del empujón sin comprobar |
+| Elevadores | — | — | — | — | |
+| La profesora: aula y persecución | — | — | — | — | |
+| Rescate de Six y salida del capítulo | — | — | — | — | |
+
+## 3. Hospital
+
+| Tramo | Six | Dos Monos | Cámara | Controles | Notas |
+| --- | --- | --- | --- | --- | --- |
+| Entrada y linterna propia de P2 | — | — | — | — | |
+| Maniquíes que se mueven a oscuras (luz de los dos) | — | — | — | — | |
+| Rayos X y salas de pacientes | — | — | — | — | |
+| La mano: persecución | — | — | — | — | |
+| El doctor: techo y persecución | — | — | — | — | |
+| Escena del doctor y salida del capítulo | — | — | — | — | |
+
+## 4. Ciudad Pálida
+
+| Tramo | Six | Dos Monos | Cámara | Controles | Notas |
+| --- | --- | --- | --- | --- | --- |
+| Calles y control remoto propio de P2 | — | — | — | — | |
+| Espectadores | — | — | — | — | |
+| Cruces por televisores (entra primero cada jugador) | — | — | — | — | |
+| Edificios y persecuciones | — | — | — | — | |
+| Salida del capítulo | — | — | — | — | |
+
+## 5. Torre de la Señal y final
+
+| Tramo | Six | Dos Monos | Cámara | Controles | Notas |
+| --- | --- | --- | --- | --- | --- |
+| Pasillos de la Torre | — | — | — | — | |
+| Caja de música | — | — | — | — | |
+| Combate con Six | — | — | — | — | |
+| Puente final | — | — | — | — | |
+| Créditos | — | — | — | — | |
+| Final oculto «Tú y yo» (último golpe de P2 como Dark Six) | — | no aplica | — | — | |
+
+## Comprobaciones de toda la partida
+
+| Comprobación | Resultado | Notas |
+| --- | --- | --- |
+| Actualizar desde la 0.9.0 arrastrando Helios: se conservan ajustes, logros y recorridos | — | |
+| La versión sale en el menú Multijugador y en la primera línea del mod en `UE4SS.log` | — | |
+| Opciones nuevas por defecto: agarre en el aire, impulso y Eventos de P2 activados | — | |
+| Recuperación de P1 cuando se queda sin control | — | Falta confirmarla en partida |
+| Trampa de la jaula asignada al jugador correcto tras cargar la zona | — | Falta confirmarla en partida |
+| P2 aparece sentado al despertar en los puntos de control | — | |
+| Dos mandos físicos durante un capítulo entero, desconectando y reconectando | — | |
+| FPS con y sin el mod (Bosque, Escuela, Ciudad Pálida; compartida y dividida) | — | Apunta medias y mínimos |
+| Los 15 logros propios conseguidos al menos una vez | — | |

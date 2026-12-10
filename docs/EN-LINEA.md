@@ -1,6 +1,6 @@
-# Modo en línea (en desarrollo)
+# Modo en línea (llegará en la 1.1)
 
-En la v0.9.0 Alpha la opción **Multijugador → 1 → 2 · En línea** aparece como «En desarrollo» y todavía no hace nada. El ZIP no incluye el adaptador de red. Te cuento cómo lo estoy preparando para que sepas qué viene.
+El modo en línea no entra en la 1.0: llegará en la 1.1. Desde la v1.0 Beta 1 la opción ya no aparece en **Multijugador → 1** y el ZIP no incluye el adaptador de red. Te cuento cómo lo estoy preparando para que sepas qué viene. Mientras tanto puedes [jugar a distancia con Remote Play Together](JUGAR-A-DISTANCIA.md).
 
 ## Cómo va a funcionar
 

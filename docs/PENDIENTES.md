@@ -1,6 +1,6 @@
 # Fallos pendientes
 
-Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qué esperar y no hace falta que me los reportes otra vez. Si encuentras uno que no está en la lista, [abre un issue](https://github.com/TheDeniol1/The-Second-Shadow/issues) y lo añado.
+Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qué esperar y no hace falta que me los reportes otra vez. Si encuentras uno que no está en la lista, [abre un issue](https://github.com/TheDeniol1/The-Second-Shadow/issues/new/choose) y lo añado.
 
 | Dónde | Qué pasa | Estado |
 | --- | --- | --- |
@@ -19,5 +19,5 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 
 ## Funciones previstas
 
-- **Modo en línea.** Está en desarrollo. [Cómo va a funcionar](EN-LINEA.md).
+- **Modo en línea.** No entra en la 1.0; llegará en la 1.1. [Cómo va a funcionar](EN-LINEA.md).
 - **Audio independiente** para cada vista en pantalla dividida.

@@ -1,4 +1,4 @@
-# The Second Shadow · v0.9.0 Alpha
+# The Second Shadow · v1.0 Beta 1
 
 Aquí tienes las teclas y opciones que puedes usar en **The Second Shadow**. Al activar el cooperativo empiezas con dos Monos. Te recomiendo cambiar a **Jugar como Six** desde el menú principal del juego: es la forma más fiel y, por ahora, la más estable de jugar el mod.
 
@@ -30,10 +30,10 @@ Con mando, P2 se mueve con la palanca izquierda y usa por defecto **A** saltar, 
 
 | Opción | Función |
 | --- | --- |
-| **1** | Elegir modalidad. **1 · Local** invita o retira a P2. **2 · En línea** aparece como «En desarrollo» y todavía no se puede usar. [Cómo va a funcionar](EN-LINEA.md). |
+| **1** | Elegir modalidad. **1 · Local** invita o retira a P2. El modo en línea no entra en la 1.0 y no aparece en el menú. [Cómo va a funcionar](EN-LINEA.md). |
 | **2** | Elegir el modo de cámara. |
 | **3** | Elegir el sombrero de P2 en la pantalla de sombreros del juego. Lo elegido es para P2 y P1 conserva el suyo. Si no cambias nada, P2 mantiene su elección (por defecto, seguir a P1). |
-| **4** | Abrir Extras. **1** indicador de estado, **2** agarre en el aire al ofrecer la mano, **3** impulso de compañero, **4** Eventos de P2, **5 · Jugar como Six** (solo desde el menú principal del juego) y **6 · Idioma**. |
+| **4** | Abrir Extras. **1** indicador de estado, **2** agarre en el aire al ofrecer la mano, **3** impulso de compañero, **4 · Compatibilidad** (interruptor de los Eventos de P2), **5 · Jugar como Six** (solo desde el menú principal del juego) y **6 · Idioma**. |
 | **5** | **Controles del jugador 2.** Si P2 tiene un mando asignado (opción **7**), cambias sus botones; si no, sus teclas. Selecciona la acción, pulsa **Enter** (o **A** en el mando de P2) y luego la tecla o el botón nuevo. **Esc** cancela; en el mando, también **Start**. Si eliges un botón que ya tenía otra acción, se intercambian. **Restablecer botones** vuelve a los del mando por defecto. |
 | **6** | Reasignar las teclas de teletransporte y activar o desactivar el efecto de televisión. |
 | **7** | Asignar un mando a P1, a P2 o uno a cada jugador. |
@@ -85,18 +85,18 @@ Si muere cualquiera de los dos, se reinicia el checkpoint para ambos. P2 vuelve 
 
 Si P2 está colgado de una cornisa, su tecla de grito (**M**) muestra **P2 pide ayuda** para que P1 le ofrezca la mano. **Multijugador → 4 → 2** activa o desactiva el agarre en el aire; los bordes funcionan siempre. Vale con dos Monos y jugando como Six, con cualquiera de los dos como ayudante.
 
-**Impulso de compañero.** Activa antes **Multijugador → 4 → 3**. Pulsa **F3** con P1 o **F4** con P2 para agacharte en postura. Tu compañero se acerca por delante y pulsa agarrar para que lo lances hacia arriba. Para cancelar, vuelve a pulsar la misma tecla. Puedes reasignar la tecla de P2 en **Multijugador → 5 → Impulsar al compañero**.
+**Impulso de compañero.** Viene activado (se apaga en **Multijugador → 4 → 3**). Pulsa **F3** con P1 o **F4** con P2 para agacharte en postura. Tu compañero se acerca por delante y pulsa agarrar para que lo lances hacia arriba. Para cancelar, vuelve a pulsar la misma tecla. Puedes reasignar la tecla de P2 en **Multijugador → 5 → Impulsar al compañero**.
 
 ### Eventos de P2
 
-Con **Multijugador → 4 → 4** activado, que es el valor de serie, el juego responde a P2 cuando es él quien actúa:
+Forman parte del mod y vienen activados. El juego responde a P2 cuando es él quien actúa:
 
 - Abrir candados con una llave y mover palancas.
 - Recoger su propia cabeza de abusón en la Escuela, ponérsela y conservarla al volver a un punto de control.
 - Cruzar los pasillos estrechos que rompen la cabeza sin que se rompa la de P1.
 - Iniciar eventos de zona cuando entra él primero.
 
-Si un evento se comporta de forma extraña, puedes desactivarlo ahí mismo y contármelo en un issue.
+Si un evento se atasca, puedes apagarlos en **Multijugador → 4 → 4 · Compatibilidad → Eventos de P2**. Con el interruptor apagado, llaves, palancas y pasillos solo responden a P1, como en el juego original. Cuéntamelo en un issue para arreglar ese evento.
 
 ### Escenas con P2
 
@@ -116,8 +116,8 @@ En el pantano, ambos deben agacharse bajo cobertura para que el Cazador no los d
 | Teletransporte | F9 y F10, con efecto de televisión |
 | Distancia entre jugadores | Desactivado (tolerancia 10 s, aviso en pantalla y efecto de TV activados) |
 | Agarre en el aire al ofrecer la mano | Activado |
-| Impulso de compañero | Desactivado (actívalo en Multijugador → 4 → 3) |
-| Eventos de P2 | Activados |
+| Impulso de compañero | Activado |
+| Eventos de P2 | Activados (se apagan en Multijugador → 4 → 4 · Compatibilidad) |
 | P2 | Dos Monos, con el sombrero que siga al de P1 |
 
 Las teclas son las de esta guía.

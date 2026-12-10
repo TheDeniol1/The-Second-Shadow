@@ -1,4 +1,8 @@
 -- The Second Shadow: local co-op for Little Nightmares II.
+-- La versión va lo primero en el registro, antes de cargar nada más, para que
+-- cualquier UE4SS.log que llegue con un fallo diga qué versión era.
+local Version=require('coop_version')
+print('[LN2LocalCoop] The Second Shadow '..Version.label..' ('..Version.semver..')\n')
 local UE=require('UEHelpers')
 local Input=require('coop_input')
 local Call=require('coop_call')
@@ -49,7 +53,7 @@ local FinaleNative=require('finale_native')
 local SecretEnding=require('secret_ending')
 local Lift=require('coop_lift')
 local ledgeRescue,primaryRecovery
-local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=false}
+local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=true}
 local function log(s) print('[LN2LocalCoop] '..s..'\n') end
 local function live(o) return o~=nil and o:IsValid() and not o:HasAnyInternalFlags(EInternalObjectFlags.PendingKill) end
 local function same(a,b) return live(a) and live(b) and a:GetAddress()==b:GetAddress() end
@@ -172,10 +176,19 @@ end
 local function modCamera()return not state.cameraOriginal and (state.cameraMode==1 or state.cameraMode==2)end
 camera.framing=state.cameraMode==2
 state.fillScreen=('\n'..savedPreferences..'\n'):match('\ncamera%.fill=1\r?\n')~=nil
-state.airRescue=('\n'..savedPreferences..'\n'):match('\nrescue%.air=0\r?\n')==nil
-state.jumpAssist=('\n'..savedPreferences..'\n'):match('\nrescue%.jump=0\r?\n')==nil
+-- Desde la 1.0 Beta 1 todas las ayudas vienen encendidas y Eventos de P2 forma parte
+-- del juego. Los ajustes de antes (sin prefs.version=2) guardaban el impulso y los
+-- eventos como experimentos apagados: se encienden una vez y luego se respeta lo que elijas.
+do
+ local saved='\n'..savedPreferences..'\n'
+ local current=saved:match('\nprefs%.version=(%d+)\r?\n')
+ state.prefsMigrated=savedPreferences~='' and tonumber(current or '0')<2
+ state.airRescue=saved:match('\nrescue%.air=0\r?\n')==nil
+ state.jumpAssist=state.prefsMigrated or saved:match('\nrescue%.jump=0\r?\n')==nil
+ state.eventRedirect=state.prefsMigrated or saved:match('\nevents%.redirect=0\r?\n')==nil
+end
+if state.prefsMigrated then log('Ajustes de una versión anterior: impulso de compañero y Eventos de P2 encendidos') end
 state.separation=separation
-state.eventRedirect=('\n'..savedPreferences..'\n'):match('\nevents%.redirect=1\r?\n')~=nil
 local controls=Bindings.new(Input.presets[state.preset],savedPreferences)
 local tpControls
 state.controls=controls
@@ -231,7 +244,7 @@ local okAchievements,errAchievements=pcall(function()
    back=function()
     if not state.menu or state.menuPage=='home' or state.menuPage=='hatsGame' or state.menuPage=='achievements' then return false end
     controls.capture=nil;if tpControls then tpControls.capture=nil end
-    state.menuPage=state.menuPage=='online' and 'play' or 'home'
+    state.menuPage=Menu.parentPage(state.menuPage)
     return true
    end,
    capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)end,
@@ -287,6 +300,7 @@ local function save()
   f:write('rescue.jump='..(state.jumpAssist and '1' or '0')..'\n')
   f:write('events.redirect='..(state.eventRedirect and '1' or '0')..'\n')
   f:write('coop.enabled='..(state.coopWanted==false and '0' or '1')..'\n')
+  f:write('prefs.version=2\n')
   if devF6 then f:write('dev.f6=1\n') end
   local appearanceKeys={}
   for key,value in pairs(state.appearance)do
@@ -811,6 +825,7 @@ local function homeMenu()return state.menu and state.menuPage=='home'end
 local function playMenu()return state.menu and state.menuPage=='play'end
 local function cameraMenu()return state.menu and state.menuPage=='camera'end
 local function extrasMenu()return state.menu and state.menuPage=='extras'end
+local function compatMenu()return state.menu and state.menuPage=='compat'end
 local function separationMenu()return state.menu and state.menuPage=='separation'end
 -- Filas de Distancia entre jugadores: 1 Al separarse, 2 Tolerancia, 3 Aviso, 4 Efecto de TV.
 local function separationOption(index)
@@ -857,6 +872,7 @@ bind(Key.ONE,'One',function()
  elseif playMenu() then toggle()
  elseif cameraMenu() then selectCamera(1)
  elseif extrasMenu() then state.showStatus=not state.showStatus;save()
+ elseif compatMenu() then state.eventRedirect=not state.eventRedirect;save()
  else assignGamepad(1) end
 end)
 bind(Key.TWO,'Two',function()
@@ -915,7 +931,7 @@ bind(Key.FOUR,'Four',function()
  if separationMenu() then separationOption(4);return end
  if homeMenu() then state.menuPage='extras';driver:stop()
  elseif cameraMenu() then selectCamera(4)
- elseif extrasMenu() then state.eventRedirect=not state.eventRedirect;save()
+ elseif extrasMenu() then state.menuPage='compat';driver:stop()
  end
 end)
 bind(Key.FIVE,'Five',function()
@@ -986,7 +1002,7 @@ local function menuClick(action,config,pc)
  if action=='close' or (action=='back' and state.menuPage=='home') then toggleMenu()
  elseif action=='back'then
   controls.capture,tpControls.capture,padControls.capture=nil,nil,nil
-  state.menuPage=state.menuPage=='online' and 'play' or 'home'
+  state.menuPage=Menu.parentPage(state.menuPage)
  elseif type(action)=='number'then
   if config and not config.capture then
    if config:beginCapture(action)=='saved' then save() end
@@ -1278,8 +1294,8 @@ LoopInGameThreadWithDelay(16,safe(function()
    if result=='saved' then save()
    elseif result=='back' then state.menuPage='home' end
   end
-  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or separationMenu()) and fg and menuDown(pc,'BackSpace') then
-   state.menuPage='home'
+  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or compatMenu() or separationMenu()) and fg and menuDown(pc,'BackSpace') then
+   state.menuPage=Menu.parentPage(state.menuPage)
   end
   if state.menu and state.menuPage=='online' and fg
    and online:menuTick(function(key)return menuDown(pc,key)end)=='back' then state.menuPage='play' end

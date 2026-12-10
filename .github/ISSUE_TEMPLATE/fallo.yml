@@ -1,0 +1,100 @@
+name: Fallo / Bug report
+description: Algo no funciona en el cooperativo. / Something doesn't work in co-op.
+labels: [fallo]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. Cuantos más datos, antes lo arreglo. Puedes escribir en español o en inglés.
+        Thanks for reporting. You can write in Spanish or English.
+  - type: input
+    id: version
+    attributes:
+      label: Versión del mod / Mod version
+      description: Sale arriba a la derecha del menú Multijugador y en la primera línea del mod en UE4SS.log. / Shown at the top right of the Multiplayer menu and in the mod's first line in UE4SS.log.
+      placeholder: v1.0 Beta 1
+    validations:
+      required: true
+  - type: dropdown
+    id: capitulo
+    attributes:
+      label: Capítulo / Chapter
+      options:
+        - Bosque / Wilderness
+        - Escuela / School
+        - Hospital
+        - Ciudad Pálida / Pale City
+        - Torre de la Señal / Signal Tower
+        - Final y créditos / Ending and credits
+        - Menú o carga / Menu or loading
+    validations:
+      required: true
+  - type: input
+    id: lugar
+    attributes:
+      label: ¿Dónde exactamente? / Where exactly?
+      description: Sala, puzle, persecución o escena. / Room, puzzle, chase or scene.
+      placeholder: "Ej.: aula con la cabeza de abusón, tras el segundo punto de control"
+  - type: dropdown
+    id: modo
+    attributes:
+      label: Modo / Mode
+      options:
+        - Jugar como Six / Play as Six
+        - Dos Monos / Two Monos
+    validations:
+      required: true
+  - type: dropdown
+    id: camara
+    attributes:
+      label: Cámara / Camera
+      options:
+        - Compartida estable / Stable shared
+        - Encuadre compartido / Shared framing
+        - Dividida horizontal / Horizontal split
+        - Dividida vertical / Vertical split
+        - Encuadre original / Original framing
+  - type: dropdown
+    id: controles
+    attributes:
+      label: Controles / Controls
+      options:
+        - Teclado compartido / Shared keyboard
+        - P1 mando, P2 teclado / P1 gamepad, P2 keyboard
+        - P1 teclado, P2 mando / P1 keyboard, P2 gamepad
+        - Dos mandos / Two gamepads
+        - Remote Play Together
+  - type: dropdown
+    id: gravedad
+    attributes:
+      label: ¿Bloquea la partida? / Does it block progress?
+      options:
+        - Sí, tuve que cerrar el juego / Yes, I had to close the game
+        - Se arregla volviendo al punto de control / Reloading the checkpoint fixes it
+        - No, es visual o de cámara / No, it's visual or camera only
+    validations:
+      required: true
+  - type: textarea
+    id: que_paso
+    attributes:
+      label: Qué pasó y qué esperabas / What happened and what you expected
+      description: Qué hacía cada jugador en ese momento. / What each player was doing at the time.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Cómo repetirlo / Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+  - type: textarea
+    id: log
+    attributes:
+      label: UE4SS.log
+      description: |
+        Arrastra aquí el archivo, sin cerrar el juego antes si puedes (al reiniciar se sobrescribe). Está en la carpeta del juego, en Helios/Binaries/Win64/ue4ss/UE4SS.log. Quita antes las rutas con tu nombre de usuario. Un vídeo o captura también ayuda.
+        Drag the file here, before restarting the game if you can (it is overwritten). It is in the game folder, at Helios/Binaries/Win64/ue4ss/UE4SS.log. Remove paths with your user name first. A video or screenshot also helps.
+    validations:
+      required: true

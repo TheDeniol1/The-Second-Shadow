@@ -52,6 +52,7 @@ local env=setmetatable({io={open=open},FName=function(name)return name end,
  SetInputMode_GameAndUIEx=function()end,SetInputMode_GameOnly=function()end,SetFocusToGameViewport=function()end}end},
  {__index=_G})
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+assert(logs[1] and logs[1]:find('The Second Shadow v1.0 Beta 1 (1.0.0-beta.1)',1,true),'the version is the first line the mod logs')
 -- Public builds: no F6 key; the game's own menu gets a Multiplayer button instead.
 assert(keys.F6==nil,'public builds do not bind F6')
 assert(menuOptions and menuOptions.multiplayer and menuOptions.achievements~=false and not menuOptions.achievementsButton,
@@ -240,7 +241,7 @@ assert(not view.jumpAssist and view.airRescue,'jump assist preference survives r
 clock=14;keys.F6();keys.ONE();loop()
 assert(view.menuPage=='play' and not view.enabled,'F6 1 opens the mode selector without starting local coop')
 keys.TWO();loop()
-assert(view.menuPage=='play' and not view.enabled and view.online==nil,'online stays disabled (in development) in v0.8.0 Alpha')
+assert(view.menuPage=='play' and not view.enabled and view.online==nil,'online stays out of the 1.0')
 clock=15;keys.ONE()
 assert(view.enabled,'Local enables the existing coop')
 clock=16;keys.ONE()
@@ -353,6 +354,34 @@ clock=clock+1;keys.F7();loop()
 assert(not view.enabled and saved:find('coop.enabled=0',1,true),'turning co-op off is remembered')
 clock=clock+1;keys.F7();loop()
 assert(view.enabled and saved:find('coop.enabled=1',1,true),'turning it back on is remembered')
+-- Beta 1: every helper is on by default and P2 events live under Extras → Compatibility.
+saved=nil
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop()
+assert(view.airRescue and view.jumpAssist and view.eventRedirect,'a fresh install starts with every helper on')
+clock=clock+1;keys.F6();keys.FOUR();loop()
+assert(view.menuPage=='extras','Extras opens')
+clock=clock+1;keys.FOUR();loop()
+assert(view.menuPage=='compat' and view.eventRedirect,'Extras 4 opens Compatibility')
+keys.ONE();loop()
+assert(not view.eventRedirect and saved:find('events.redirect=0',1,true) and saved:find('prefs.version=2',1,true),
+ 'Compatibility switches P2 events off and saves it')
+pressed.BackSpace=true;loop();pressed={};loop()
+assert(view.menuPage=='extras','Back from Compatibility returns to Extras')
+mouseChoice='Four';loop();mouseChoice='back';loop()
+assert(view.menuPage=='extras','the mouse Back also returns to Extras')
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop()
+assert(not view.eventRedirect and view.jumpAssist,'switching P2 events off survives restart')
+-- Settings from 0.9.0 kept partner boost and P2 events off as experiments: turn them on once.
+saved='preset=1\nrescue.air=1\nrescue.jump=0\nevents.redirect=0\ncoop.enabled=1\n'
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop()
+assert(view.jumpAssist and view.eventRedirect and view.airRescue,'0.9.0 settings get partner boost and P2 events on')
+saved='preset=1\nrescue.jump=0\nevents.redirect=0\nprefs.version=2\n'
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop()
+assert(not view.jumpAssist and not view.eventRedirect,'after the migration the player\'s choice is kept')
 for _,line in ipairs(logs)do assert(not line:find('Error:',1,true),table.concat(logs,'\n'))end
 print('PASS: production entry point forwards native hook arguments and deduplicates reload notifications.')
 print('PASS: production TP menu capture, preference writer and restoration in a fresh mod instance.')
@@ -365,4 +394,5 @@ print('PASS: Extras language selection by keyboard and mouse, including persiste
 print('PASS: Six selection only at the main menu, disabled hats, and persistence.')
 print('PASS: game-style menu navigation with arrows, D-pad, Enter, A and Back.')
 print('PASS: co-op on by default, remembered when turned off or on.')
+print('PASS: version first in the log, every helper on by default, P2 events under Compatibility, 0.9.0 settings migrated once.')
 print('PASS: public builds open the menu from the game menu Multiplayer button; F6 only with dev.f6=1.')
