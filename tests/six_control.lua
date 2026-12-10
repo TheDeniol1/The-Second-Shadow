@@ -184,6 +184,34 @@ do
  guard:update({X=1,Y=0,Z=0},{x=0,y=1},t+10)
  guard:update({X=1,Y=0,Z=0},{x=0,y=1},t+20)
  assert(guard.ai,'no AI help on flat ground')
+ -- Salto mantenido: la acción se suelta sola tras el pulso y no se repite.
+ local a2=guard.ai.animator
+ guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=true},t+30)
+ assert(a2.held.Jump,'jump starts on press')
+ guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=true},t+30.3)
+ assert(not a2.held.Jump,'a held jump is released after its pulse')
+ guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=true},t+31)
+ assert(not a2.held.Jump,'holding does not jump again')
+ guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=false},t+31.1)
+ guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=true},t+31.2)
+ assert(a2.held.Jump,'releasing and pressing jumps again')
+ guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=false},t+31.3)
+ -- Caída al vacío: Six vuelve junto a P1.
+ first2.Pawn.position={X=100,Y=0,Z=10}
+ story2.position={X=100,Y=0,Z=10-Six.fallDepth-10}
+ story2.CharacterMovement.MovementMode=3
+ assert(not guard:fell(t+40),'a fall starts the count')
+ assert(not guard:fell(t+40+Six.fallTime-.1),'a short fall is not the void')
+ assert(guard:fell(t+40+Six.fallTime+.1),'a long fall far below P1 brings Six back')
+ guard:landed(false,t+40+Six.fallTime+.1)
+ assert(not guard:fell(t+40+Six.fallTime+.2),'a refused move waits before retrying')
+ guard:landed(true,t+43)
+ story2.CharacterMovement.MovementMode=1
+ story2.position={X=100,Y=0,Z=-400}
+ assert(not guard:fell(t+50) and not guard:fell(t+60),'standing a floor below P1 is not lost')
+ story2.position={X=100,Y=0,Z=10-Six.lostDepth-10}
+ assert(not guard:fell(t+70) and guard:fell(t+70+Six.lostTime+.1),'standing far below P1 for a while is lost')
+ story2.CharacterMovement.MovementMode=1
 end
 print('PASS: story Six is the only active body, with reversible controls, story orders, pause, and Dark Six handoff.')
 

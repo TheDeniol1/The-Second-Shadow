@@ -143,6 +143,13 @@ function Weapons:holder(actor)
  if ok and api.live(holder) then return holder end
 end
 
+-- A copy is known by its address, but after a new game or a level change the
+-- game can put another actor at the same address: only the same object counts.
+function Weapons:isCopy(actor)
+ local entry=self.copies[actor:GetAddress()]
+ return entry~=nil and self.api.same(entry.copy,actor)
+end
+
 -- Every weapon of the loaded levels, found through the weapon component.
 function Weapons:find(first,now)
  local api=self.api
@@ -150,7 +157,7 @@ function Weapons:find(first,now)
  if cache and now and now>=cache.at and now-cache.at<search and api.same(cache.first,first) then
   local list={}
   for _,actor in ipairs(cache.list) do
-   if api.live(actor) and not self.copies[actor:GetAddress()] then list[#list+1]=actor end
+   if api.live(actor) and not self:isCopy(actor) then list[#list+1]=actor end
   end
   return list
  end
@@ -159,7 +166,7 @@ function Weapons:find(first,now)
   local ok,actor=pcall(function()return component:GetOwner()end)
   if ok and api.live(actor) then
    local address=actor:GetAddress()
-   if not seen[address] and not self.copies[address] and self:inWorld(actor,first) then
+   if not seen[address] and not self:isCopy(actor) and self:inWorld(actor,first) then
     seen[address]=true
     found[#found+1]=actor
    end
@@ -266,6 +273,13 @@ function Weapons:step(first,second,now,paused)
   local address=source:GetAddress()
   present[address]=true
   local entry=self.sources[address]
+  if entry and not api.same(entry.source,source) then
+   -- Otro arma ocupa la dirección de una que ya no existe (partida nueva o
+   -- nivel recargado): sus copias y sus usos no son de esta.
+   if api.live(entry.copy) and not self:holder(entry.copy) then self:release(entry,'su arma ya no existe') end
+   api.log('Armas de P2: '..entry.label..' ya no existe; se empieza de cero con '..name)
+   entry=nil
+  end
   if not entry then
    local label=name:match('([^%.:]+)$') or name
    entry={source=source,label=label,spawns=0,skip=Weapons.scripted(name)}
@@ -297,6 +311,15 @@ end
 function Weapons:update(first,second,now,paused)
  local api=self.api
  if not api.world(first,second) then self:reset();return end
+ -- Partida nueva o cambio de mundo: nada de lo anterior vale.
+ local ok,current=pcall(function()return first:GetWorld()end)
+ if ok and api.live(current) and not api.same(self.world,current) then
+  if self.world then
+   api.log('Armas de P2: mundo nuevo; se olvidan las armas anteriores')
+   self:reset()
+  end
+  self.world=current
+ end
  local ok,err=pcall(self.step,self,first,second,now,paused)
  if not ok then self:fail('actualizacion',err) end
 end

@@ -80,7 +80,7 @@ end
 
 function Six:restore()
  self:restoreAI()
- self.override,self.assist,self.climb=nil,nil,nil
+ self.override,self.assist,self.climb,self.fall=nil,nil,nil,nil
  local pair=self.pair
  self.pair=nil
  if not pair or not self.c.live(pair.proxy) then return end
@@ -406,6 +406,40 @@ function Six:watchClimb(input,now)
  end
 end
 
+-- Six no puede morir, y mientras P2 la controla su gestor de límites está
+-- apagado: si cae por un precipicio se quedaría fuera del nivel. Si lleva
+-- cayendo Six.fallTime segundos y ya está Six.fallDepth por debajo de P1, o
+-- se queda parada Six.lostDepth por debajo durante Six.lostTime, hay que
+-- llevarla junto a P1.
+Six.fallTime=2
+Six.fallDepth=500
+Six.lostTime=3
+Six.lostDepth=3000
+function Six:fell(now)
+ local c,ai=self.c,self.ai
+ local at=ai and location(c,ai.actor)
+ local primary=location(c,self.primary)
+ if not (at and primary) then self.fall=nil;return false end
+ local below=primary.Z-at.Z
+ local ok,mode=pcall(function()return ai.actor.CharacterMovement.MovementMode end)
+ local falling=ok and mode==3
+ local kind=(falling and below>=Six.fallDepth and 'cae') or (below>=Six.lostDepth and 'abajo') or nil
+ local fall=self.fall
+ if not kind then self.fall=nil;return false end
+ if not fall or fall.kind~=kind then self.fall={kind=kind,since=now};return false end
+ if now-fall.since<(kind=='cae' and Six.fallTime or Six.lostTime) then return false end
+ if not fall.logged then
+  fall.logged=true
+  c.log(string.format('Jugar como Six: Six %s %.0f por debajo de P1; vuelve junto a P1',
+   kind=='cae' and 'lleva cayendo y está' or 'se quedó',below))
+ end
+ return true
+end
+-- Si no se pudo mover (pausa, escena...), se vuelve a intentar pasado un rato.
+function Six:landed(ok,now)
+ if ok or not self.fall then self.fall=nil else self.fall.since=now end
+end
+
 -- Registro para los informes de "Six no se mueve": por qué P2 no tiene el
 -- control, solo si dura más de unos segundos.
 Six.reportAfter=4
@@ -454,7 +488,7 @@ function Six:update(direction,input,now)
  if length>1 then x,y=x/length,y/length end
  if x==0 and y==0 then a:ClearMoveInput() else a:SetMoveInput(direction) end
  a:SetRawMoveInput({X=y,Y=x,Z=0})
- self.actions:update(a,input)
+ self.actions:update(a,input,now or os.clock())
 end
 
 return Six
