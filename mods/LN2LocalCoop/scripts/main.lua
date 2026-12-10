@@ -1577,8 +1577,11 @@ LoopInGameThreadWithDelay(16,safe(function()
  if eventPair and playing then
   bullyHead:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
   bullyRules:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
-  deepMud:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
- else bullyRules:reset();deepMud:reset() end
+ else bullyRules:reset() end
+ -- En modo Six el barro del nivel también debe seguir a P1 (sin copia).
+ if storyPair and playing then
+  deepMud:update(pc.Pawn,nativeSix or driver.pawn,firstPath,now,eventPair and events.enabled)
+ else deepMud:reset() end
  local liftOk,liftError=pcall(lift.update,lift,storyPair and playing and not ending and not musicBoxLocked
   and {now=now,first=pc.Pawn,second=nativeSix or driver.pawn,paused=eventsPaused} or nil)
  if not liftOk and lift.error~=tostring(liftError)then log('Elevador: '..tostring(liftError))end
