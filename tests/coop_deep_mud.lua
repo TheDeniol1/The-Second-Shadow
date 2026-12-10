@@ -105,17 +105,26 @@ mud:update(first,second,wild,4,true)
 check(#copies==2 and copies[2].valid,'deep mud: a new copy after the retry delay')
 mud:update(first,second,'BP_PlayerPawn_C /Game/Levels/School/PLVL_School.x',5,true)
 check(not copies[2].valid,'deep mud: leaving the Wilderness removes the copy')
--- Play as Six: the story Six is not a Hunter target in the swamp.
-local component=object(700,{active=true})
-function component:IsActive()return self.active end
-function component:Deactivate()self.active=false end
-function component:Activate()self.active=true end
+-- Play as Six: the Hunter ignores the story Six and P2's hidden Mono in the swamp.
+local function part(address,active,class)
+ local c=object(address,{active=active})
+ function c:IsActive()return self.active end
+ function c:Deactivate()self.active=false end
+ function c:Activate()self.active=true end
+ function c:GetClass()return {GetFName=function()return {ToString=function()return class end} end} end
+ return c
+end
+local sixVisible,sixUse=part(700,false,'VisibilityComponent'),part(701,true,'UsableObjectReceiver')
+local proxyTarget=part(702,true,'TargetComponent')
 local six=object(3,{GetFullName=function()return 'BP_SixPawn_C /Game/Levels/Wilderness/PLVL_Wilderness.PLVL_Wilderness:PersistentLevel.BP_SixPawn_C_1' end,
- K2_GetComponentsByClass=function()return {component} end})
+ GetFName=function()return {ToString=function()return 'Six' end} end,
+ K2_GetComponentsByClass=function()return {sixVisible,sixUse} end})
+local proxy=object(4,{GetFName=function()return {ToString=function()return 'Mono' end} end,
+ K2_GetComponentsByClass=function()return {proxyTarget} end})
 local sixMud=Mud.new(api)
-sixMud:update(first,six,wild,10,false)
-check(component.active==false,'deep mud: the Hunter ignores the story Six in the swamp')
-sixMud:update(first,six,'BP_PlayerPawn_C /Game/Levels/School/PLVL_School.x',11,false)
-check(component.active==true,'deep mud: leaving the swamp lets the Hunter see Six again')
+sixMud:update(first,six,wild,10,false,proxy)
+check(proxyTarget.active==false and sixUse.active==true,"deep mud: P2's hidden Mono stops being a target and Six can still use objects")
+sixMud:update(first,six,'BP_PlayerPawn_C /Game/Levels/School/PLVL_School.x',11,false,proxy)
+check(proxyTarget.active==true and sixVisible.active==false,'deep mud: leaving the swamp restores each component as it was')
 StaticFindObject=oldFind
 print('PASS: '..n..' checks (deep mud follows P1 in the level volume and P2 in a copy).')
