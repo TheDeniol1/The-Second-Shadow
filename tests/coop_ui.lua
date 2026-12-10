@@ -64,6 +64,7 @@ assert(visibleText('Idioma') and visibleText('Español'),'the same Extras option
 state.menuPage='compat'
 ui:sync(pc,state,preset)
 assert(visibleText('Compatibilidad') and visibleText('Eventos de P2') and visibleText('Sí'),'Compatibility holds the P2 events switch')
+assert(visibleText('Cazador ignora a Six'),'Compatibility holds the Hunter and Six switch')
 state.menuPage='play'
 ui:sync(pc,state,preset)
 assert(visibleText('Local') and not visibleText('En línea') and not visibleText('En desarrollo'),'the online option is hidden in the 1.0')

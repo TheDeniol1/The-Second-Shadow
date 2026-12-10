@@ -70,6 +70,9 @@ function M.rows(state)
    {action='One',label='Eventos de P2',value=yes(state.eventRedirect),
     note=state.eventRedirect and 'P2 puede usar llaves, palancas y pasillos. Desactívalo solo si un evento se atasca.'
      or 'Llaves, palancas y pasillos solo responden al jugador 1, como en el juego original.'},
+   {action='Two',label='Cazador ignora a Six',value=yes(state.hunterIgnoresSix~=false),
+    note=state.hunterIgnoresSix~=false and 'En Jugar como Six, el Cazador del pantano no ve a Six, como cuando la lleva la IA.'
+     or 'En Jugar como Six, el Cazador del pantano puede ver a Six. Six no muere por sus disparos.'},
   }
  elseif page=='separation' then
   local sep=state.separation or {mode=0,tolerance=10}

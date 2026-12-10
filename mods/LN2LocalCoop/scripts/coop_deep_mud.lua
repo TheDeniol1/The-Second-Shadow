@@ -205,7 +205,8 @@ function Mud:step(first,second,now,events)
  self:pin(source,first,1,'el barro del nivel')
  local isSix=false
  pcall(function()isSix=second:GetFullName():find('BP_SixPawn_C',1,true)~=nil end)
- self:ignoreSix(second,not events and isSix)
+ local wanted=not api.ignoreSix or api.ignoreSix()
+ self:ignoreSix(second,not events and isSix and wanted)
  if not events then return self:release() end
  if self.kept~=address and api.native:routeActor(address,'p1') then
   self.kept=address
