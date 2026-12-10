@@ -1086,6 +1086,24 @@ local function inspect()
    if ai then
     sixControl.lookTraced=nil
     sixControl:traceLook({Six=ai.actor,controlador=ai.actor.Controller,animador=ai.animator,cerebro=ai.brain})
+    local components=function(actor)
+     local list={}
+     if not live(actor) then return list end
+     local ok,found=pcall(function()return actor:K2_GetComponentsByClass(StaticFindObject('/Script/Engine.ActorComponent'))end)
+     if not ok or not found then return list end
+     if type(found)=='table' then
+      for _,part in ipairs(found)do
+       if type(part)~='nil' and type(part.get)=='function' then part=part:get() end
+       if live(part)then list[#list+1]=part end
+      end
+     else
+      found:ForEach(function(_,element)local part=element:get();if live(part)then list[#list+1]=part end end)
+     end
+     return list
+    end
+    pcall(sixControl.traceSneak,sixControl,{{label='Six',list=components(ai.actor)},
+     {label='su controlador',list=components(ai.actor.Controller)}})
+    log('Jugar como Six: P2 pulsa agacharse='..tostring((p2Input(p1()) or {}).sneak==true))
    end
   else
    log('Control P2: adaptador nativo '..(native:ready() and 'listo' or 'sin enlazar'))

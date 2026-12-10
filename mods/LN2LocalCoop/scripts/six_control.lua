@@ -195,6 +195,29 @@ function Six:traceObject(label,object)
  c.log('Jugar como Six: '..label..' funciones: '..table.concat(funcs,', '))
 end
 
+-- Diagnóstico de "Six no se agacha": con F8, los componentes de Six y de su
+-- controlador, y el detalle de los que tienen que ver con agacharse. Así se ve
+-- quién vuelve a escribir el valor de agacharse que pone el adaptador.
+local sneakWords={'Sneak','Crouch','Stealth','Hand','Follow'}
+function Six:traceSneak(groups)
+ local c=self.c
+ for _,group in ipairs(groups) do
+  local names={}
+  for _,component in ipairs(group.list or {}) do
+   local ok,name=pcall(function()return component:GetClass():GetFName():ToString()end)
+   name=ok and name or '?'
+   names[#names+1]=name
+   for _,word in ipairs(sneakWords) do
+    if name:find(word,1,true) then
+     pcall(self.traceObject,self,group.label..' componente',component)
+     break
+    end
+   end
+  end
+  c.log('Jugar como Six: componentes de '..group.label..': '..(#names>0 and table.concat(names,', ') or 'ninguno'))
+ end
+end
+
 -- Diagnóstico de "Six se queda mirando hacia abajo a un lado": una vez por
 -- partida, las propiedades de mirada de Six y de su IA, para saber cuál se
 -- queda congelada cuando P2 toma el control.
