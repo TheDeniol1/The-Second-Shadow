@@ -32,6 +32,7 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 - **The Runaway Kid y Low.** Con dos Monos, la pantalla de sombreros de P2 tiene a la derecha una columna **Personaje**: Mono, The Runaway Kid (Little Nightmares) o Low (Little Nightmares III). Se elige con un clic o con **Q** / **E** (**LB** / **RB** en el mando) y se guarda como `appearance.character`. Los dos usan el esqueleto de Mono, así que se mueven con sus mismas animaciones. Con otro personaje, el sombrero de P2 no se muestra.
 - Los modelos vienen en un pak aparte (`Helios-WindowsNoEditor_TheSecondShadowChars.pak`). Si falta, la columna lo dice y P2 sigue siendo Mono. Créditos en [CREDITOS.md](CREDITOS.md); herramientas para cocinarlo en `tools/personajes/`.
+- **Sin la voz de Mono.** Cuando P2 es Dark Six, The Runaway Kid o Low ya no suenan los quejidos de esfuerzo, los sustos ni la llamada al compañero (eventos `Play_Voice_*`). Los pasos, la ropa y los golpes siguen sonando. Con P2 como Mono la voz se queda.
 
 ## Armas
 

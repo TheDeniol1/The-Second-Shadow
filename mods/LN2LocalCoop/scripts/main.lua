@@ -455,13 +455,22 @@ local driver=Driver.new({live=live,same=same,sameWorld=world,
 })
 local events=Events.new({live=live,same=same,world=world,p1=p1,driver=driver,native=native,log=log,
  input=p2Input,primaryGrab=function(pawn)return ledgeRescue.base:held(pawn)end})
+-- La voz de Mono solo suena si P2 es Mono: con Dark Six, Runaway Kid o Low se calla.
 local P2Voice=require('p2_voice')
 local p2Voice=P2Voice.new({live=live,same=same,log=log,
  pawn=function(index)
   if index==1 then local pc=p1();return pc and pc.Pawn end
   return driver.pawn
- end})
-if state.voiceDiag then pcall(p2Voice.install,p2Voice) end
+ end,
+ -- En modo Six, P2 puede llevar a la Six del juego: Dark Six tampoco habla.
+ also=function()
+  if not state.playAsSix then return nil end
+  local ok,six=pcall(sixControl.actor,sixControl)
+  return ok and six or nil
+ end,
+ muted=function()return state.playAsSix or monoSkin.worn~=nil end,
+ trace=function()return state.voiceDiag end})
+pcall(p2Voice.install,p2Voice)
 local DeepMud=require('coop_deep_mud')
 local deepMud=DeepMud.new({live=live,same=same,native=native,log=log,trace=function()return state.subjectTrace end})
 local subjects=SubjectTrace.new({native=native,log=log,
@@ -1641,7 +1650,6 @@ LoopInGameThreadWithDelay(16,safe(function()
   and {now=now,first=pc.Pawn,second=nativeSix or driver.pawn,paused=eventsPaused} or nil)
  if not liftOk and lift.error~=tostring(liftError)then log('Elevador: '..tostring(liftError))end
  lift.error=not liftOk and tostring(liftError)or nil
- if state.voiceDiag then pcall(p2Voice.tick,p2Voice) end
  subjects:setEnabled(state.subjectTrace and eventPair and playing and state.eventRedirect,now)
  if subjects.enabled then
   local held=function(pawn)
