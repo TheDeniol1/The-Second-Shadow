@@ -184,6 +184,8 @@ state.fillScreen=('\n'..savedPreferences..'\n'):match('\ncamera%.fill=1\r?\n')~=
 -- Se enciende a mano con diag.subject=1 en preferences.ini.
 state.subjectTrace=('\n'..savedPreferences..'\n'):match('\ndiag%.subject=1\r?\n')~=nil
 state.eventsDiag=('\n'..savedPreferences..'\n'):match('\ndiag%.events=1\r?\n')~=nil
+-- Registro de los sonidos de P2 (para quitar su voz si no es Mono): diag.voice=1.
+state.voiceDiag=('\n'..savedPreferences..'\n'):match('\ndiag%.voice=1\r?\n')~=nil
 -- Desde la 1.0 Beta 1 todas las ayudas vienen encendidas y Eventos de P2 forma parte
 -- del juego. Los ajustes de antes (sin prefs.version=2) guardaban el impulso y los
 -- eventos como experimentos apagados: se encienden una vez y luego se respeta lo que elijas.
@@ -326,6 +328,7 @@ local function save()
   if devF6 then f:write('dev.f6=1\n') end
   if state.subjectTrace then f:write('diag.subject=1\n') end
   if state.eventsDiag then f:write('diag.events=1\n') end
+  if state.voiceDiag then f:write('diag.voice=1\n') end
   local appearanceKeys={}
   for key,value in pairs(state.appearance)do
    if type(key)=='string'and key:match('^[%w_]+$')and type(value)=='string'and not value:find('[\r\n]')then appearanceKeys[#appearanceKeys+1]=key end
@@ -452,6 +455,13 @@ local driver=Driver.new({live=live,same=same,sameWorld=world,
 })
 local events=Events.new({live=live,same=same,world=world,p1=p1,driver=driver,native=native,log=log,
  input=p2Input,primaryGrab=function(pawn)return ledgeRescue.base:held(pawn)end})
+local P2Voice=require('p2_voice')
+local p2Voice=P2Voice.new({live=live,same=same,log=log,
+ pawn=function(index)
+  if index==1 then local pc=p1();return pc and pc.Pawn end
+  return driver.pawn
+ end})
+if state.voiceDiag then pcall(p2Voice.install,p2Voice) end
 local DeepMud=require('coop_deep_mud')
 local deepMud=DeepMud.new({live=live,same=same,native=native,log=log,trace=function()return state.subjectTrace end})
 local subjects=SubjectTrace.new({native=native,log=log,
@@ -1631,6 +1641,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   and {now=now,first=pc.Pawn,second=nativeSix or driver.pawn,paused=eventsPaused} or nil)
  if not liftOk and lift.error~=tostring(liftError)then log('Elevador: '..tostring(liftError))end
  lift.error=not liftOk and tostring(liftError)or nil
+ if state.voiceDiag then pcall(p2Voice.tick,p2Voice) end
  subjects:setEnabled(state.subjectTrace and eventPair and playing and state.eventRedirect,now)
  if subjects.enabled then
   local held=function(pawn)
