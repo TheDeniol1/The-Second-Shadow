@@ -1,9 +1,9 @@
 local Voice=require('p2_voice')
 local oldFind,oldHook=StaticFindObject,RegisterHook
-local post
-RegisterHook=function(path,pre,after)
+local pre,post
+RegisterHook=function(path,before,after)
  assert(path=='/Script/AkAudio.AkComponent:PostAkEvent',path)
- pre();post=after
+ pre,post=before,after
 end
 local stops={}
 local statics={}
@@ -34,7 +34,13 @@ local voice=Voice.new({live=function(o)return o and o.valid end,same=function(a,
  also=function()return extra end,muted=function()return muted end,trace=function()return false end})
 voice:install()
 local function param(v)return {get=function()return v end} end
-local function play(p,event)post(param(p.audio),param(event)) end
+-- UE4SS 3.0.1 hands the post-hook other values (a number), so only the
+-- pre-hook's parameters are read.
+local function play(p,event)
+ pre(param(p.audio),param(event))
+ assert(#stops==0 or stops.checked,'nothing stops before the event plays')
+ post(param(7),param(12))
+end
 local call=object('AkAudioEvent /Game/Audio/Events/Characters/Friendly/Shared/Voice/Call/Play_Voice_Friendly_Call_PlayerAlone.Play_Voice_Friendly_Call_PlayerAlone')
 local step=object('AkAudioEvent /Game/Audio/Events/Characters/Friendly/Shared/Foley/Play_Foley_Shared_Jog.Play_Foley_Shared_Jog')
 play(second,call)
@@ -44,6 +50,7 @@ play(second,step)
 play(first,call)
 assert(#stops==0,'footsteps and P1 voice stay')
 play(second,call)
+stops.checked=true
 assert(#stops==1 and stops[1].event==call and stops[1].actor==second and stops[1].action==0 and stops[1].id==0,
  'P2 voice stops when P2 is not Mono')
 extra=six

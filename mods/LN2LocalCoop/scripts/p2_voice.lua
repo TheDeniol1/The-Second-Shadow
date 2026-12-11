@@ -93,24 +93,43 @@ function V:record(index,emitter,full)
  end
 end
 
+-- Runs before the event plays, where UE4SS hands over the real parameters.
+-- Returns true when this voice event must be stopped once it has started.
 function V:posted(emitter,event)
  local api=self.api
+ if type(emitter)~='userdata' and type(emitter)~='table' then return false end
  local index=self:player(emitter)
- if not index then return end
+ if not index then return false end
  local full=nameOf(api,event)
  if api.trace and api.trace() then self:record(index,emitter,full) end
- if index==2 and V.isVoice(full) and api.muted() then return self:silence(emitter,event) end
+ return index==2 and V.isVoice(full) and api.muted() and true or false
 end
 
+-- The voice is chosen in the pre-hook, where the parameters are the event
+-- and its component, and stopped in the post-hook, once it is playing (the
+-- post-hook's own arguments differ in UE4SS 3.0.1 and are not used).
 function V:install()
  if self.installed then return end
  self.installed=true
- local ok,err=pcall(RegisterHook,postHook,function()end,function(ctx,event)
-  local worked,problem=pcall(function()self:posted(ctx:get(),event:get())end)
-  if not worked and problem~=self.lastError then
+ local function report(problem)
+  if problem~=self.lastError then
    self.lastError=problem
    self.api.log('Voz P2: '..tostring(problem))
   end
+ end
+ local ok,err=pcall(RegisterHook,postHook,function(ctx,event)
+  self.pending=nil
+  local worked,problem=pcall(function()
+   local emitter,posted=ctx:get(),event:get()
+   if self:posted(emitter,posted) then self.pending={emitter=emitter,event=posted} end
+  end)
+  if not worked then report(problem) end
+ end,function()
+  local pending=self.pending
+  self.pending=nil
+  if not pending then return end
+  local worked,problem=pcall(self.silence,self,pending.emitter,pending.event)
+  if not worked then report(problem) end
  end)
  if not ok then self.api.log('Voz P2: no se pudo enlazar '..postHook..' '..tostring(err)) end
 end
