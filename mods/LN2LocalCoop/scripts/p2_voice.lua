@@ -8,7 +8,7 @@
 local V={};V.__index=V
 local maxLines=120
 local postHook='/Script/AkAudio.AkComponent:PostAkEvent'
-local stopPath='/Script/AkAudio.AkGameplayStatics:ExecuteActionOnEvent'
+local stopById='/Script/AkAudio.AkGameplayStatics:ExecuteActionOnPlayingID'
 local statics='/Script/AkAudio.Default__AkGameplayStatics'
 local stopAction,linearCurve=0,4
 
@@ -55,32 +55,37 @@ function V:player(object)
  if api.live(extra) and (api.same(actor,extra) or api.same(object,extra)) then return 2 end
 end
 
--- Stops every instance of this event on the emitter's actor. The event was
--- posted in this same frame, so nothing is heard.
-function V:silence(emitter,event)
+-- Stops the voice that just started. ExecuteActionOnEvent with the actor did
+-- not work: it addresses the actor's own root AkComponent, not the pawn's
+-- PhysicsAudioComponent where the voice plays. So the voice is stopped by the
+-- PlayingID PostAkEvent returned (the number the post-hook receives), and if
+-- that is not possible, by stopping the pawn's audio component (a footstep
+-- playing at that instant is cut too; it is short and not noticed).
+function V:silence(emitter,event,playing)
  local api=self.api
- local actor=ownerOf(api,emitter)
- local ok,err=pcall(function()
-  if not self.stopReady then
-   if not api.live(StaticFindObject(stopPath)) then error('falta ExecuteActionOnEvent') end
-   self.stopReady=true
-  end
-  StaticFindObject(statics):ExecuteActionOnEvent(event,stopAction,actor,0,linearCurve,0)
- end)
- if not ok then
-  -- Without ExecuteActionOnEvent: stop the whole component. Footsteps are
-  -- short, so a cut one is not noticed, but the voice is gone.
-  ok=pcall(function()emitter:Stop()end)
-  if not self.fallbackLogged then
-   self.fallbackLogged=true
-   api.log('Voz P2: no se pudo detener solo la voz ('..tostring(err)..'); se detiene el componente')
-  end
+ local how
+ if type(playing)=='number' and playing>0 then
+  local ok=pcall(function()
+   if not self.byIdReady then
+    if not api.live(StaticFindObject(stopById)) then error('falta ExecuteActionOnPlayingID') end
+    self.byIdReady=true
+   end
+   StaticFindObject(statics):ExecuteActionOnPlayingID(stopAction,playing,0,linearCurve)
+  end)
+  if ok then how='id' end
  end
- if ok then
+ if not how and api.live(emitter) and pcall(function()emitter:Stop()end) then how='componente' end
+ if how then
   self.silenced=self.silenced+1
-  if self.silenced==1 then api.log('Voz P2: se calla la voz de P2 (no es Mono)') end
+  if self.silenced==1 or self.how~=how then
+   api.log('Voz P2: se calla la voz de P2 (no es Mono) por '..how..' ('..self.silenced..')')
+  end
+  self.how=how
+ elseif not self.failedLogged then
+  self.failedLogged=true
+  api.log('Voz P2: no se pudo callar '..nameOf(api,event))
  end
- return ok
+ return how~=nil
 end
 
 function V:record(index,emitter,full)
@@ -124,11 +129,23 @@ function V:install()
    if self:posted(emitter,posted) then self.pending={emitter=emitter,event=posted} end
   end)
   if not worked then report(problem) end
- end,function()
+ end,function(...)
   local pending=self.pending
   self.pending=nil
   if not pending then return end
-  local worked,problem=pcall(self.silence,self,pending.emitter,pending.event)
+  -- The post-hook's values: the one that is a positive whole number is the
+  -- PlayingID that PostAkEvent returned.
+  local playing,kinds=nil,{}
+  for _,param in ipairs({...}) do
+   local ok,value=pcall(function()return param:get()end)
+   kinds[#kinds+1]=ok and type(value) or 'error'
+   if ok and type(value)=='number' and value>0 and value==math.floor(value) and not playing then playing=value end
+  end
+  if not self.postLogged then
+   self.postLogged=true
+   self.api.log('Voz P2: valores del post-hook: '..table.concat(kinds,', ')..' | PlayingID '..tostring(playing))
+  end
+  local worked,problem=pcall(self.silence,self,pending.emitter,pending.event,playing)
   if not worked then report(problem) end
  end)
  if not ok then self.api.log('Voz P2: no se pudo enlazar '..postHook..' '..tostring(err)) end
