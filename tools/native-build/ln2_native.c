@@ -572,26 +572,7 @@ static int route_player(unsigned char *frame,unsigned char *code,void *result){
      keep_reads++;
      return 1;
     }
-    if(route_entries[i].target==3){*(uintptr_t*)result=pawn;return 1;}
    }
-  /* Targets two and three also decide for functions their scripts call,
-   * such as Blueprint library helpers, up to two frames down. */
-  unsigned char *caller=frame;
-  for(int d=0;d<2;d++){
-   uintptr_t previous=*(uintptr_t*)(caller+frame_previous);
-   if(!previous || !readable(previous,frame_previous+sizeof(uintptr_t)))break;
-   caller=(unsigned char*)previous;
-   uintptr_t owner_actor=*(uintptr_t*)(caller+frame_object);
-   for(size_t i=0;i<route_count;i++)
-    if(route_entries[i].actor==owner_actor){
-     if(route_entries[i].target==2){
-      if(primary_pawn)*(uintptr_t*)result=primary_pawn;
-      keep_reads++;
-      return 1;
-     }
-     if(route_entries[i].target==3){*(uintptr_t*)result=pawn;return 1;}
-    }
-  }
  }
  /* Lua renews this only during P2's final music box interaction. */
  if(box_pawn==pawn && box_primary==primary_pawn && GetTickCount()-box_route_tick<250 &&
@@ -729,7 +710,7 @@ static int route_actor(lua_State *L){
  uintptr_t addr=(uintptr_t)toint(L,1,&valid);
  if(!valid || !addr)return luaerr(L,"Expected an actor address");
  long long target=toint(L,2,&valid);
- if(!valid || target<0 || target>3)return luaerr(L,"Expected route target from zero to three");
+ if(!valid || target<0 || target>2)return luaerr(L,"Expected route target zero, one or two");
  if(game_thread && GetCurrentThreadId()!=game_thread)
   return luaerr(L,"Routing must run on the bound game thread");
  for(size_t i=0;i<route_count;i++)
@@ -744,15 +725,6 @@ static int route_actor(lua_State *L){
  route_entries[route_count].target=(int)target;
  route_count++;
  return 0;
-}
-
-/* A Helios pawn's ChalkboardWrapper, the object its crouch reports come from. */
-static int pawn_board(lua_State *L){
- int valid=0;
- uintptr_t target=(uintptr_t)toint(L,1,&valid);
- if(!valid || !target || !readable(target,0x678)){pushint(L,0);return 1;}
- pushint(L,(long long)*(uintptr_t*)(target+0x670));
- return 1;
 }
 
 /* Player lookups kept on P1 by a target-two actor since the last call. */
@@ -1447,7 +1419,6 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  field(L,"cage",route_cage);
  field(L,"route_actor",route_actor);
  field(L,"route_keep_reads",route_keep_reads);
- field(L,"pawn_board",pawn_board);
  field(L,"route_frames",route_frames);
  field(L,"route_slot",route_slot);
  field(L,"route_clear",route_clear);

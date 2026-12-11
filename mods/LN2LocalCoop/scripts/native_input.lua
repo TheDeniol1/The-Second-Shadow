@@ -190,8 +190,7 @@ function M:gadget(held)
 end
 function M:routeActor(address,target)
  if self.api and self.api.route_actor then
-  -- 'p1' y 'p2' deciden también por las funciones que llama el actor.
-  local value=target=='p1' and 2 or (target=='p2' and 3 or (target and 1 or 0))
+  local value=target=='p1' and 2 or (target and 1 or 0)
   local ok,err=pcall(self.api.route_actor,address,value)
   if not ok then self.log('Redireccion de evento (actor): '..tostring(err)) end
   return ok
@@ -203,13 +202,6 @@ function M:keepReads()
  if self.api and self.api.route_keep_reads then
   local ok,n=pcall(self.api.route_keep_reads)
   if ok then return n end
- end
-end
--- Dirección del ChalkboardWrapper de un peón Helios, o nil.
-function M:pawnBoard(address)
- if self.api and self.api.pawn_board then
-  local ok,board=pcall(self.api.pawn_board,address)
-  if ok and board and board~=0 then return board end
  end
 end
 function M:routeClear()

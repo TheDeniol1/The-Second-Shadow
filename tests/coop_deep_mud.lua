@@ -33,7 +33,7 @@ function first:GetWorld()
   return copy
  end}
 end
-StaticFindObject=function(path)if path:find('LVL_1_550_Swamp_C_1',1,true) then return nil end return source end
+StaticFindObject=function()return source end
 local routes,logs={},{}
 local api={live=function(o)return o~=nil and o~=false and o.valid==true end,
  same=function(a,b)return a~=nil and b~=nil and a.valid and b.valid and a:GetAddress()==b:GetAddress() end,
@@ -55,45 +55,6 @@ inside[100]={[2]=true}
 source.ControlledPawn=second
 mud:update(first,second,wild,0.2,true)
 check(source.ControlledPawn==second,'deep mud: without P1 inside the level volume is left alone')
--- A crouch report from the other Mono is replayed with the followed Mono's board.
-local boardP1,boardP2=object(501),object(502)
-api.native.pawnBoard=function(_,address)return ({[1]=501,[2]=502})[address] end
-local replays={}
-source.CrouchAmountChanged=function(_,board,key)replays[#replays+1]={board=board,key=key}end
-source.ControlledPawn=first
-mud:crouchChanged(source,boardP1,'k')
-check(#replays==0,'deep mud: a report from the followed Mono is left alone')
-mud:crouchChanged(source,boardP2,'k')
-check(#replays==1 and replays[1].board==boardP1 and replays[1].key=='k','deep mud: a report from the other Mono is replayed with the followed board')
-source.ControlledPawn=second
--- The swamp script watches the Mono standing in the mud.
-local level=object(900)
-local hunter=object(950,{BP_Hunter_Audio=object(951)})
-FindAllOf=function(name)if name=='BP_Hunter_C' then return {hunter} end end
-StaticFindObject=function(path)if path:find('LVL_1_550_Swamp_C_1',1,true) then return level end return source end
-local heights={[1]=63,[2]=63}
-for i,pawn in ipairs({first,second}) do
- pawn.CapsuleComponent={GetScaledCapsuleHalfHeight=function()return heights[i] end}
- pawn.BPC_PlayerFoliageHandler={valid=true,Hidden=false,InGrassLocomotion=false}
-end
-inside[100]={[1]=true,[2]=true}
-heights={[1]=63,[2]=40}
-mud:update(first,second,wild,0.4,true)
-check(routes[900]=='p1','deep mud: P1 standing in the mud is the one the Hunter watches')
-heights={[1]=40,[2]=63}
-mud:update(first,second,wild,0.5,true)
-check(first.BPC_PlayerFoliageHandler.Hidden==true and second.BPC_PlayerFoliageHandler.Hidden==false,'deep mud: the Mono crouched in the mud is hidden from the Hunter')
-check(routes[900]=='p2' and routes[950]=='p2' and routes[951]=='p2','deep mud: P2 standing beside a crouched P1 is the one the Hunter watches')
-heights={[1]=40,[2]=40}
-mud:update(first,second,wild,0.6,true)
-check(routes[900]=='p1','deep mud: both crouched keeps the Hunter on a hidden P1')
-inside[100]={}
-mud:update(first,second,wild,0.7,true)
-check(not first.BPC_PlayerFoliageHandler.Hidden and not second.BPC_PlayerFoliageHandler.Hidden,'deep mud: leaving the mud ends the hiding')
-check(routes[900]==false and routes[950]==false,'deep mud: out of the mud the swamp script goes back to the usual rules')
-inside[100]={[2]=true}
-StaticFindObject=function(path)if path:find('LVL_1_550_Swamp_C_1',1,true) then return nil end return source end
-source.ControlledPawn=second
 local parts=mud:state(first,second)
 check(parts[1]:find('barro sigue a P2',1,true) and parts[2]:find('copia sigue a P2',1,true),'deep mud: state names who each volume follows')
 mud:update(first,second,wild,0.3,false)
