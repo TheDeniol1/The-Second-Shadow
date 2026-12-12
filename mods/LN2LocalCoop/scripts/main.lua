@@ -1319,6 +1319,7 @@ local perfProbe=require('perf_probe').install({log=log,
  playing=function()local pc=p1();return pc and spawnNative:playingGame(pc) or false end,
  counts=function()return native:perfCounts()end,
  events=function()return events.enabled==true end})
+pcall(perfProbe.instrument,perfProbe,{call=call,ui=ui,camera=camera,gamepad=gamepad,hats=hats,hatsMenu=hatsMenu,sixAppearance=sixAppearance,monoSkin=monoSkin,charPanel=charPanel,hoist=hoist,sixCutaway=sixCutaway,sixControl=sixControl,driver=driver,events=events,deepMud=deepMud,separationFX=separationFX,spawn=spawn,cinematicTrace=cinematicTrace,hunterTrace=hunterTrace,teleport=teleport,cinematicNative=cinematicNative,storyItems=storyItems,bullyHead=bullyHead,bullyRules=bullyRules,lift=lift,finale=finale,secretEnding=secretEnding,television=television,spawnNative=spawnNative,tpNative=tpNative,finalBridge=finalBridge,weapons=weapons,cinematics=cinematics,ledgeRescue=ledgeRescue,primaryRecovery=primaryRecovery,musicBox=musicBox,towerAxe=towerAxe,separation=separation,online=online})
 LoopInGameThreadWithDelay(16,safe(perfProbe:wrap(function()
  if devZones then
   local ok,err=pcall(devZones.tick,devZones)

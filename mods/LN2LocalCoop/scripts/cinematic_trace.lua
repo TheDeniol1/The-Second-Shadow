@@ -265,7 +265,9 @@ end
 T.listEvery=2
 function T:sequenceActors(pc,force,now)
  now=now or os.clock()
- local ok,world=pcall(function()return pc:GetWorld()end)
+ -- Compare the world by address: each GetWorld() returns a new Lua object, so
+ -- comparing the objects themselves searched every object four times a second.
+ local ok,world=pcall(function()return pc:GetWorld():GetAddress()end)
  if not ok then world=nil end
  local list=self.sequenceList
  if force or not list or list.world~=world or now<list.at or now-list.at>=T.listEvery then
