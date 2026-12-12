@@ -29,6 +29,8 @@ local Gamepad=require('coop_gamepad')
 local Hats=require('coop_hats')
 local HatsMenu=require('hats_menu')
 local SixAppearance=require('six_appearance')
+local MonoSkin=require('mono_skin')
+local CharPanel=require('char_panel')
 local SixControl=require('six_control')
 local SixCutaway=require('six_cutaway')
 local Hoist=require('six_hoist')
@@ -182,6 +184,8 @@ state.fillScreen=('\n'..savedPreferences..'\n'):match('\ncamera%.fill=1\r?\n')~=
 -- Se enciende a mano con diag.subject=1 en preferences.ini.
 state.subjectTrace=('\n'..savedPreferences..'\n'):match('\ndiag%.subject=1\r?\n')~=nil
 state.eventsDiag=('\n'..savedPreferences..'\n'):match('\ndiag%.events=1\r?\n')~=nil
+-- Registro de los sonidos de P2 (para quitar su voz si no es Mono): diag.voice=1.
+state.voiceDiag=('\n'..savedPreferences..'\n'):match('\ndiag%.voice=1\r?\n')~=nil
 -- Desde la 1.0 Beta 1 todas las ayudas vienen encendidas y Eventos de P2 forma parte
 -- del juego. Los ajustes de antes (sin prefs.version=2) guardaban el impulso y los
 -- eventos como experimentos apagados: se encienden una vez y luego se respeta lo que elijas.
@@ -261,7 +265,9 @@ local okAchievements,errAchievements=pcall(function()
    return live(pawn) and pawn:GetFullName():find('BP_PlayerPawn_C',1,true)~=nil and not UE.GetGameplayStatics():IsGamePaused(pc)end})
 end)
 if not okAchievements then log('Botón Multijugador no disponible: '..tostring(errAchievements)) end
-local sixAppearance=SixAppearance.new(live,same,log)
+local sixAppearance=SixAppearance.new(live,same,log,state.appearance)
+local monoSkin=MonoSkin.new(live,same,log,state.appearance)
+local charPanel=CharPanel.new({live=live,log=log,skin=monoSkin,language=function()return state.language end})
 local hoist=Hoist.new({live=live,same=same,log=log,math=UE.GetKismetMathLibrary})
 local function actionKey(name)
  local lib=StaticFindObject('/Script/Helios.Default__ChalkboardBlueprintsLibrary')
@@ -277,6 +283,7 @@ local sixControl=SixControl.new({live=live,same=same,world=world,key=actionKey,l
  park=function()sixAppearance:restore()end})
 local function syncAppearance(second,pawn,first)
  if state.playAsSix then
+  if monoSkin.worn then monoSkin:restore() end
   local applied,reason
   local story=sixControl:actor()
   if story and world(pawn,story) then
@@ -288,7 +295,17 @@ local function syncAppearance(second,pawn,first)
   sixAppearance.hatError=not ok and err or nil
  else
   if sixAppearance.original then sixAppearance:restore() end
-  hats:sync(second,pawn,first)
+  -- Con otro personaje en lugar de Mono, el sombrero de P2 se oculta como con Six.
+  local okSkin,other=pcall(monoSkin.sync,monoSkin,second,pawn,first)
+  if not okSkin then log('Personaje P2: '..tostring(other)) end
+  -- Con la pantalla de sombreros abierta, el juego cambia la máscara de P2: no se toca
+  -- su sombrero hasta que se cierre (leerlo a medio cambio cerraba el juego).
+  if hatsMenu:active() then
+  elseif okSkin and other then
+   pcall(hats.hideForSix,hats,second,pawn,first)
+  else
+   hats:sync(second,pawn,first)
+  end
  end
 end
 local function save()
@@ -311,6 +328,7 @@ local function save()
   if devF6 then f:write('dev.f6=1\n') end
   if state.subjectTrace then f:write('diag.subject=1\n') end
   if state.eventsDiag then f:write('diag.events=1\n') end
+  if state.voiceDiag then f:write('diag.voice=1\n') end
   local appearanceKeys={}
   for key,value in pairs(state.appearance)do
    if type(key)=='string'and key:match('^[%w_]+$')and type(value)=='string'and not value:find('[\r\n]')then appearanceKeys[#appearanceKeys+1]=key end
@@ -400,6 +418,7 @@ local driver=Driver.new({live=live,same=same,sameWorld=world,
   assert(not(first and same(pawn,first.Pawn)),'No se retirara al primer Mono')
   hats:cleanup()
   sixAppearance:restore()
+  monoSkin:restore()
   if live(pawn) then
    pc:UnPossess()
    pawn:K2_DestroyActor()
@@ -436,6 +455,22 @@ local driver=Driver.new({live=live,same=same,sameWorld=world,
 })
 local events=Events.new({live=live,same=same,world=world,p1=p1,driver=driver,native=native,log=log,
  input=p2Input,primaryGrab=function(pawn)return ledgeRescue.base:held(pawn)end})
+-- La voz de Mono solo suena si P2 es Mono: con Dark Six, Runaway Kid o Low se calla.
+local P2Voice=require('p2_voice')
+local p2Voice=P2Voice.new({live=live,same=same,log=log,
+ pawn=function(index)
+  if index==1 then local pc=p1();return pc and pc.Pawn end
+  return driver.pawn
+ end,
+ -- En modo Six, P2 puede llevar a la Six del juego: Dark Six tampoco habla.
+ also=function()
+  if not state.playAsSix then return nil end
+  local ok,six=pcall(sixControl.actor,sixControl)
+  return ok and six or nil
+ end,
+ muted=function()return state.playAsSix or monoSkin.worn~=nil end,
+ trace=function()return state.voiceDiag end})
+pcall(p2Voice.install,p2Voice)
 local DeepMud=require('coop_deep_mud')
 local deepMud=DeepMud.new({live=live,same=same,native=native,log=log,trace=function()return state.subjectTrace end})
 local subjects=SubjectTrace.new({native=native,log=log,
@@ -863,6 +898,8 @@ local function playMenu()return state.menu and state.menuPage=='play'end
 local function cameraMenu()return state.menu and state.menuPage=='camera'end
 local function extrasMenu()return state.menu and state.menuPage=='extras'end
 local function compatMenu()return state.menu and state.menuPage=='compat'end
+local function sixStyleMenu()return state.menu and state.menuPage=='sixStyle'end
+local function sixStyle(field)sixAppearance:cycle(field);state.sixAppearanceFailed=false;save()end
 local function separationMenu()return state.menu and state.menuPage=='separation'end
 -- Filas de Distancia entre jugadores: 1 Al separarse, 2 Tolerancia, 3 Aviso, 4 Efecto de TV.
 local function separationOption(index)
@@ -910,6 +947,7 @@ bind(Key.ONE,'One',function()
  elseif cameraMenu() then selectCamera(1)
  elseif extrasMenu() then state.showStatus=not state.showStatus;save()
  elseif compatMenu() then state.eventRedirect=not state.eventRedirect;save()
+ elseif sixStyleMenu() then sixStyle('sixLook')
  else assignGamepad(1) end
 end)
 bind(Key.TWO,'Two',function()
@@ -924,6 +962,8 @@ bind(Key.TWO,'Two',function()
   selectCamera(2)
  elseif extrasMenu() then
   state.airRescue=not state.airRescue;save()
+ elseif sixStyleMenu() then
+  sixStyle('sixOutfit')
  else
   assignGamepad(2)
  end
@@ -931,7 +971,11 @@ end)
 bind(Key.THREE,'Three',function()
  if separationMenu() then separationOption(3);return end
  local pc=p1()
- if homeMenu() and pc and not state.playAsSix then
+ if homeMenu() and state.playAsSix then
+  -- Jugando como Six, la opción 3 personaliza a Dark Six en vez de los sombreros de Mono.
+  state.menuPage='sixStyle'
+  driver:stop()
+ elseif homeMenu() and pc then
   if hatsMenu:open(pc,hats:selected()) then
    state.menuPage='hatsGame'
   else
@@ -1405,22 +1449,34 @@ LoopInGameThreadWithDelay(16,safe(function()
    if result=='saved' then save()
    elseif result=='back' then state.menuPage='home' end
   end
-  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or compatMenu() or separationMenu()) and fg and menuDown(pc,'BackSpace') then
+  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or compatMenu() or sixStyleMenu() or separationMenu()) and fg and menuDown(pc,'BackSpace') then
    state.menuPage=Menu.parentPage(state.menuPage)
   end
   if state.menu and state.menuPage=='online' and fg
    and online:menuTick(function(key)return menuDown(pc,key)end)=='back' then state.menuPage='play' end
   if state.menu and state.menuPage=='hatsGame' then
+   -- Columna «Personaje» a la derecha de los sombreros.
+   if charPanel:show(pc) then
+    local character=charPanel:tick(function(key)return menuDown(pc,key)end)
+    if character then
+     log('Personaje P2 guardado: '..character)
+     if live(driver.pawn) then syncAppearance(driver.pc,driver.pawn,pc) end
+     save()
+    end
+   end
    local result=hatsMenu:tick()
    if result~=nil then
     if result then
      hats.preferences.hat=result
      log('Sombrero P2 guardado: '..result)
-     if live(driver.pawn) then hats:sync(driver.pc,driver.pawn,pc) end
+     if live(driver.pawn) then syncAppearance(driver.pc,driver.pawn,pc) end
      save()
     end
     state.menuPage='home'
    end
+  end
+  if not (state.menu and state.menuPage=='hatsGame') then charPanel:hide() end
+  if state.menu and state.menuPage=='hatsGame' then
   elseif not state.menu and hatsMenu:active() then
    -- Menú cerrado con la pantalla abierta: se devuelve a P1 su sombrero.
    hatsMenu:restore();hatsMenu.session=nil

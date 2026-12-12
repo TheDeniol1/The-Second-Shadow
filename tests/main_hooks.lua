@@ -293,7 +293,12 @@ mouseChoice='Five';loop()
 assert(not view.sixLocked and view.playAsSix and saved:find('appearance.six=1',1,true),
  'the main menu can select Six and save the choice')
 mouseChoice='back';loop();keys.THREE();loop()
-assert(view.menuPage=='home','Six mode blocks the hat submenu')
+assert(view.menuPage=='sixStyle','Six mode turns the hat entry into Customize Dark Six')
+keys.ONE();keys.TWO();loop()
+assert(saved:find('appearance.sixLook=normal',1,true) and saved:find('appearance.sixOutfit=jumper',1,true),
+ 'Dark Six look and outfit are saved')
+mouseChoice='back';loop()
+assert(view.menuPage=='home','Back leaves Customize Dark Six')
 clock=7;keys.F6();loop()
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
 loop()

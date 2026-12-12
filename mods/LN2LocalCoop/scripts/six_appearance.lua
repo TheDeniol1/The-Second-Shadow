@@ -7,8 +7,31 @@ local meshes={
 local chaptersAfterRaincoat={Hospital=true,PaleCity=true,Transmission=true}
 local shadow='/Game/Environment/DefaultMaterials/Effect/Hologram/MAT_HologramGlitch_PhantomKids_Inst01.MAT_HologramGlitch_PhantomKids_Inst01'
 
-function Six.new(live,same,log)
- return setmetatable({live=live,same=same,log=log,assets={}},Six)
+-- style: preferencias de «Personalizar a Dark Six» (appearance.sixLook y appearance.sixOutfit).
+Six.looks={'dark','normal'}
+Six.outfits={'auto','jumper','raincoat'}
+
+function Six.new(live,same,log,style)
+ return setmetatable({live=live,same=same,log=log,assets={},style=style or {}},Six)
+end
+
+local function valid(list,value,default)
+ for _,v in ipairs(list) do if v==value then return value end end
+ return default
+end
+
+-- Lo elegido para P2 cuando va vestida de Six: aspecto (sombra o normal) y ropa.
+function Six:choice()
+ return valid(Six.looks,self.style.sixLook,'dark'),valid(Six.outfits,self.style.sixOutfit,'auto')
+end
+
+-- Pasa a la siguiente opción de la lista y la guarda en style.
+function Six:cycle(field)
+ local list=field=='sixLook' and Six.looks or Six.outfits
+ local current=field=='sixLook' and (self:choice()) or select(2,self:choice())
+ for i,v in ipairs(list) do
+  if v==current then self.style[field]=list[i%#list+1];return self.style[field] end
+ end
 end
 
 function Six:restore()
@@ -106,14 +129,19 @@ function Six:apply(pawn,shadowOnly)
   original=nil
  end
  local outfit,present=self:observeOutfit(pawn,self:storyPawn(pawn))
+ local chosenLook,chosenOutfit=self:choice()
+ if chosenOutfit~='auto' then outfit=chosenOutfit end
  local look=(shadowOnly or not present) and 'dark' or outfit
+ if look=='dark' and chosenLook=='normal' then look=outfit end
  -- Give a temporarily hidden or unloaded companion one polling interval to reappear.
- if original and look=='dark' and original.look~='dark' and not original.missing then
+ -- A change made in the menu applies straight away.
+ if original and look=='dark' and original.look~='dark' and not original.missing and original.chosen==chosenLook then
   original.missing=true
   return true
  end
  if original then
   original.missing=nil
+  original.chosen=chosenLook
   if original.look==look and original.outfit==outfit then
    if component.bVisible then component:SetVisibility(false,false) end
    self:syncVisibility()
@@ -132,7 +160,7 @@ function Six:apply(pawn,shadowOnly)
  end
  if original then
   self:setLook(original.actor.SkeletalMeshComponent,component,mesh,material,original.look=='dark')
-  original.look,original.outfit=look,outfit
+  original.look,original.outfit,original.chosen=look,outfit,chosenLook
   self:syncVisibility()
   self.log('Apariencia P2: '..(look=='dark' and 'dark/'..outfit or look))
   return true
@@ -142,7 +170,7 @@ function Six:apply(pawn,shadowOnly)
  local actor=pawn:GetWorld():SpawnActor(class,component:K2_GetComponentLocation(),component:K2_GetComponentRotation())
  assert(self.live(actor),'no se pudo crear la apariencia de Six')
  self.original={actor=actor,pawn=pawn,component=component,tick=component.VisibilityBasedAnimTickOption,
-  visible=component.bVisible,look=look,outfit=outfit}
+  visible=component.bVisible,look=look,outfit=outfit,chosen=chosenLook}
  actor:SetOwner(pawn)
  actor:SetActorEnableCollision(false)
  local visual=actor.SkeletalMeshComponent
@@ -177,7 +205,8 @@ end
 
 function Six:darkVisual(pawn)
  local appearance=self.original
- if appearance and appearance.look=='dark' and self.same(appearance.pawn,pawn)
+ -- Con aspecto normal sigue siendo la «Dark Six» de la historia del mod.
+ if appearance and appearance.look and self.same(appearance.pawn,pawn)
   and self.live(appearance.actor) and not appearance.actor.bHidden then
   return appearance.actor
  end

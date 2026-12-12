@@ -1247,6 +1247,8 @@ print('PASS: native checkpoint events unblock both lifecycle gates and preserve 
 dofile('tests/coop_ui.lua')
 dofile('tests/coop_call.lua')
 dofile('tests/six_appearance.lua')
+dofile('tests/mono_skin.lua')
+dofile('tests/p2_voice.lua')
 dofile('tests/six_control.lua')
 dofile('tests/six_cutaway.lua')
 dofile('tests/coop_deep_mud.lua')

@@ -26,11 +26,20 @@ Si ya tienes SplitScreenMod instalado, déjalo desactivado cuando uses The Secon
 
 - **Latido de separación** (`latido.wav`): "Heartbeat 01", efecto de sonido de **BRVHRTZ** en [Pixabay](https://pixabay.com/), bajo la [Licencia de contenido de Pixabay](https://pixabay.com/service/license-summary/). Convertido a mono y recortado para repetirse en bucle. Esta licencia no es MIT: el audio se incluye solo como parte del mod y no puede redistribuirse por separado.
 
+## Modelos de personajes
+
+Personajes de P2 en `Helios-WindowsNoEditor_TheSecondShadowChars.pak`. Se reexportaron sobre el esqueleto de Mono, con materiales nuevos, y se cocinaron para Unreal 4.24.
+
+- **The Runaway Kid**: "[Runaway kid](https://skfb.ly/oEAS6)" de **Gavin Bou - Official**, bajo [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- **Low**: "[Little Nightmares 3 - Low](https://skfb.ly/pBDWB)" de **Drawn out Rips**, bajo [CC BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/). Uso no comercial: el mod es gratuito.
+
+Los personajes pertenecen a Little Nightmares y Little Nightmares III (Tarsier Studios, Supermassive Games y Bandai Namco Entertainment). Estas licencias cubren el trabajo de quien publicó cada modelo, no los derechos sobre los personajes.
+
 ## Juego original
 
 **Little Nightmares II**, desarrollado por **Tarsier Studios** y publicado por **Bandai Namco Entertainment**. Los personajes, nombres, marcas y recursos del juego pertenecen a sus respectivos titulares. [Página oficial del juego](https://en.bandainamcoent.eu/little-nightmares/little-nightmares-ii).
 
-The Second Shadow es un proyecto de fans no oficial, sin afiliación ni respaldo de sus titulares. No incluye el juego ni sus recursos.
+The Second Shadow es un proyecto de fans no oficial, sin afiliación ni respaldo de sus titulares. No incluye el juego ni sus recursos; los únicos modelos de personajes que trae son los de la sección anterior.
 
 ## Alcance de la licencia
 

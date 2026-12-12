@@ -1,0 +1,27 @@
+{
+  "_nota": "Los personajes usan el esqueleto de Mono (SKEL_Player). Unreal lo crea primero con las mallas de relleno SKM_Orden_0..4, en ese orden, para que los huesos queden en el orden del juego. El esqueleto no va en el pak: el juego usa el suyo.",
+  "esqueleto": "/Game/Characters/Player/SKEL_Player",
+  "mallas_esqueleto": ["SKM_Orden_0.fbx", "SKM_Orden_1.fbx", "SKM_Orden_2.fbx", "SKM_Orden_3.fbx", "SKM_Orden_4.fbx"],
+  "destino": "/Game/Mods/TheSecondShadow/Personajes",
+  "personajes": [
+    {
+      "malla": "SKM_RunawayKid",
+      "fbx": "runaway-kid/SKM_RunawayKid.fbx",
+      "materiales": {
+        "MAT_Player_DLC_Body": {"nombre": "M_RunawayKid_Body", "color": "runaway-kid/texturas/5DEA738F-1D40-40A3-BAAC-D13D916DD46A.jpeg", "textura": "T_RunawayKid_Body_D"},
+        "MAT_Player_DLC_Clothes": {"nombre": "M_RunawayKid_Clothes", "color": "runaway-kid/texturas/TEX_DLCPlayer_Clothes_D.png", "textura": "T_RunawayKid_Clothes_D"},
+        "MAT_Player_DLC_Hair": {"nombre": "M_RunawayKid_Hair", "color": "runaway-kid/texturas/TEX_DLCPlayer_Hair_D.png", "textura": "T_RunawayKid_Hair_D", "mascara": true, "dos_caras": true}
+      }
+    },
+    {
+      "malla": "SKM_Low",
+      "fbx": "low/SKM_Low.fbx",
+      "materiales": {
+        "OutfitMat": {"nombre": "M_Low_Outfit", "color": "low/texturas/T_Low_Outfit_BC.png", "normal": "low/texturas/T_Low_Outfit_N.png"},
+        "CapeMat": {"nombre": "M_Low_Cape", "color": "low/texturas/T_Low_Cape_BC.png", "normal": "low/texturas/T_Low_Cape_N.png", "dos_caras": true},
+        "SkinMat": {"nombre": "M_Low_Skin", "color": "low/texturas/T_Low_skin_BC.png", "normal": "low/texturas/T_Low_skin_N.png"},
+        "HairMat": {"nombre": "M_Low_Hair", "color": "low/texturas/T_Low_Hair_BC.png", "normal": "low/texturas/T_Low_Hair_N.png", "dos_caras": true}
+      }
+    }
+  ]
+}

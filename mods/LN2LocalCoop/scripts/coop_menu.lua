@@ -13,7 +13,7 @@ local cameraModes={'Compartida estable','Encuadre compartido','Dividida horizont
 local numberKeys={'One','Two','Three','Four','Five','Six','Seven','Eight','Nine'}
 M.numberKeys=numberKeys
 -- Páginas que se recorren con arriba / abajo y se confirman con Enter o A.
-M.cursorPages={home=true,play=true,camera=true,extras=true,gamepad=true,separation=true,compat=true}
+M.cursorPages={home=true,play=true,camera=true,extras=true,gamepad=true,separation=true,compat=true,sixStyle=true}
 -- Página a la que se vuelve con Atrás; las que no salen aquí vuelven a la principal.
 local parents={online='play',compat='extras'}
 function M.parentPage(page) return parents[page] or 'home' end
@@ -64,6 +64,19 @@ function M.rows(state)
    {action='Five',label='Jugar como Six',value=yes(state.playAsSix),disabled=state.sixLocked,note=sixNote},
    {action='Six',label='Idioma',value=state.language=='en' and 'English' or 'Español'},
   }
+ elseif page=='sixStyle' then
+  -- Personalizar a Dark Six: P2 vestida de Six cuando la Six de la historia no está.
+  local style=state.appearance or {}
+  local looks={dark='Sombra',normal='Normal'}
+  local outfits={auto='Según el capítulo',jumper='Ropa inicial',raincoat='Impermeable amarillo'}
+  local look=looks[style.sixLook] and style.sixLook or 'dark'
+  local outfit=outfits[style.sixOutfit] and style.sixOutfit or 'auto'
+  return {
+   {action='One',label='Aspecto',value=tr(looks[look]),
+    note=look=='dark' and 'La Six de sombra, con el efecto de holograma.' or 'Six sin efecto de sombra, como la de la historia.'},
+   {action='Two',label='Ropa',value=tr(outfits[outfit]),
+    note=outfit=='auto' and 'La misma ropa que lleva Six en ese punto de la historia.' or 'Siempre esta ropa. La Six de la historia conserva la suya.'},
+  }
  elseif page=='compat' then
   -- Eventos de P2 viene encendido. Apagarlo es una salida para cuando un evento se atasca.
   return {
@@ -110,7 +123,7 @@ function M.rows(state)
  return {
   {action='One',label='Modalidad de juego',note=state.status},
   {action='Two',label='Cámara',value=tr(state.cameraOriginal and 'Encuadre original' or cameraModes[state.cameraMode or 1]),note=state.status},
-  {action='Three',label=state.playAsSix and 'Sombrero del jugador 2 (solo Mono)' or 'Sombrero del jugador 2',disabled=state.playAsSix,note=state.status},
+  {action='Three',label=state.playAsSix and 'Personalizar a Dark Six' or 'Sombrero del jugador 2',note=state.status},
   {action='Four',label='Extras',note=state.status},
   {action='Five',label='Controles del jugador 2',value=tr(p2Pad and 'Mando' or 'Teclado'),note=state.status},
   {action='Six',label='Opciones de teletransporte',note=state.status},
@@ -122,7 +135,7 @@ function M.rows(state)
 end
 
 local titles={home='Multijugador',play='Modalidad de juego',camera='Modos de cámara',extras='Extras',
- hats='Sombrero del jugador 2',gamepad='Asignar mando',separation='Distancia entre jugadores',teleport='Teletransporte',controls='Controles del jugador 2',online='En línea',compat='Compatibilidad'}
+ hats='Sombrero del jugador 2',gamepad='Asignar mando',separation='Distancia entre jugadores',teleport='Teletransporte',controls='Controles del jugador 2',online='En línea',compat='Compatibilidad',sixStyle='Personalizar a Dark Six'}
 
 -- Estilo de los menús de Little Nightmares II: fondo oscurecido, título centrado y
 -- subrayado, opciones centradas (la elegida en blanco, el resto atenuadas) y las
