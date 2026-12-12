@@ -56,34 +56,40 @@ static int read_gamepad(lua_State *L){
 }
 /* Readable memory check. VirtualQuery is a system call, and the player
  * lookup hook checks frames and pawns thousands of times a second in busy
- * rooms (School desks: heavy stutter with P2 events on). The game thread
- * keeps the last committed regions it saw for a short time; memory the
- * running scripts point at does not leave a committed region that fast.
- * Other threads always ask Windows. */
-enum { readable_regions=8, readable_ttl_ms=100 };
+ * rooms (School: heavy stutter with P2 events on). On the game thread:
+ * - the script frames and their locals live on the thread's own stack, above
+ *   the caller's frame and below the stack base: that range is always
+ *   committed, so it needs no system call;
+ * - other addresses reuse the committed region seen for their 64 KB block a
+ *   short time ago. With only eight shared entries the School's many objects
+ *   evicted each other and almost every check asked Windows again.
+ * Memory the running scripts point at does not leave a committed region that
+ * fast. Other threads always ask Windows. */
+enum { readable_slots=1024, readable_block_shift=16, readable_ttl_ms=100 };
 typedef struct { uintptr_t base,end; DWORD tick; } ReadableRegion;
-static ReadableRegion readable_cache[readable_regions];
-static unsigned int readable_next,readable_queries;
+static ReadableRegion readable_cache[readable_slots];
+static unsigned int readable_queries;
+static uintptr_t readable_stack_base(void){
+ return (uintptr_t)((NT_TIB*)NtCurrentTeb())->StackBase;
+}
 static int readable(uintptr_t p,size_t size){
  if(p<=0x10000 || p+size<p)return 0;
  int cached=game_thread && GetCurrentThreadId()==game_thread;
  DWORD now=0;
+ ReadableRegion *slot=NULL;
  if(cached){
+  uintptr_t here=(uintptr_t)&now,top=readable_stack_base();
+  if(p>=here && top && p+size<=top)return 1;
   now=GetTickCount();
-  for(int i=0;i<readable_regions;i++){
-   const ReadableRegion *r=&readable_cache[i];
-   if(r->end && p>=r->base && p+size<=r->end && now-r->tick<readable_ttl_ms)return 1;
-  }
+  slot=&readable_cache[(p>>readable_block_shift)%readable_slots];
+  if(slot->end && p>=slot->base && p+size<=slot->end && now-slot->tick<readable_ttl_ms)return 1;
  }
  MEMORY_BASIC_INFORMATION m;
  readable_queries++;
  if(!VirtualQuery((void*)p,&m,sizeof(m)) || m.State!=MEM_COMMIT || (m.Protect&(PAGE_NOACCESS|PAGE_GUARD)))return 0;
  uintptr_t base=(uintptr_t)m.BaseAddress,end=base+m.RegionSize;
  if(p+size>end)return 0;
- if(cached){
-  ReadableRegion *r=&readable_cache[readable_next++%readable_regions];
-  r->base=base;r->end=end;r->tick=now;
- }
+ if(slot){slot->base=base;slot->end=end;slot->tick=now;}
  return 1;
 }
 static void readable_forget(void){memset(readable_cache,0,sizeof(readable_cache));}
@@ -110,7 +116,9 @@ static int checked(lua_State *L){
   return luaerr(L,"P2 native input is not linked to its own chalkboard");
  return 1;
 }
-static int readable_stats(lua_State *L){pushint(L,readable_queries);readable_queries=0;return 1;}
+static unsigned int lookup_calls;
+/* Windows memory checks and player lookups since the last call. */
+static int readable_stats(lua_State *L){pushint(L,readable_queries);pushint(L,lookup_calls);readable_queries=lookup_calls=0;return 2;}
 static int bind_owner(lua_State *L){
  int valid=0;
  uintptr_t values[5];
@@ -622,6 +630,7 @@ static void interaction_player(void *context,void *stack,void *result){
  unsigned char *code=*(unsigned char**)(frame+0x20);
  ((BlueprintNative)(game+0xbe9e00))(context,stack,result);
  if(GetCurrentThreadId()!=game_thread)return;
+ lookup_calls++;
  uintptr_t original=*(uintptr_t*)result;
  if(route_enabled || subject_enabled)return_slot_note(frame,(uintptr_t)result);
  int kept=route_player(frame,code,result);

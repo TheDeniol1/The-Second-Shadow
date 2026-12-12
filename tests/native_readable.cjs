@@ -26,6 +26,9 @@ static size_t VirtualQuery(const void *p,MEMORY_BASIC_INFORMATION *m,size_t n){
  return n;
 }
 static DWORD game_thread;
+typedef struct { void *ExceptionList,*StackBase,*StackLimit; } NT_TIB;
+static NT_TIB fake_tib;
+static void *NtCurrentTeb(void){return &fake_tib;}
 ${source.slice(start,end)}
 int main(void){
  assert(!readable(0x10,8) && calls==0);
@@ -42,6 +45,22 @@ int main(void){
  assert(readable(0x100010,8) && calls==7);          /* other threads never use the cache */
  thread=7;readable_forget();
  assert(readable(0x100010,8) && calls==8);          /* a new binding forgets regions */
+ /* Many regions at once (the School): each block keeps its own entry. */
+ region_base=0x10000000;region_size=0x1000000;
+ for(int i=0;i<64;i++)readable(region_base+(uintptr_t)i*0x10000+8,8);
+ DWORD before=calls;
+ for(int round=0;round<4;round++)
+  for(int i=0;i<64;i++)assert(readable(region_base+(uintptr_t)i*0x10000+8,8));
+ assert(calls==before);                             /* no thrashing between 64 regions */
+ /* The game thread's own stack, above the caller: no system call. */
+ char frame[64];
+ fake_tib.StackBase=frame+sizeof(frame);
+ before=calls;
+ assert(readable((uintptr_t)frame,32) && calls==before);
+ assert(!readable((uintptr_t)frame+32,64) || calls==before+1);   /* past the base: asks Windows */
+ thread=9;before=calls;
+ readable((uintptr_t)frame,32);
+ assert(calls==before+1);                           /* other threads always ask */
  return 0;
 }`;
 const base=path.join(os.tmpdir(),'ln2-readable-'+process.pid);
@@ -51,7 +70,7 @@ try{
  fs.writeFileSync(base+'.c',harness);
  cp.execFileSync(compiler,['-o',exe,base+'.c'],{stdio:'inherit'});
  cp.execFileSync(exe,[],{stdio:'inherit'});
- console.log('PASS: native readable() reuses recent regions on the game thread only, expires them and refuses ranges past a region.');
+ console.log('PASS: native readable() reuses recent regions per block on the game thread only, trusts its own stack, expires entries and refuses ranges past a region.');
 }finally{
  for(const file of [base+'.c',exe])if(fs.existsSync(file))fs.unlinkSync(file);
 }

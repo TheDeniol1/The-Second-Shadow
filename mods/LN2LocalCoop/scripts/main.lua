@@ -1314,7 +1314,12 @@ do
 end
 local hideWatchAt,hideWatchLine
 local requestCountdown=0
-LoopInGameThreadWithDelay(16,safe(function()
+-- TEMPORAL: medición de los tirones de la Escuela (ver perf_probe.lua).
+local perfProbe=require('perf_probe').install({log=log,
+ playing=function()local pc=p1();return pc and spawnNative:playingGame(pc) or false end,
+ counts=function()return native:perfCounts()end,
+ events=function()return events.enabled==true end})
+LoopInGameThreadWithDelay(16,safe(perfProbe:wrap(function()
  if devZones then
   local ok,err=pcall(devZones.tick,devZones)
   if not ok and devZones.tickError~=err then log('Zonas de prueba: '..tostring(err)) end
@@ -1867,5 +1872,5 @@ LoopInGameThreadWithDelay(16,safe(function()
  if input.grab then trial.grabFrames=trial.grabFrames+1 end
  status(rescuing and 'Ayuda de la mano: pulsa F1 / F2 o LB para retirarla' or (waitingForBoarding and 'P2: acércate a la balsa')
   or (native.api and 'Cooperativo activado' or 'Jugador 2 activo; algunas acciones no están disponibles'))
-end))
+end)))
 log(Menu.name..' · '..Menu.version..' | Multijugador en el menú del juego'..(devF6 and ' (F6 de pruebas activo)' or '')..' | F7 activar cooperativo')

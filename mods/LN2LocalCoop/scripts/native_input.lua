@@ -259,6 +259,13 @@ function M:readableQueries()
  local ok,count=pcall(self.api.readable_queries)
  return ok and count or nil
 end
+-- TEMPORAL (perf_probe): comprobaciones de memoria y consultas de jugador desde la última vez.
+function M:perfCounts()
+ if not (self.api and self.api.readable_queries) then return nil end
+ local ok,queries,lookups=pcall(self.api.readable_queries)
+ if not ok then return nil end
+ return queries,lookups
+end
 function M:weaponHitRoutes()
  if self.api and self.api.route_hit_reads then return self.api.route_hit_reads() end
 end
