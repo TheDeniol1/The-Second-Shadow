@@ -5,6 +5,7 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 | Dónde | Qué pasa | Estado |
 | --- | --- | --- |
 | Escuela | Los elevadores no esperan a que suba el otro jugador. | Se deja así por ahora |
+| Escuela | En la llave sobre el mueble, si P2 sigue agarrado al mueble cuando se cae, P2 acaba en un sitio desconocido. Se sale con el teletransporte o esperando a que vuelva solo junto a P1 (unos 8 s). | Leve, pendiente |
 | Escuela | El objeto que se balancea en las escaleras no está adaptado para P2. | Pendiente |
 | Trampa de la jaula | La trampa puede asignarse al jugador equivocado al cruzar la cuerda después de cargar la zona. | Corrección incluida, falta comprobarla en partida |
 | Puntos de control | Si el mod no encuentra la animación de despertar, P2 aparece de pie junto a P1 en lugar de sentado. | Pendiente de localizar dónde ocurre |
