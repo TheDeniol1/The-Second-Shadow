@@ -6,7 +6,7 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 | --- | --- | --- |
 | Escuela | Los elevadores no esperan a que suba el otro jugador. En el que se desbloquea con la llave de encima del mueble, P1 subió y dejó atrás a P2. | Urgencia alta |
 | Escuela | En la llave sobre el mueble, si P2 sigue agarrado al mueble cuando se cae, P2 acaba en un sitio desconocido. Se sale con el teletransporte o esperando a que vuelva solo junto a P1 (unos 8 s). | Leve, pendiente |
-| Escuela | El televisor colgado que se balancea en la escalera abandonada no reacciona a P2. Lo tiene que empujar P1. | Con Mono P2: corrección incluida, falta comprobarla en partida. Con Six: pendiente |
+| Jugar como Six | El televisor colgado que se balancea en la escalera abandonada de la Escuela no reacciona a Six. Lo tiene que empujar P1. Con Mono P2 ya funciona. | Pendiente |
 | Trampa de la jaula | La trampa puede asignarse al jugador equivocado al cruzar la cuerda después de cargar la zona. | Corrección incluida, falta comprobarla en partida |
 | Puntos de control | Si el mod no encuentra la animación de despertar, P2 aparece de pie junto a P1 en lugar de sentado. | Pendiente de localizar dónde ocurre |
 | Pantalla dividida | Algunos cruces entre planos o recargas con los jugadores en tramos distintos no están revisados. | En pruebas |
