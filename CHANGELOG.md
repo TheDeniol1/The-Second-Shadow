@@ -42,6 +42,9 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 - La observación de consultas de jugador («Sujeto»), que solo sirve para investigar eventos nuevos, ya no está siempre encendida. Revisaba cada consulta del juego y coincidía con los tirones de la Escuela. Se activa a mano con `diag.subject=1` en `preferences.ini`.
 - **Eventos de P2 sin tirones.** Para saber a qué jugador pregunta el juego, el adaptador nativo comprobaba con Windows miles de veces por segundo que cada dirección de memoria se podía leer. Ahora recuerda durante 0,1 segundos las zonas ya comprobadas. El registro de la regla de fotogramas dice cuántas comprobaciones hizo.
+- **Escuela sin tirones (segunda parte).** Con Eventos de P2 la Escuela seguía dando tirones casi en todo el capítulo. Medido en partida: las reglas de los abusones buscaban cada 2 segundos 42 objetos por su ruta fija (casi todos inexistentes) y cada búsqueda congelaba el juego unos 280 ms. Ahora buscan por clase, que tarda menos de 1 ms. Con eso la Escuela va a 140 fps sin tirones.
+- La lista de escenas del registro de cinemáticas comparaba el mundo como objeto, que nunca era igual, y recorría todos los objetos del juego 4 veces por segundo en lugar de cada 2 segundos. Ahora compara su dirección.
+- El adaptador nativo ya no pide a Windows comprobar la memoria de la pila del juego, y recuerda las zonas comprobadas por bloque (1024 entradas en lugar de 8, que en la Escuela se pisaban entre sí). Las comprobaciones bajan a unas 60 por segundo.
 - El adaptador nativo se compila ahora con MinGW (instrucciones en `tools/native-build/README.md`).
 
 ## Puntos de control

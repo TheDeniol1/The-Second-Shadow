@@ -42,7 +42,7 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 | Tramo | Six | Dos Monos | Cámara | Controles | Notas |
 | --- | --- | --- | --- | --- | --- |
 | Llegada y primeros pasillos | — | — | — | — | |
-| Cabeza de abusón para cada jugador | — | — | — | — | Probado en la 0.9.0 |
+| Cabeza de abusón para cada jugador | ⚠️ | — | — | — | Al recogerla no se duplica para P2; tras volver a un punto de control P2 sí la tiene. En Pendientes, urgencia media |
 | Pasillos estrechos que rompen la cabeza | — | — | — | — | |
 | Aulas y escaleras con el objeto que se balancea | — | — | — | — | Pendiente de adaptar a P2 |
 | Abusones: empujones y combate con armas | — | — | — | — | Corrección del empujón sin comprobar |
