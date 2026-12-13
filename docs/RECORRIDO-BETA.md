@@ -46,7 +46,7 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 | Pasillos estrechos que rompen la cabeza | — | — | — | — | |
 | Aulas y escaleras con el objeto que se balancea | — | — | — | — | Pendiente de adaptar a P2 |
 | Abusones: empujones y combate con armas | ✅ | — | — | — | El empujón a P2 ya no tumba a P1 |
-| Elevadores | ⚠️ | — | — | — | No esperan al otro jugador; se deja así por ahora (en Pendientes) |
+| Elevadores | ⚠️ | — | — | — | No esperan al otro jugador: el de la llave del mueble dejó atrás a P2. En Pendientes, urgencia alta |
 | La profesora: aula y persecución | ✅ | — | — | — | Reacciona bien a los dos jugadores |
 | Rescate de Six y salida del capítulo | — | — | — | — | |
 
