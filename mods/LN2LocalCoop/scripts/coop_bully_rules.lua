@@ -5,56 +5,32 @@
 --   P1, squeezes through it, so P2's pass breaks P2's head and not P1's.
 local Rules={};Rules.__index=Rules
 local school='/Game/Levels/School/PLVL_School.'
-local sublevels={'/Game/Levels/School/SubLevels/LVL_2_280_Cafeteria.LVL_2_280_Cafeteria:PersistentLevel.',
- '/Game/Levels/School/SubLevels/LVL_2_285_SchoolHallway.LVL_2_285_SchoolHallway:PersistentLevel.'}
 local pushRadius=400
 local gapRadius=900
 local gapGrace=4
 local scanEvery=2
--- FindAllOf recorre todos los objetos del juego y congela un fotograma; con
--- Eventos de P2 corría cada 2 segundos en toda la Escuela. Ahora cada 2
--- segundos solo se miran las rutas conocidas, y la búsqueda completa va cada 30.
-local fullScanEvery=30
-
-local function paths(names)
- local list={}
- for _,level in ipairs(sublevels) do
-  for _,name in ipairs(names) do list[#list+1]=level..name end
- end
- return list
-end
-local pushNames={'BP_BullyPushBehaviour'}
-for i=1,20 do pushNames[#pushNames+1]='BP_BullyPushBehaviour'..i end
-local gapNames={'BP_SqueezeGap_PlayerLosesBullyHead'}
-for i=1,6 do gapNames[#gapNames+1]='BP_SqueezeGap_PlayerLosesBullyHead_'..i end
-local pushPaths,gapPaths=paths(pushNames),paths(gapNames)
+-- Medido en la Escuela: FindAllOf de una clase tarda 0-1 ms, pero buscar con
+-- StaticFindObject las 42 rutas fijas de los comportamientos (casi todas sin
+-- objeto) tardaba unos 280 ms cada 2 segundos: el tirón de toda la Escuela con
+-- Eventos de P2. Ahora solo se usa FindAllOf.
 
 function Rules.new(api)
  return setmetatable({api=api,errors={},routed={},gaps={},bullyProperty={}},Rules)
 end
 
-function Rules:find(class,known,first,full,extra)
+function Rules:find(class,first,extra)
  local api=self.api
  local found,seen={},{}
- local list={}
- if full then
-  local started=os.clock()
-  local ok,all=pcall(FindAllOf,class)
-  list=ok and all or {}
-  local took=(os.clock()-started)*1000
-  self.scanLogs=(self.scanLogs or 0)+1
-  if self.scanLogs<=3 then
-   self.api.log(string.format('Abusones: búsqueda completa de %s tardó %.1f ms',class,took))
-  end
+ local started=os.clock()
+ local ok,all=pcall(FindAllOf,class)
+ local list=ok and all or {}
+ local took=(os.clock()-started)*1000
+ self.scanLogs=(self.scanLogs or 0)+1
+ if self.scanLogs<=3 then
+  self.api.log(string.format('Abusones: búsqueda completa de %s tardó %.1f ms',class,took))
  end
  for _,actor in ipairs(extra or {}) do list[#list+1]=actor end
  for _,actor in ipairs(list) do
-  if api.live(actor) and not seen[actor:GetAddress()] and (api.world(actor,first) or self:inWorld(actor,first)) then
-   found[#found+1]=actor;seen[actor:GetAddress()]=true
-  end
- end
- for _,path in ipairs(known) do
-  local actor=StaticFindObject(path)
   if api.live(actor) and not seen[actor:GetAddress()] and (api.world(actor,first) or self:inWorld(actor,first)) then
    found[#found+1]=actor;seen[actor:GetAddress()]=true
   end
@@ -129,9 +105,7 @@ end
 function Rules:pushes(first,second,now)
  if not self.pushScan or now<self.pushScan or now-self.pushScan>=scanEvery then
   self.pushScan=now
-  local full=not self.pushFull or now<self.pushFull or now-self.pushFull>=fullScanEvery
-  if full then self.pushFull=now end
-  self.behaviours=self:find('BP_BullyPushBehaviour_C',pushPaths,first,full,self.behaviours)
+  self.behaviours=self:find('BP_BullyPushBehaviour_C',first,self.behaviours)
  end
  local p1,p2=first:K2_GetActorLocation(),second:K2_GetActorLocation()
  for _,behaviour in ipairs(self.behaviours or {}) do
@@ -151,7 +125,7 @@ function Rules:gap(first,second,now)
   if not self.gapUntil then
    local p2=second:K2_GetActorLocation()
    self.gapActors={}
-   for _,gap in ipairs(self:find('BP_SqueezeGap_PlayerLosesBullyHead_C',gapPaths,first,true)) do
+   for _,gap in ipairs(self:find('BP_SqueezeGap_PlayerLosesBullyHead_C',first)) do
     if distance(gap:K2_GetActorLocation(),p2)<=gapRadius then self.gapActors[#self.gapActors+1]=gap end
    end
   end
@@ -170,7 +144,7 @@ function Rules:clear()
  local api=self.api
  for address in pairs(self.routed) do pcall(api.native.routeActor,api.native,address,false) end
  self.routed={}
- self.gapUntil,self.gapActors,self.behaviours,self.pushScan,self.pushFull=nil,nil,nil,nil,nil
+ self.gapUntil,self.gapActors,self.behaviours,self.pushScan=nil,nil,nil,nil
 end
 
 function Rules:reset()

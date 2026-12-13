@@ -1315,6 +1315,9 @@ end
 local hideWatchAt,hideWatchLine
 local requestCountdown=0
 LoopInGameThreadWithDelay(16,safe(function()
+ -- El aviso de Six se borra aunque este tick no llegue a la cuenta atrás
+ -- (pausa, escena, recarga): antes podía quedarse en pantalla.
+ if state.separationCountdown=='sixfall:0' and os.clock()>=sixFallUntil then state.separationCountdown=nil end
  if devZones then
   local ok,err=pcall(devZones.tick,devZones)
   if not ok and devZones.tickError~=err then log('Zonas de prueba: '..tostring(err)) end
@@ -1747,7 +1750,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  state.separationCountdown=view and separation.notice and separation:remaining()
   and (dangerous and 'restart' or 'regroup')..':'..separation:remaining() or nil
  -- Mismo aviso centrado que la cuenta atrás de Distancia entre jugadores.
- if not state.separationCountdown and now<sixFallUntil then state.separationCountdown='sixfall:0' end
+ if not state.separationCountdown and os.clock()<sixFallUntil then state.separationCountdown='sixfall:0' end
  local amount=view and dangerous and separation.amount or 0
  local distorted=separationFX:visual(pc,amount,now)
  local fallback=not distorted and view or nil
@@ -1846,7 +1849,8 @@ LoopInGameThreadWithDelay(16,safe(function()
   if sixControl:fell(now) then
    local back=teleport:regroup(state.tp.effects)
    sixControl:landed(back,now)
-   if back then sixFallUntil=now+4 end
+   -- Reloj del sistema: el tiempo del juego vuelve a 0 al cargar un punto de control.
+   if back then sixFallUntil=os.clock()+4 end
   end
   status(rescuing and 'Ayuda de la mano: pulsa F1 / F2 o LB para retirarla' or
    (sixControl.ai and 'Cooperativo activado' or 'Secuencia del juego'))

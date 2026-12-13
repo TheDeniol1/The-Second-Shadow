@@ -107,21 +107,21 @@ api.live=strict
 check(routes[52]==true and logged('se usa la posicion del comportamiento') and not logged('Reglas de abusones'),'bully rules: behaviour without a bully reference uses its own position')
 rules:reset()
 
--- The full search walks every object, so it runs at most every 30 seconds;
--- in between, the behaviours already found are kept.
+-- FindAllOf costs about 1 ms; the fixed paths looked up with StaticFindObject
+-- cost about 280 ms. The search runs every 2 seconds and never looks up paths.
 do
- local searches=0
- local saved=FindAllOf
+ local searches,lookups=0,0
+ local saved,savedStatic=FindAllOf,StaticFindObject
  FindAllOf=function(class)if class=='BP_BullyPushBehaviour_C' then searches=searches+1 end;return listed[class] end
+ StaticFindObject=function()lookups=lookups+1;return nil end
  listed.BP_BullyPushBehaviour_C={behaviour}
  rules=Rules.new(api)
- for t=0,29,0.5 do rules:update(first,second,school,t,true) end
- check(searches==1 and routes[50]==true,'bully rules: one full search in 30 seconds, found behaviour kept')
- rules:update(first,second,school,30,true)
- check(searches==2,'bully rules: the full search repeats after 30 seconds')
+ for t=0,29.5,0.5 do rules:update(first,second,school,t,true) end
+ check(searches==15 and routes[50]==true,'bully rules: one search every 2 seconds, found behaviour kept')
+ check(lookups==0,'bully rules: no fixed path lookups')
  check(logged('Abusones: búsqueda completa de BP_BullyPushBehaviour_C'),'bully rules: the search time is logged')
  rules:reset()
- FindAllOf=saved
+ FindAllOf,StaticFindObject=saved,savedStatic
 end
 
 FindAllOf=function()error('broken')end

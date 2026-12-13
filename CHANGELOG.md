@@ -22,6 +22,7 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 - Six ya no se queda mirando hacia abajo a un lado: al tomar P2 el control se suelta el punto al que miraba la IA (su Lookinator), que antes se quedaba fijo.
 - Corregido un error del diagnóstico de agarres que aparecía en el registro al abrir el juego.
 - **Six vuelve si cae al vacío.** Six no puede morir y, mientras P2 la controla, el gestor del juego que la devuelve está apagado. Ahora, si cae 5 m o más y queda 3 m por debajo de P1 durante 1 segundo (cayendo o ya en el suelo), o se queda parada a más de 30 m por debajo durante 3 segundos, vuelve junto a P1 y se ve el aviso «Este no es su final».
+- El aviso «Este no es su final» a veces se quedaba en pantalla: se medía con el reloj del juego, que vuelve a 0 al cargar un punto de control, y solo se borraba si el mod llegaba a la cuenta atrás en ese momento. Ahora usa el reloj del sistema y se borra a los 4 segundos pase lo que pase.
 - **Salto mantenido.** Si P2 mantenía pulsado saltar con Six, la animación del salto se quedaba atascada hasta volver a pulsar. Ahora el salto se suelta solo a los 0,25 s y no se repite hasta que P2 suelte el botón.
 
 - **Paredes de la cabaña del Cazador.** Al salir del sótano con Six, las paredes y el techo tapaban la cámara. El volumen del juego que las oculta (`BP_SublevelHidingVolume`) las volvía a mostrar cuando «salía» el Mono invisible de P2, que no tiene colisión, aunque P1 siguiera dentro. Ahora, jugando como Six, si P1 está dentro y las paredes se ven, el mod le pide al volumen que las oculte otra vez.
@@ -38,10 +39,17 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 - Las armas duplicadas vuelven a aparecer al empezar una partida nueva sin cerrar el juego. El mod recordaba las armas de la partida anterior por su dirección de memoria, y el juego puede reutilizarla para otra arma: la nueva se daba por gastada o por copia. Ahora se olvida todo al cambiar de mundo y solo cuenta el mismo objeto.
 
+## Escuela
+
+- **Televisor que se balancea (escalera abandonada).** Con Mono P2, el balanceo solo reaccionaba a P1: el televisor no pregunta por el jugador, lo hace el script del nivel (el empujón del balanceo y los volúmenes de los pies). Mientras P2 cuelga del televisor y P1 no, ese script le responde a P2. Con Jugar como Six sigue pendiente.
+
 ## Rendimiento
 
 - La observación de consultas de jugador («Sujeto»), que solo sirve para investigar eventos nuevos, ya no está siempre encendida. Revisaba cada consulta del juego y coincidía con los tirones de la Escuela. Se activa a mano con `diag.subject=1` en `preferences.ini`.
 - **Eventos de P2 sin tirones.** Para saber a qué jugador pregunta el juego, el adaptador nativo comprobaba con Windows miles de veces por segundo que cada dirección de memoria se podía leer. Ahora recuerda durante 0,1 segundos las zonas ya comprobadas. El registro de la regla de fotogramas dice cuántas comprobaciones hizo.
+- **Escuela sin tirones (segunda parte).** Con Eventos de P2 la Escuela seguía dando tirones casi en todo el capítulo. Medido en partida: las reglas de los abusones buscaban cada 2 segundos 42 objetos por su ruta fija (casi todos inexistentes) y cada búsqueda congelaba el juego unos 280 ms. Ahora buscan por clase, que tarda menos de 1 ms. Con eso la Escuela va a 140 fps sin tirones.
+- La lista de escenas del registro de cinemáticas comparaba el mundo como objeto, que nunca era igual, y recorría todos los objetos del juego 4 veces por segundo en lugar de cada 2 segundos. Ahora compara su dirección.
+- El adaptador nativo ya no pide a Windows comprobar la memoria de la pila del juego, y recuerda las zonas comprobadas por bloque (1024 entradas en lugar de 8, que en la Escuela se pisaban entre sí). Las comprobaciones bajan a unas 60 por segundo.
 - El adaptador nativo se compila ahora con MinGW (instrucciones en `tools/native-build/README.md`).
 
 ## Puntos de control

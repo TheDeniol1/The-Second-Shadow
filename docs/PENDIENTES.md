@@ -4,8 +4,10 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 
 | Dónde | Qué pasa | Estado |
 | --- | --- | --- |
-| Escuela | El empujón de un abusón tumba también a P1 aunque el abusón empuje a P2. | Corrección incluida, falta comprobarla en partida |
-| Escuela | El objeto que se balancea en las escaleras no está adaptado para P2. | Pendiente |
+| Escuela | Los elevadores no esperan a que suba el otro jugador. En el que se desbloquea con la llave de encima del mueble, P1 subió y dejó atrás a P2. | Urgencia alta |
+| Escuela | En la llave sobre el mueble, si P2 sigue agarrado al mueble cuando se cae, P2 acaba en un sitio desconocido. Se sale con el teletransporte o esperando a que vuelva solo junto a P1 (unos 8 s). | Leve, pendiente |
+| Jugar como Six | En el callejón del final de la Escuela (600 BackAlleyWallClimb), la trampilla cooperativa (`PP_PullOpenVentCo-op2`) tiene un asa para cada uno. Si Six agarra la misma asa que P1 (`GrabHelper_Handle_L`), al abrirse Six se queda sin saltar ni agacharse (sí se mueve y agarra): el asa solo libera a P1 y a Six no se le quita la restricción de tirar. Se sale volviendo al punto de control. Idea: quitar esa restricción a Six al terminar el agarre o la escena (falta un F8 en ese estado para ver su nombre). | **Grave** |
+| Jugar como Six | El televisor colgado que se balancea en la escalera abandonada de la Escuela no reacciona a Six. Lo tiene que empujar P1. Con Mono P2 ya funciona. | Pendiente |
 | Trampa de la jaula | La trampa puede asignarse al jugador equivocado al cruzar la cuerda después de cargar la zona. | Corrección incluida, falta comprobarla en partida |
 | Puntos de control | Si el mod no encuentra la animación de despertar, P2 aparece de pie junto a P1 en lugar de sentado. | Pendiente de localizar dónde ocurre |
 | Pantalla dividida | Algunos cruces entre planos o recargas con los jugadores en tramos distintos no están revisados. | En pruebas |
@@ -14,7 +16,7 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 | Jugar como Six | Six no se agacha salvo cuando Mono le da la mano (y entonces la ve el Cazador). | Reportado de nuevo en la 0.9; la Beta 1 registra el motivo, en investigación |
 | Jugar como Six | Algunas escaleras y superficies para trepar no funcionan con Six. | Ayuda automática incluida (la IA de Six la lleva hasta P1); falta comprobarla y hacer la lista por capítulo |
 | Jugar como Six | Six se queda mirando hacia abajo a un lado cuando P2 la controla. | Corrección incluida, falta comprobarla en partida |
-| Escuela | El rendimiento baja mucho en la zona de los pupitres apilados cuando P2 juega como Mono. | Causa confirmada (Eventos de P2). Corrección incluida, falta comprobarla en partida |
+| Escuela | La cabeza de abusón no se duplica para P2 al recogerla: solo P1 la lleva. Si mueres y vuelves a un punto de control donde ya la tenías, P2 sí aparece con la suya puesta. | Urgencia media: revisar antes de publicar |
 | Cámara | La cámara se queda atrás cuando un jugador reaparece o Six sale del cuadro. | Reportado, en investigación |
 | Jugar como Six | Al interactuar con objetos de la historia, la animación la hace Mono en lugar de Six, o Mono la repite. | Urgencia media: revisar antes de publicar. Esperando capturas del usuario que lo reportó |
 | Jugar como Six | Al pausar, abrir el menú o cambiar de ventana, a veces Mono se queda quieto y el menú no se abre. | Reportado, en investigación |

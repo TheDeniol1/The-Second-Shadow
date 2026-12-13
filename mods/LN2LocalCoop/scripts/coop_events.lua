@@ -167,6 +167,19 @@ function E:routeParts(actor)
  end
  return routed
 end
+-- Swingables (the TV hanging in the School's abandoned stairwell) never ask
+-- for the player themselves: their level's script does, to push the swing and
+-- raise the feet. While P2 hangs from one and P1 does not, that script is
+-- routed with it. Found from the held object itself, never by searching.
+function E:swingScript(actor)
+ local api=self.api
+ local ok,address=pcall(function()
+  if not actor:GetFullName():find('^PP_SwingableTemplate_C ') then return end
+  local script=actor:GetOuter().LevelScriptActor
+  return api.live(script) and script:GetAddress() or nil
+ end)
+ return ok and address or nil
+end
 -- Monster Six's boss fight follows "the player" through every lookup: who
 -- she sees, and the drag sound of the axe. While only P2 carries a weapon in
 -- her room, every lookup answers P2, as in the first version of P2 events.
@@ -265,6 +278,11 @@ function E:interact(now,hit,clock)
  if address and api.native:routeActor(address,true) then
   self.actor=address
   self.parts=self:routeParts(target)
+  local script=self:swingScript(target)
+  if script and api.native:routeActor(script,true) then
+   self.parts[#self.parts+1]=script
+   api.log('Eventos P2: P2 se balancea; el script del nivel le responde a P2')
+  end
   api.log('Eventos P2: consultas de '..target:GetFullName()..' dirigidas a P2'
    ..(#self.parts>0 and (' (y '..#self.parts..' componentes)') or ''))
  end
