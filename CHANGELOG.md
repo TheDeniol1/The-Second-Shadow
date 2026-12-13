@@ -39,6 +39,10 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 - Las armas duplicadas vuelven a aparecer al empezar una partida nueva sin cerrar el juego. El mod recordaba las armas de la partida anterior por su dirección de memoria, y el juego puede reutilizarla para otra arma: la nueva se daba por gastada o por copia. Ahora se olvida todo al cambiar de mundo y solo cuenta el mismo objeto.
 
+## Escuela
+
+- **Televisor que se balancea (escalera abandonada).** Con Mono P2, el balanceo solo reaccionaba a P1: el televisor no pregunta por el jugador, lo hace el script del nivel (el empujón del balanceo y los volúmenes de los pies). Mientras P2 cuelga del televisor y P1 no, ese script le responde a P2. Con Jugar como Six sigue pendiente.
+
 ## Rendimiento
 
 - La observación de consultas de jugador («Sujeto»), que solo sirve para investigar eventos nuevos, ya no está siempre encendida. Revisaba cada consulta del juego y coincidía con los tirones de la Escuela. Se activa a mano con `diag.subject=1` en `preferences.ini`.

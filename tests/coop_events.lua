@@ -102,6 +102,26 @@ second.anim.mCurrentlyActiveGrabInterface=nil;e:interact()
 assert(not routed() and not e.actor and not routes[904],'release removes the route and its components')
 box.BP_WeaponAudio=nil
 
+-- The stairwell swing: its level script answers P2 while P2 hangs from it.
+do
+ local script=object(950)
+ local swing=object(951)
+ swing.GetFullName=function()return 'PP_SwingableTemplate_C /Game/Levels/School/SubLevels/LVL_2_040_AbandonedStairwell.LVL_2_040_AbandonedStairwell:PersistentLevel.PP_SwingableTemplate_BoxPushSwing' end
+ swing.GetOuter=function()return {LevelScriptActor=script} end
+ first.anim.mCurrentlyActiveGrabInterface=nil
+ grab(second,hangable,swing);e:interact()
+ assert(routes[951] and routes[950],'hanging from a swing routes its level script to P2')
+ grab(first,hangable,swing);e:interact()
+ assert(not routes[951] and not routes[950],'both players on the swing keep it on P1')
+ first.anim.mCurrentlyActiveGrabInterface=nil;e:interact()
+ assert(routes[950],'the script follows P2 again once P1 lets go')
+ second.anim.mCurrentlyActiveGrabInterface=nil;e:interact()
+ assert(not routes[951] and not routes[950],'letting go returns the level script to P1')
+ grab(second,hangable,zipline);e:interact()
+ assert(routes[42] and not routes[950],'other hangables do not route a level script')
+ second.anim.mCurrentlyActiveGrabInterface=nil;e:interact()
+end
+
 local at={X=-493,Y=994,Z=28220}
 second.K2_GetActorLocation=function()return at end
 second.GetFullName=function()return 'BP_PlayerPawn_C /Game/Levels/Transmission/PLVL_Transmission.Test' end
