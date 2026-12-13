@@ -41,14 +41,14 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 
 | Tramo | Six | Dos Monos | Cámara | Controles | Notas |
 | --- | --- | --- | --- | --- | --- |
-| Llegada y primeros pasillos | — | — | — | — | |
+| Llegada y primeros pasillos | ✅ | — | — | — | |
 | Cabeza de abusón para cada jugador | ⚠️ | — | — | — | Al recogerla no se duplica para P2; tras volver a un punto de control P2 sí la tiene. En Pendientes, urgencia media |
 | Pasillos estrechos que rompen la cabeza | — | — | — | — | |
 | Aulas y escaleras con el objeto que se balancea | ⚠️ | ✅ | — | — | Con Six el televisor colgado solo reacciona a P1 (en Pendientes). Observación: solo hay una cuerda para subir al tirar la tele; si se agarran los dos, suben pero se atraviesan. Se deja así |
 | Abusones: empujones y combate con armas | ✅ | — | — | — | El empujón a P2 ya no tumba a P1 |
 | Elevadores | ⚠️ | — | — | — | No esperan al otro jugador: el de la llave del mueble dejó atrás a P2. En Pendientes, urgencia alta |
 | La profesora: aula y persecución | ✅ | — | — | — | Reacciona bien a los dos jugadores |
-| Rescate de Six y salida del capítulo | — | — | — | — | |
+| Rescate de Six y salida del capítulo | ✅ | — | — | — | Capítulo terminado con Jugar como Six. La trampilla cooperativa del callejón puede dejar a Six sin saltar ni agacharse si los dos agarran la misma asa (grave, en Pendientes) |
 
 ## 3. Hospital
 
