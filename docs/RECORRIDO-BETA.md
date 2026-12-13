@@ -45,9 +45,9 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 | Cabeza de abusón para cada jugador | ⚠️ | — | — | — | Al recogerla no se duplica para P2; tras volver a un punto de control P2 sí la tiene. En Pendientes, urgencia media |
 | Pasillos estrechos que rompen la cabeza | — | — | — | — | |
 | Aulas y escaleras con el objeto que se balancea | — | — | — | — | Pendiente de adaptar a P2 |
-| Abusones: empujones y combate con armas | — | — | — | — | Corrección del empujón sin comprobar |
-| Elevadores | — | — | — | — | |
-| La profesora: aula y persecución | — | — | — | — | |
+| Abusones: empujones y combate con armas | ✅ | — | — | — | El empujón a P2 ya no tumba a P1 |
+| Elevadores | ⚠️ | — | — | — | No esperan al otro jugador; se deja así por ahora (en Pendientes) |
+| La profesora: aula y persecución | ✅ | — | — | — | Reacciona bien a los dos jugadores |
 | Rescate de Six y salida del capítulo | — | — | — | — | |
 
 ## 3. Hospital
