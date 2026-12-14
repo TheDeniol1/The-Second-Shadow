@@ -15,7 +15,7 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 | Mandos | Jugar con dos mandos a la vez solo está probado en simulación. | Falta probar con dos mandos físicos |
 | Campaña | Puzles, persecuciones y escenas del Hospital, la Ciudad Pálida y la Torre pueden bloquear el progreso o dejar a P2 quieto. | En pruebas |
 | Jugar como Six | Six no se agacha salvo cuando Mono le da la mano (y entonces la ve el Cazador). | Reportado de nuevo en la 0.9; la Beta 1 registra el motivo, en investigación |
-| Jugar como Six | Algunas escaleras y superficies para trepar no funcionan con Six. | Ayuda automática incluida (la IA de Six la lleva hasta P1); falta comprobarla y hacer la lista por capítulo |
+| Jugar como Six | Algunas escaleras y superficies para trepar no funcionan con Six. | Ayuda automática incluida (la IA de Six la lleva hasta P1); falta comprobarla y hacer la lista por capítulo. En el Hospital (zona del doctor) la ayuda se agotó 6 veces seguidas sin subir a Six; se salió con el teletransporte |
 | Jugar como Six | Six se queda mirando hacia abajo a un lado cuando P2 la controla. | Corrección incluida, falta comprobarla en partida |
 | Escuela | La cabeza de abusón no se duplica para P2 al recogerla: solo P1 la lleva. Si mueres y vuelves a un punto de control donde ya la tenías, P2 sí aparece con la suya puesta. | Urgencia media: revisar antes de publicar |
 | Cámara | La cámara se queda atrás cuando un jugador reaparece o Six sale del cuadro. | Reportado, en investigación |
