@@ -56,6 +56,7 @@ local Finale=require('finale_scene')
 local FinaleNative=require('finale_native')
 local SecretEnding=require('secret_ending')
 local Lift=require('coop_lift')
+local Leash=require('coop_leash')
 local ledgeRescue,primaryRecovery,weapons
 local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=true}
 local function log(s) print('[LN2LocalCoop] '..s..'\n') end
@@ -930,6 +931,22 @@ local keys,recent,held={},{},{}
 local callUntil,callFirst,callSecond
 -- Hasta cuándo se ve el aviso de Six tras volver de un abismo.
 local sixFallUntil=0
+-- Jugar como Six: Six vuelve junto a P1 si se queda fuera de la vista (el
+-- gestor de límites del juego está apagado mientras P2 la mueve). Y en la
+-- Ciudad Pálida, cuando la historia retira a Six, el Mono de P2 no puede
+-- alejarse de P1: así no se adelanta a la Torre de la Señal y se salta el
+-- combate con el Hombre Delgado.
+local sixCatchUp=Leash.new({offscreen=4,far=4000,farAfter=5})
+local retiredLeash=Leash.new({offscreen=1,far=1500,farAfter=.5})
+-- Devuelve a P2 junto a P1 cuando la correa lo pide; registra el motivo.
+local function pullBack(leash,now,out,first,partner,what)
+ local at,from=live(first) and first:K2_GetActorLocation(),live(partner) and partner:K2_GetActorLocation()
+ if not leash:update(now,out,Leash.distance(at,from)) then return false end
+ local back=teleport:regroup(true)
+ if back then log('Jugar como Six: '..what..' '..leash.why..'; vuelve junto a P1')
+ else leash:retry(now) end
+ return back
+end
 local function trigger(name,fn)
  if not native:foreground() then return end
  local pc=p1()
@@ -1908,11 +1925,20 @@ LoopInGameThreadWithDelay(16,safe(function()
    sixControl:landed(back,now)
    -- Reloj del sistema: el tiempo del juego vuelve a 0 al cargar un punto de control.
    if back then sixFallUntil=os.clock()+4 end
-  end
+  elseif sixControl.ai and not separation.enabled then
+   pullBack(sixCatchUp,now,not state.split and lost==2 and same(second,nativeSix),pc.Pawn,nativeSix,'Six se quedó atrás,')
+  else sixCatchUp:reset() end
   status(rescuing and 'Ayuda de la mano: pulsa F1 / F2 o LB para retirarla' or
    (sixControl.ai and 'Cooperativo activado' or 'Secuencia del juego'))
+  retiredLeash:reset()
   return
  end
+ sixCatchUp:reset()
+ if state.playAsSix and firstPath and firstPath:find('/Game/Levels/PaleCity/PLVL_PaleCIty.',1,true)
+  and not storyTV:protectsSeparation() and not television:protectsSeparation() then
+  if pullBack(retiredLeash,now,not state.split and lost==2 and same(second,driver.pawn),pc.Pawn,driver.pawn,
+   'sin Six en la Ciudad Pálida, P2 está') then driver:stop();return end
+ else retiredLeash:reset() end
  if hoisting and hoist:blocks(driver.pawn) then
   call:release();driver:stop();return
  end
