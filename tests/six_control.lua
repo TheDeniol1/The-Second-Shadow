@@ -162,6 +162,25 @@ do
  assert(guard.ai,'a short pause keeps control')
  guard:sync(second2,proxy2,first2,false,false,true,false,2*Six.rescueAfter+3+Six.idleReturn+.1)
  assert(not guard.ai and brain2.tick,'when P2 lets go the order returns to the story')
+ -- Six hipnotizada por la tele: la orden que sigue (el secuestro) no se interrumpe.
+ local control2=story2.mAnimationControlComponent
+ local tvAsset={GetFullName=function()return 'AnimSequence /Game/Characters/Six/Animations/ANIM_Six_TVEvent_ExitHallwayPaleCity'end}
+ control2.IsPlayingOverrideAnimation=function()return true end
+ control2.mCurrentAnimStateAsset=tvAsset
+ orders2.mQueuedScriptedOrders={}
+ local t0=30
+ guard:sync(second2,proxy2,first2,false,false,true,true,t0)
+ assert(guard.entranced and not guard.ai,'the TV event entrances Six')
+ control2.IsPlayingOverrideAnimation=function()return false end
+ control2.mCurrentAnimStateAsset=nil
+ orders2.mQueuedScriptedOrders={{}}
+ guard:sync(second2,proxy2,first2,false,false,true,true,t0+1)
+ guard:sync(second2,proxy2,first2,false,false,true,true,t0+1+2*Six.rescueAfter)
+ assert(guard.entranced and not guard.ai,'the safety net never takes an entranced Six from her story order')
+ orders2.mQueuedScriptedOrders={}
+ guard:sync(second2,proxy2,first2,false,false,true,true,t0+2+2*Six.rescueAfter)
+ guard:sync(second2,proxy2,first2,false,false,true,true,t0+3+2*Six.rescueAfter+Six.entrancedClear)
+ assert(not guard.entranced and guard.ai,'once the order ends P2 keeps Six as usual')
  orders2.mQueuedScriptedOrders={}
  -- Escaleras: P2 empuja sin avanzar con P1 encima; la IA de Six la lleva.
  first2.Pawn.position={X=100,Y=0,Z=10+Six.climbHeight+80}

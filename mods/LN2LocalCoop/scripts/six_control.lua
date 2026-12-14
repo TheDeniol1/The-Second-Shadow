@@ -80,7 +80,7 @@ end
 
 function Six:restore()
  self:restoreAI()
- self.override,self.assist,self.climb,self.fall,self.drop=nil,nil,nil,nil,nil
+ self.override,self.assist,self.climb,self.fall,self.drop,self.entranced=nil,nil,nil,nil,nil,nil
  local pair=self.pair
  self.pair=nil
  if not pair or not self.c.live(pair.proxy) then return end
@@ -312,7 +312,20 @@ function Six:sync(second,proxy,first,paused,scene,ready,intent,now)
   local asset=control.mCurrentAnimStateAsset
   self.animation=c.live(asset) and asset:GetFullName() or nil
  else self.animation=nil end
+ -- Six hipnotizada por un televisor (ANIM_Six_TVEvent_*): la orden que sigue
+ -- la lleva hasta el Hombre Delgado, que se la lleva. Si P2 la recupera, el
+ -- secuestro no ocurre y la historia se rompe. Dura hasta que no quede orden.
  now=now or os.clock()
+ local storyAsset=c.live(control) and control:IsPlayingOverrideAnimation() and control.mCurrentAnimStateAsset or nil
+ if c.live(storyAsset) and storyAsset:GetFullName():find('TVEvent',1,true) then
+  if not self.entranced then c.log('Jugar como Six: Six hipnotizada por la tele; la red de seguridad espera a la historia') end
+  self.entranced=now
+ elseif self.entranced and (scripted or blocked) then
+  self.entranced=now
+ elseif self.entranced and now-self.entranced>=Six.entrancedClear then
+  self.entranced=nil
+  c.log('Jugar como Six: termina la orden de la tele')
+ end
  reason=self:guard(reason,scene or cooperativeScene,intent,now,first.Pawn,story,controller)
  self:note(reason,now)
  if reason then
@@ -336,6 +349,7 @@ end
 --    después devuelve el control.
 Six.rescueAfter=6
 Six.idleReturn=3
+Six.entrancedClear=2 -- segundos sin orden ni animación para dar por terminada la tele
 Six.climbAfter=1.5
 Six.climbLimit=8
 Six.climbHeight=120
@@ -374,7 +388,7 @@ function Six:guard(reason,scene,intent,now,primary,story,controller)
   else return nil end
  end
  if reason and overridable[reason] and intent and self.reason==reason and self.reasonSince
-  and now-self.reasonSince>=Six.rescueAfter then
+  and now-self.reasonSince>=Six.rescueAfter and not (self.entranced and reason=='orden de la historia') then
   self.override={reason=reason}
   if reason=='entrada bloqueada por el juego' and c.live(controller) then
    pcall(function()controller:ResetIgnoreMoveInput()end)
