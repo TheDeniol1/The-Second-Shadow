@@ -68,7 +68,7 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 | Calles y control remoto propio de P2 | — | — | — | — | |
 | Espectadores | — | — | — | — | |
 | Cruces por televisores (entra primero cada jugador) | — | — | — | — | |
-| Edificios y persecuciones | ⛔ | — | — | — | Con Six: en el pasillo que se derrumba (puerta doble, LVL_4_130_CollapsingHallway) la historia retira a Six y el mod lo tomaba por muerte de P2, volviendo al punto de control en bucle. Corregido, falta comprobarlo en partida |
+| Edificios y persecuciones | ⚠️ | — | — | — | Con Six: en el pasillo que se derrumba (puerta doble, LVL_4_130_CollapsingHallway) la historia cambia a Six por la Six atrapada en los escombros. Si la escena la llevaba la IA, P2 reaparecía donde cayó Six, moría y se volvía al punto de control en bucle. Se pasó adelantándose con Six hasta donde cae P1; luego Mono la saca de los escombros y P2 recupera el control. Corregido (P2 vuelve junto a P1), falta comprobarlo dejando que la escena actúe sola |
 | Salida del capítulo | — | — | — | — | |
 
 ## 5. Torre de la Señal y final
