@@ -68,7 +68,7 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 | Calles y control remoto propio de P2 | — | — | — | — | |
 | Espectadores | — | — | — | — | |
 | Cruces por televisores (entra primero cada jugador) | — | — | — | — | |
-| Edificios y persecuciones | — | — | — | — | |
+| Edificios y persecuciones | ⛔ | — | — | — | Con Six: en el pasillo que se derrumba (puerta doble, LVL_4_130_CollapsingHallway) la historia retira a Six y el mod lo tomaba por muerte de P2, volviendo al punto de control en bucle. Corregido, falta comprobarlo en partida |
 | Salida del capítulo | — | — | — | — | |
 
 ## 5. Torre de la Señal y final

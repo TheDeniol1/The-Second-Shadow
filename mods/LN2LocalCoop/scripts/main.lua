@@ -531,6 +531,21 @@ local cinematicTrace=CinematicTrace.new({live=live,same=same,world=world,p1=p1,
 cinematicTrace:install()
 local hunterTrace=HunterTrace.new({live=live,same=same,world=world,p1=p1,driver=driver,state=state,log=log})
 hunterTrace:install()
+-- Con Jugar como Six, la Six de la historia no muere: si el juego la deja sin
+-- vida es la historia la que la retira (en la Ciudad Pálida, el pasillo que se
+-- derrumba la separa de Mono). Contarlo como muerte de P2 volvía al punto de
+-- control en bucle. Solo el cuerpo propio de P2 (Mono o Dark Six) cuenta.
+local storySixGone
+local function deathSecond(six)
+ if six and sixControl.ai then
+  local gone=live(six) and not six:IsAlive()
+  if gone and not storySixGone then log('Jugar como Six: la historia retira a Six; no se vuelve al punto de control') end
+  storySixGone=gone
+  return nil
+ end
+ storySixGone=nil
+ return driver.pawn
+end
 local death=Death.new({live=live,same=same,sameWorld=world,
  alive=function(pawn)return pawn:IsAlive()end,
  begin=function(who,_,lost)
@@ -1786,8 +1801,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   driver:remove(); status('Esperando una partida'); return
  end
  spawn:observe(pc.Pawn)
- local activeSecond=nativeSix and sixControl.ai and nativeSix or driver.pawn
- if (not spawn.pending or death.pending)and not death:update(pc,pc.Pawn,activeSecond) then
+ if (not spawn.pending or death.pending)and not death:update(pc,pc.Pawn,deathSecond(nativeSix)) then
   status('Volviendo al punto de control');return
  end
  local input=p2Input(pc)
@@ -1832,7 +1846,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   if not cinematics:driving() then driver:stop() end
   status('Secuencia del juego');return
  end
- if not death:update(pc,pc.Pawn,nativeSix and sixControl.ai and nativeSix or driver.pawn) then
+ if not death:update(pc,pc.Pawn,deathSecond(nativeSix)) then
   status('Volviendo al punto de control');return
  end
  local movementCamera=state.split and driver.pc.PlayerCameraManager or pc.PlayerCameraManager
