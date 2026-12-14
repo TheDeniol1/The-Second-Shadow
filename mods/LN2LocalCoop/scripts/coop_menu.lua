@@ -13,9 +13,9 @@ local cameraModes={'Compartida estable','Encuadre compartido','Dividida horizont
 local numberKeys={'One','Two','Three','Four','Five','Six','Seven','Eight','Nine'}
 M.numberKeys=numberKeys
 -- Páginas que se recorren con arriba / abajo y se confirman con Enter o A.
-M.cursorPages={home=true,play=true,camera=true,extras=true,gamepad=true,separation=true,compat=true,sixStyle=true}
+M.cursorPages={home=true,play=true,camera=true,extras=true,gamepad=true,separation=true,compat=true,sixStyle=true,firstPerson=true}
 -- Página a la que se vuelve con Atrás; las que no salen aquí vuelven a la principal.
-local parents={online='play',compat='extras'}
+local parents={online='play',compat='extras',firstPerson='camera'}
 function M.parentPage(page) return parents[page] or 'home' end
 local separationModes={[0]='Desactivado','Reiniciar al checkpoint','Reagrupar'}
 
@@ -50,9 +50,22 @@ function M.rows(state)
   rows[6]={action='Six',label='Encuadre original',value=yes(original),
    note='La cámara del juego tal cual. Desactiva las demás opciones de cámara.'}
   local divided=not original and (state.cameraMode==3 or state.cameraMode==4)
-  rows[7]={action='Seven',label='Primera persona P2 (experimental)',value=yes(state.firstPerson),
+  local fp=state.fp
+  rows[7]={action='Seven',label='Primera persona P2 (experimental)',value=yes(fp and fp.enabled),
    note=divided and 'Prototipo: P2 ve desde los ojos de su Mono. Palanca derecha para mirar.' or 'Solo con pantalla dividida.'}
   return rows
+ elseif page=='firstPerson' then
+  local fp=state.fp or {}
+  local missing=not (fp.available and fp:available())
+  local lock='El adaptador nativo no está disponible.'
+  return {
+   {action='One',label='Activar',value=yes(fp.enabled),disabled=missing,
+    note=missing and lock or 'Solo con pantalla dividida (Modos de cámara 3 o 4). Palanca derecha para mirar.'},
+   {action='Two',label='Campo de visión',value=tr('%d°',fp.fov or 85),disabled=missing,adjust=true,
+    note=missing and lock or 'Izquierda y derecha para ajustar.'},
+   {action='Three',label='Ver brazos',value=yes(fp.arms),disabled=missing,
+    note=missing and lock or 'Muestra el cuerpo de P2 con la cámara delante de la cara; la cabeza queda detrás.'},
+  }
  elseif page=='extras' then
   local boostKey=state.controls and state.controls.bindings.boost or 'F4'
   local sixNote='Acompaña a Mono como Six.'
@@ -138,7 +151,7 @@ function M.rows(state)
 end
 
 local titles={home='Multijugador',play='Modalidad de juego',camera='Modos de cámara',extras='Extras',
- hats='Sombrero del jugador 2',gamepad='Asignar mando',separation='Distancia entre jugadores',teleport='Teletransporte',controls='Controles del jugador 2',online='En línea',compat='Compatibilidad',sixStyle='Personalizar a Dark Six'}
+ hats='Sombrero del jugador 2',gamepad='Asignar mando',separation='Distancia entre jugadores',teleport='Teletransporte',controls='Controles del jugador 2',online='En línea',compat='Compatibilidad',sixStyle='Personalizar a Dark Six',firstPerson='Primera persona P2'}
 
 -- Estilo de los menús de Little Nightmares II: fondo oscurecido, título centrado y
 -- subrayado, opciones centradas (la elegida en blanco, el resto atenuadas) y las

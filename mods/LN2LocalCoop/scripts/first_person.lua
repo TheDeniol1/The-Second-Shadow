@@ -4,14 +4,43 @@
 local FP={};FP.__index=FP
 
 local headBone='skinned_c_head_bn'
-local fov=85
+FP.minFov,FP.maxFov,FP.defaultFov,FP.fovStep=60,120,85,5
 local yawSpeed,pitchSpeed=140,90 -- grados por segundo con la palanca a fondo
 local maxPitch=70
 local forward,up=6,3 -- separa un poco la cámara de la cara para no ver por dentro de la cabeza
+-- Con los brazos visibles el cuerpo no se oculta: la cámara va más adelantada para dejar la
+-- cabeza detrás de ella y no ver el pelo ni la capucha.
+local armsForward,armsUp=16,0
 local follow=18 -- suavizado de la posición de la cabeza
 
 function FP.new(api,live,log)
- return setmetatable({api=api,live=live,log=log},FP)
+ return setmetatable({api=api,live=live,log=log,fov=FP.defaultFov,arms=false},FP)
+end
+
+-- Preferencias guardadas (fp.on, fp.fov, fp.arms en preferences.ini).
+function FP:load(saved)
+ saved='\n'..saved..'\n'
+ self.enabled=saved:match('\nfp%.on=1\r?\n')~=nil
+ self.arms=saved:match('\nfp%.arms=1\r?\n')~=nil
+ self.fov=math.max(FP.minFov,math.min(FP.maxFov,tonumber(saved:match('\nfp%.fov=(%d+)\r?\n')) or FP.defaultFov))
+end
+function FP:serialize()
+ return 'fp.on='..(self.enabled and '1' or '0')..'\nfp.fov='..self.fov..'\nfp.arms='..(self.arms and '1' or '0')..'\n'
+end
+-- Izquierda / derecha en el menú: sin dar la vuelta. Con la tecla 2: da la vuelta.
+function FP:adjustFov(step,wrap)
+ local fov=self.fov+step*FP.fovStep
+ if wrap and fov>FP.maxFov then fov=FP.minFov end
+ self.fov=math.max(FP.minFov,math.min(FP.maxFov,fov))
+end
+-- Filas del submenú: 1 Activar, 2 Campo de visión, 3 Ver brazos.
+function FP:option(index)
+ if not self:available() then return false end
+ if index==1 then self.enabled=not self.enabled
+ elseif index==2 then self:adjustFov(1,true)
+ elseif index==3 then self.arms=not self.arms;self:hideBody(nil,false)
+ else return false end
+ return true
 end
 
 function FP:available()
@@ -49,32 +78,52 @@ function FP:actors(pawn)
  return list
 end
 
+-- Una vez por partida: lista las piezas visibles de P2 en el log, para saber si la cabeza
+-- es una pieza aparte que se pueda ocultar sola.
+function FP:describe(pawn)
+ if self.described then return end
+ self.described=true
+ pcall(function()
+  local class=StaticFindObject('/Script/Engine.PrimitiveComponent')
+  local names={}
+  for _,c in ipairs(pawn:K2_GetComponentsByClass(class) or {})do
+   local comp=c.get and c:get() or c
+   if self.live(comp) then names[#names+1]=comp:GetFName():ToString() end
+  end
+  self.log('Primera persona: piezas de P2: '..table.concat(names,', '))
+ end)
+end
+
 function FP:hideBody(pawn,hidden,pc)
  if hidden then
-  if self.hidden==pawn:GetAddress() and self.hiddenPc==pc then return end
+  if self.hidden==pawn:GetAddress() and self.hiddenPc==pc and self.hiddenArms==self.arms then return end
   self:hideBody(nil,false)
+  self:describe(pawn)
+  local actors=self:actors(pawn)
+  if self.arms then table.remove(actors,1) end
   local ok=self.live(pc) and pcall(function()
    local array=pc.HiddenActors
    local before=array:GetArrayNum()
-   for _,actor in ipairs(self:actors(pawn))do array[array:GetArrayNum()+1]=actor end
-   assert(array:GetArrayNum()>before)
+   for _,actor in ipairs(actors)do array[array:GetArrayNum()+1]=actor end
+   assert(#actors==0 or array:GetArrayNum()>before)
   end)
   if ok then
    self.mode='list'
-   self.log('Primera persona: P2 oculto solo en su vista')
+   self.log(self.arms and 'Primera persona: brazos visibles, ocultos solo los accesorios de P2'
+    or 'Primera persona: P2 oculto solo en su vista')
   else
    self.mode='bone'
    pcall(function()pawn.Mesh:HideBoneByName(FName(headBone),0)end)
    self.log('Primera persona: no se pudo usar la lista de ocultos; se oculta la cabeza en las dos vistas')
   end
-  self.hidden,self.hiddenPawn,self.hiddenPc=pawn:GetAddress(),pawn,pc
+  self.hidden,self.hiddenPawn,self.hiddenPc,self.hiddenArms=pawn:GetAddress(),pawn,pc,self.arms
  elseif self.hidden then
   local p,c=self.hiddenPawn,self.hiddenPc
   if self.mode=='list' and self.live(c) then pcall(function()c.HiddenActors:Empty()end) end
   if self.mode=='bone' and self.live(p) and p:GetAddress()==self.hidden then
    pcall(function()p.Mesh:UnHideBoneByName(FName(headBone))end)
   end
-  self.hidden,self.hiddenPawn,self.hiddenPc,self.mode=nil,nil,nil,nil
+  self.hidden,self.hiddenPawn,self.hiddenPc,self.mode,self.hiddenArms=nil,nil,nil,nil,nil
  end
 end
 
@@ -113,10 +162,11 @@ function FP:update(now,active,pawn,aimX,aimY,pc)
   if dx*dx+dy*dy+dz*dz>300*300 then self.pos=head end
  end
  local r=math.rad(self.yaw)
- local x=self.pos.X+math.cos(r)*forward
- local y=self.pos.Y+math.sin(r)*forward
- local z=self.pos.Z+up
- local ok,err=pcall(self.api.first_person,1,x,y,z,self.pitch,self.yaw,0,fov)
+ local ahead,lift=self.arms and armsForward or forward,self.arms and armsUp or up
+ local x=self.pos.X+math.cos(r)*ahead
+ local y=self.pos.Y+math.sin(r)*ahead
+ local z=self.pos.Z+lift
+ local ok,err=pcall(self.api.first_person,1,x,y,z,self.pitch,self.yaw,0,self.fov)
  if not ok then
   self.log('Primera persona: '..tostring(err))
   self.enabled=false;self:stop();return
