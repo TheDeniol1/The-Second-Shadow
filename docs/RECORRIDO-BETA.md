@@ -69,7 +69,7 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 | Espectadores | — | — | — | — | |
 | Cruces por televisores (entra primero cada jugador) | — | — | — | — | |
 | Edificios y persecuciones | ⚠️ | — | — | — | Con Six: en el pasillo que se derrumba (puerta doble, LVL_4_130_CollapsingHallway) la historia cambia a Six por la Six atrapada en los escombros. Si la escena la llevaba la IA, P2 reaparecía donde cayó Six, moría y se volvía al punto de control en bucle. Se pasó adelantándose con Six hasta donde cae P1; luego Mono la saca de los escombros y P2 recupera el control. Corregido (P2 vuelve junto a P1), falta comprobarlo dejando que la escena actúe sola |
-| Salida del capítulo | ⚠️ | — | — | — | Con Six: la tele del pasillo hipnotiza a Six y la orden de la historia la lleva al secuestro, pero la red de seguridad devolvió Six a P2 a los 6 s; Six no fue secuestrada, cruzó la tele por su cuenta y después Mono quedó invencible. Corregido (la red espera mientras Six está hipnotizada), falta comprobarlo |
+| Salida del capítulo | ⚠️ | — | — | — | Con Six: la tele del pasillo hipnotiza a Six y la orden de la historia la lleva al secuestro, pero la red de seguridad devolvió Six a P2 a los 6 s; Six no fue secuestrada, cruzó la tele por su cuenta y después Mono quedó invisible. Corregido (la red espera mientras Six está hipnotizada), falta comprobarlo |
 
 ## 5. Torre de la Señal y final
 
