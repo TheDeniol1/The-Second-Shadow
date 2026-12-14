@@ -49,4 +49,4 @@ do
 end
 
 check(math.abs(Leash.distance({X=0,Y=0,Z=0},{X=3,Y=4,Z=0})-5)<1e-9 and Leash.distance(nil,{X=0,Y=0,Z=0})==nil,'leash distance')
-print('PASS: Six vuelve si se queda atrás o fuera de la vista; sin Six en la Ciudad Pálida P2 no puede adelantarse a P1.')
+print('PASS: Six vuelve si se queda atrás o fuera de la vista; la correa tolera pausas y reintenta.')
