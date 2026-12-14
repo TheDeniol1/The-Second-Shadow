@@ -40,6 +40,7 @@ local HunterTrace=require('hunter_trace')
 local Cinematics=require('coop_cinematics')
 local CinematicNative=require('cinematic_native')
 local TVScene=require('cinematic_tv')
+local StoryTV=require('cinematic_tv_story')
 local LedgeRescue=require('hand_offer')
 local RescueInput=require('rescue_input')
 local Events=require('coop_events')
@@ -794,6 +795,24 @@ local television=TVScene.new({live=live,same=same,world=world,log=log,
   pawn.CharacterMovement:StopMovementImmediately()
   return pawn:K2_SetActorLocation(at,false,{},true)~=false
  end})
+local storyTV=StoryTV.new({live=live,same=same,world=world,log=log,
+ grounded=function(pawn)return live(pawn.CharacterMovement) and pawn.CharacterMovement.MovementMode==1 end,
+ canMove=function(pawn)return live(pawn.CharacterMovement)end,
+ landing=function(...)return finalBridge:destination(...)end,
+ move=function(pawn,at)
+  if same(pawn,driver.pawn) then driver:stop() end
+  pawn.CharacterMovement:StopMovementImmediately()
+  return pawn:K2_SetActorLocation(at,false,{},true)~=false
+ end,
+ -- Solo el actor y la malla principal: las piezas de ropa o sombrero ocultas a propósito siguen igual.
+ show=function(pawn)
+  if pawn.bHidden then pawn:SetActorHiddenInGame(false) end
+  local mesh=pawn.Mesh
+  if live(mesh) then
+   if mesh.bHiddenInGame then mesh:SetHiddenInGame(false,false) end
+   if not mesh.bVisible then mesh:SetVisibility(true,false) end
+  end
+ end})
 ledgeRescue=LedgeRescue.new({UE=UE,live=live,same=same,world=world,p1=p1,driver=driver,
  state=state,spawn=spawn,death=death,gamepad=gamepad,log=log,
  playpal=function()return sixControl:actor(),sixControl.ai~=nil end,
@@ -827,6 +846,7 @@ local function disable(reason)
  musicBox:reset()
   towerAxe:reset()
  television:reset()
+ storyTV:reset()
  hoist:reset()
  ledgeRescue:reset()
  sixControl:restore()
@@ -881,6 +901,7 @@ local function safe(fn)
    pcall(musicBox.reset,musicBox)
    pcall(towerAxe.reset,towerAxe)
    pcall(television.reset,television)
+   pcall(storyTV.reset,storyTV)
    pcall(hoist.reset,hoist)
    pcall(function() sixControl:restore() end)
    state.enabled=false; pcall(function() spawn:disable();driver:stop(); driver:remove() end)
@@ -900,6 +921,7 @@ RegisterHook('/Script/Helios.SpawningSystemsLibrary:RespawnPlayer',safe(function
   musicBox:reset()
   towerAxe:reset()
   television:reset()
+  storyTV:reset()
   sixAppearance:resetWardrobe()
   clearSeparation();spawn:invalidate(pc.Pawn)
  end
@@ -1654,6 +1676,10 @@ LoopInGameThreadWithDelay(16,safe(function()
   local locked,follower=television:update(pc.Pawn,driver.pawn,UE.GetGameplayStatics():GetTimeSeconds(pc),eventsPaused)
   tvBlocked=locked and same(follower,driver.pawn)
  else television:reset() end
+ -- Teles de la historia (la del final de la Ciudad Pálida): el compañero sale junto a quien cruzó.
+ if eventPair and playing and not eventsPaused then
+  storyTV:update(pc.Pawn,driver.pawn,now)
+ elseif not eventPair then storyTV:reset() end
  -- También durante las órdenes y escenas de la historia, cuando P2 no lleva a Six.
  pcall(sixCutaway.update,sixCutaway,pc.Pawn,now,state.playAsSix and state.enabled and playing and playable
   and spawn.phase=='active' and not spawn.pending and not death.pending and native:ready()
@@ -1772,7 +1798,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  camera:update(now,view,pc)
  if not(separation.enabled and view and fg and playing and not musicBox:protectsSeparation()
    and not towerAxe:protectsSeparation() and not cinematics:protectsSeparation()
-   and not television:protectsSeparation()) then view=nil end
+   and not television:protectsSeparation() and not storyTV:protectsSeparation()) then view=nil end
  local expired=separation:update(now,lost,side,view~=nil,first and first:GetAddress(),second and second:GetAddress())
  if expired then view=nil end
  -- Reagrupar no usa la distorsión ni los latidos: solo la cuenta atrás y el efecto de TV.

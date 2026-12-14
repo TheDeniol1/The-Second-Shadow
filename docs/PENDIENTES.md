@@ -11,6 +11,7 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 | Jugar como Six | El televisor colgado que se balancea en la escalera abandonada de la Escuela no reacciona a Six. Lo tiene que empujar P1. Con Mono P2 ya funciona. | Pendiente |
 | Jugar como Six | En el pasillo que se derrumba de la Ciudad Pálida (tras la puerta doble), si la IA llevaba a Six durante la escena, P2 reaparecía donde cayó Six, moría y se volvía al punto de control una y otra vez. Para salir: tomar el control de Six y adelantarse hasta donde cae P1. | Corrección incluida, falta comprobarla en partida |
 | Jugar como Six | Al final de la Ciudad Pálida, si P2 sigue moviéndose cuando la tele hipnotiza a Six, la red de seguridad le devolvía el control y el secuestro de Six no ocurría: Six cruzaba la tele por su cuenta y Mono quedaba invisible. Para salir: volver al punto de control y soltar los controles de P2 durante la escena. | Corrección incluida, falta comprobarla en partida |
+| Ciudad Pálida | En la tele del final (la que absorbe a quien la sintoniza y lo deja caer lejos), si P2 la sintonizaba, P1 se quedaba atrás y se volvía invisible. | Corrección incluida, falta comprobarla en partida |
 | Trampa de la jaula | La trampa puede asignarse al jugador equivocado al cruzar la cuerda después de cargar la zona. | Corrección incluida, falta comprobarla en partida |
 | Puntos de control | Si el mod no encuentra la animación de despertar, P2 aparece de pie junto a P1 en lugar de sentado. | Pendiente de localizar dónde ocurre |
 | Pantalla dividida | Algunos cruces entre planos o recargas con los jugadores en tramos distintos no están revisados. | En pruebas |
@@ -30,4 +31,5 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 
 - **Modo en línea.** No entra en la 1.0; llegará en la 1.1. [Cómo va a funcionar](EN-LINEA.md).
 - **Six puede morir** (opción del menú, después de la Beta 1). Con Jugar como Six, los enemigos podrían atrapar a Six igual que a Mono, empezando por los maniquíes del Hospital. Haría falta detectar el golpe y reiniciar a los dos en el punto de control, buscar una muerte que se vea bien en Six (el juego no trae animaciones de muerte para ella), meter a Six entre los objetivos de los enemigos que hoy la ignoran y decidir a qué enemigos se aplica.
+- **Cruzar las teles de la mano** (idea de pulido). Quien llega primero a una tele se para delante, se gira y ofrece la mano; cuando el otro la toma, los dos cruzan juntos con una animación compartida. Hoy el compañero solo aparece junto a quien cruzó.
 - **Audio independiente** para cada vista en pantalla dividida.
