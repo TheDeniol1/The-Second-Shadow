@@ -67,7 +67,7 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 | --- | --- | --- | --- | --- | --- |
 | Calles y control remoto propio de P2 | — | — | — | — | |
 | Espectadores | — | — | — | — | |
-| Cruces por televisores (entra primero cada jugador) | ⚠️ | — | — | — | Con Dark Six: en la tele del final (la que absorbe y deja caer lejos) solo cruzaba quien la sintonizaba; P1 se quedaba atrás e invisible. Corregido (el compañero sale junto a quien cruzó), falta comprobarlo. Idea para más adelante: cruzar juntos de la mano |
+| Cruces por televisores (entra primero cada jugador) | ✅ | — | — | — | Con Dark Six: en la tele del final (la que absorbe y deja caer lejos), si la sintoniza P2 la escena de la tele se ve desde P1 y sale P2; al terminar, P1 aparece junto a P2 y vuelve a verse (comprobado). Idea para más adelante: cruzar juntos de la mano |
 | Edificios y persecuciones | ⚠️ | — | — | — | Con Six: en el pasillo que se derrumba (puerta doble, LVL_4_130_CollapsingHallway) la historia cambia a Six por la Six atrapada en los escombros. Si la escena la llevaba la IA, P2 reaparecía donde cayó Six, moría y se volvía al punto de control en bucle. Se pasó adelantándose con Six hasta donde cae P1; luego Mono la saca de los escombros y P2 recupera el control. Corregido (P2 vuelve junto a P1), falta comprobarlo dejando que la escena actúe sola |
 | Salida del capítulo | ⚠️ | — | — | — | Con Six: la tele del pasillo hipnotiza a Six y la orden de la historia la lleva al secuestro, pero la red de seguridad devolvió Six a P2 a los 6 s; Six no fue secuestrada, cruzó la tele por su cuenta y después Mono quedó invisible. Corregido (la red espera mientras Six está hipnotizada), falta comprobarlo |
 
