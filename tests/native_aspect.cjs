@@ -52,6 +52,14 @@ int main(void){
  assert(*(float*)(view+0x1a38)==60);restore_aspect(&aspect_overrides[0]);
  fill_aspect=32.f/9;view[0x1a50]=0;apply_aspect(view,0);
  assert(*(float*)(view+0x1a38)==60);restore_aspect(&aspect_overrides[0]);
+ // Experimental first person: only the chosen view, only in split mode, POV and lens replaced.
+ float pov[7]={1,2,3,-5,90,0,85};
+ memcpy(first_person_pov[1],pov,sizeof(pov));first_person_on[1]=1;
+ *(float*)(second+0x1a20)=7;*(float*)(second+0x1a38)=60;*(float*)(view+0x1a20)=7;
+ camera_mode=1;apply_first_person(second,1);assert(*(float*)(second+0x1a20)==7);
+ camera_mode=2;apply_first_person(second,1);apply_first_person(view,0);
+ assert(*(float*)(second+0x1a20)==1 && *(float*)(second+0x1a30)==90 && *(float*)(second+0x1a38)==85);
+ assert(*(float*)(view+0x1a20)==7);
  return 0;
 }`;
 const base=path.join(os.tmpdir(),'ln2-aspect-'+process.pid);
@@ -59,7 +67,7 @@ try{
  fs.writeFileSync(base+'.c',harness);
  cp.execFileSync((process.env.TCC || 'tcc'),['-o',base+'.exe',base+'.c'].concat(process.platform==='win32'?[]:['-lm']),{stdio:'inherit'});
  cp.execFileSync(base+'.exe',[],{stdio:'inherit'});
- console.log('PASS: native aspect flags, horizontal fill lens, both views, restoration, fresh frames and ownership gates.');
+ console.log('PASS: native aspect flags, horizontal fill lens, both views, restoration, fresh frames, ownership gates and experimental first person.');
 }finally{
  for(const ext of ['.c','.exe'])if(fs.existsSync(base+ext))fs.unlinkSync(base+ext);
 }

@@ -146,6 +146,9 @@ local function menuDown(pc,key)
  return down(pc,key)
 end
 local camera=Camera.new(native.api,live,log)
+-- Sin local nuevo: main.lua está en el límite de 200 variables locales.
+camera.firstPerson=require('first_person').new(native.api,live,log)
+state.firstPerson=false
 local savedPreferences=''
 if preferences then
  -- El ZIP no trae preferences.ini para no pisar tus ajustes al actualizar:
@@ -1093,6 +1096,10 @@ bind(Key.THREE,'Three',function()
  else assignGamepad(3) end
 end)
 bind(Key.SEVEN,'Seven',function()
+ if cameraMenu() then
+  if camera.firstPerson:available() then state.firstPerson=not state.firstPerson end
+  return
+ end
  if homeMenu() then
   state.menuPage='gamepad'
   driver:stop()
@@ -1821,6 +1828,11 @@ LoopInGameThreadWithDelay(16,safe(function()
  if setSplit(pc,not not split) then clearSeparation() end
  if state.split then camera:syncSplit(now,pc,state.fillScreen,state.cameraMode==3)
  elseif camera.split then camera:stop() end
+ -- Primera persona experimental: solo P2 con su Mono y la pantalla dividida en juego.
+ camera.firstPerson.enabled=state.firstPerson
+ local fpInput=state.split and state.firstPerson and not cinematicBlocked and p2Input(pc) or nil
+ local fpYaw=camera.firstPerson:update(now,fpInput~=nil and not state.playAsSix and not nativeSix,driver.pawn,
+  fpInput and fpInput.aimX,fpInput and fpInput.aimY)
  local first,second
  if not cinematicBlocked and state.enabled and spawn.phase=='active' and not spawn.pending and not death.pending
   and not state.menu and pc and live(pc.Pawn) and world(pc.Pawn,driver.pawn)
@@ -1945,7 +1957,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   status('Volviendo al punto de control');return
  end
  local movementCamera=state.split and driver.pc.PlayerCameraManager or pc.PlayerCameraManager
- local yaw=movementCamera:GetCameraRotation().Yaw
+ local yaw=fpYaw or movementCamera:GetCameraRotation().Yaw
  local direction=Input.direction(input.x,input.y,yaw)
  local rescuing=ledgeRescue:update(hoisting)
  local routedDirection,routedInput=ledgeRescue:route(direction,input,yaw)
@@ -1980,7 +1992,8 @@ LoopInGameThreadWithDelay(16,safe(function()
  end
  call:input(driver.pawn,fg and routedInput.call)
  -- Apuntado de P2 relativo a la cámara que ve: la suya en pantalla dividida, la de P1 si la comparten.
- native.faceDirection=Input.direction(routedInput.aimX or 0,routedInput.aimY or 0,yaw)
+ -- En primera persona la palanca derecha gira la mirada, no la linterna.
+ native.faceDirection=fpYaw and Input.direction(0,0,yaw) or Input.direction(routedInput.aimX or 0,routedInput.aimY or 0,yaw)
  driver:update(routedDirection,routedInput)
  native:cage(now)
  trial.frames=trial.frames+1

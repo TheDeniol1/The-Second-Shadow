@@ -49,6 +49,9 @@ function M.rows(state)
    note=original and locked or 'Quita las barras negras de las dos vistas divididas.'}
   rows[6]={action='Six',label='Encuadre original',value=yes(original),
    note='La cámara del juego tal cual. Desactiva las demás opciones de cámara.'}
+  local divided=not original and (state.cameraMode==3 or state.cameraMode==4)
+  rows[7]={action='Seven',label='Primera persona P2 (experimental)',value=yes(state.firstPerson),
+   note=divided and 'Prototipo: P2 ve desde los ojos de su Mono. Palanca derecha para mirar.' or 'Solo con pantalla dividida.'}
   return rows
  elseif page=='extras' then
   local boostKey=state.controls and state.controls.bindings.boost or 'F4'
