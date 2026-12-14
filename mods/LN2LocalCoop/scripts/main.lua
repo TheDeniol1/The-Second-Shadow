@@ -536,15 +536,30 @@ hunterTrace:install()
 -- derrumba la separa de Mono). Contarlo como muerte de P2 volvía al punto de
 -- control en bucle. Solo el cuerpo propio de P2 (Mono o Dark Six) cuenta.
 local storySixGone
+-- Mientras P2 lleva a Six, su Mono está aparcado, oculto y sin colisión en la
+-- posición de Six: tampoco cuenta, aunque la historia lo arrastre con ella.
 local function deathSecond(six)
- if six and sixControl.ai then
-  local gone=live(six) and not six:IsAlive()
+ if live(six) then
+  local gone=not six:IsAlive()
   if gone and not storySixGone then log('Jugar como Six: la historia retira a Six; no se vuelve al punto de control') end
   storySixGone=gone
   return nil
  end
  storySixGone=nil
  return driver.pawn
+end
+-- Cuando la historia retira a Six, P2 recupera su Mono (Dark Six) donde estaba
+-- Six. En el pasillo que se derrumba ese sitio es mortal y P2 moría al
+-- aparecer. Se lleva junto a P1, que es quien sigue la historia.
+local function storySixRetired(six,first)
+ local retired=not live(six) or six.bHidden or not six:IsAlive()
+ local pawn=driver.pawn
+ if not (retired and live(pawn) and live(first) and world(first,pawn)) then return end
+ local at=first:K2_GetActorLocation()
+ pawn.CharacterMovement:StopMovementImmediately()
+ if pawn:K2_SetActorLocation({X=at.X,Y=at.Y,Z=at.Z+25},false,{},true)~=false then
+  log('Jugar como Six: la historia retiro a Six; P2 vuelve junto a P1')
+ end
 end
 local death=Death.new({live=live,same=same,sameWorld=world,
  alive=function(pawn)return pawn:IsAlive()end,
@@ -1824,6 +1839,8 @@ LoopInGameThreadWithDelay(16,safe(function()
    ledgeRescue:reset();driver:stop();call:release()
   elseif nativeSix and not story then
    ledgeRescue:reset()
+   local okRetire,retireError=pcall(storySixRetired,nativeSix,pc.Pawn)
+   if not okRetire then log('Jugar como Six: no se pudo llevar a P2 junto a P1: '..tostring(retireError)) end
    syncAppearance(driver.pc,driver.pawn,pc)
   end
   nativeSix=story
