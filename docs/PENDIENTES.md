@@ -27,4 +27,5 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 ## Funciones previstas
 
 - **Modo en línea.** No entra en la 1.0; llegará en la 1.1. [Cómo va a funcionar](EN-LINEA.md).
+- **Six puede morir** (opción del menú, después de la Beta 1). Con Jugar como Six, los enemigos podrían atrapar a Six igual que a Mono, empezando por los maniquíes del Hospital. Haría falta detectar el golpe y reiniciar a los dos en el punto de control, buscar una muerte que se vea bien en Six (el juego no trae animaciones de muerte para ella), meter a Six entre los objetivos de los enemigos que hoy la ignoran y decidir a qué enemigos se aplica.
 - **Audio independiente** para cada vista en pantalla dividida.
