@@ -33,15 +33,48 @@ function FP:head(pawn)
  return {X=v.X,Y=v.Y,Z=v.Z+40}
 end
 
-function FP:hideBody(pawn,hidden)
+-- Oculta a P2 (y lo que lleva enganchado, como el sombrero) solo en la vista de P2: la lista
+-- HiddenActors es de cada controlador, así que P1 lo sigue viendo en su mitad.
+-- Si no se puede ampliar la lista, se oculta la cabeza en las dos vistas como último recurso.
+function FP:actors(pawn)
+ local list={pawn}
+ pcall(function()
+  local out={}
+  pawn:GetAttachedActors(out)
+  for _,actor in ipairs(out)do
+   local a=actor.get and actor:get() or actor
+   if self.live(a) then list[#list+1]=a end
+  end
+ end)
+ return list
+end
+
+function FP:hideBody(pawn,hidden,pc)
  if hidden then
-  if self.hidden==pawn:GetAddress() then return end
-  pcall(function()pawn.Mesh:SetOwnerNoSee(true)end)
-  self.hidden,self.hiddenPawn=pawn:GetAddress(),pawn
+  if self.hidden==pawn:GetAddress() and self.hiddenPc==pc then return end
+  self:hideBody(nil,false)
+  local ok=self.live(pc) and pcall(function()
+   local array=pc.HiddenActors
+   local before=array:GetArrayNum()
+   for _,actor in ipairs(self:actors(pawn))do array[array:GetArrayNum()+1]=actor end
+   assert(array:GetArrayNum()>before)
+  end)
+  if ok then
+   self.mode='list'
+   self.log('Primera persona: P2 oculto solo en su vista')
+  else
+   self.mode='bone'
+   pcall(function()pawn.Mesh:HideBoneByName(FName(headBone),0)end)
+   self.log('Primera persona: no se pudo usar la lista de ocultos; se oculta la cabeza en las dos vistas')
+  end
+  self.hidden,self.hiddenPawn,self.hiddenPc=pawn:GetAddress(),pawn,pc
  elseif self.hidden then
-  local p=self.hiddenPawn
-  if self.live(p) and p:GetAddress()==self.hidden then pcall(function()p.Mesh:SetOwnerNoSee(false)end) end
-  self.hidden,self.hiddenPawn=nil,nil
+  local p,c=self.hiddenPawn,self.hiddenPc
+  if self.mode=='list' and self.live(c) then pcall(function()c.HiddenActors:Empty()end) end
+  if self.mode=='bone' and self.live(p) and p:GetAddress()==self.hidden then
+   pcall(function()p.Mesh:UnHideBoneByName(FName(headBone))end)
+  end
+  self.hidden,self.hiddenPawn,self.hiddenPc,self.mode=nil,nil,nil,nil
  end
 end
 
@@ -54,7 +87,7 @@ end
 
 -- Llamar cada fotograma. active: pantalla dividida en juego y P2 controla a su Mono.
 -- Devuelve el giro (yaw) de la mirada para mover a P2, o nil si no está activa.
-function FP:update(now,active,pawn,aimX,aimY)
+function FP:update(now,active,pawn,aimX,aimY,pc)
  if not (self.enabled and active and self:available() and self.live(pawn)) then
   if self.on or self.hidden then self:stop() end
   return
@@ -89,7 +122,7 @@ function FP:update(now,active,pawn,aimX,aimY)
   self.enabled=false;self:stop();return
  end
  self.on=true
- self:hideBody(pawn,true)
+ self:hideBody(pawn,true,pc)
  return self.yaw
 end
 

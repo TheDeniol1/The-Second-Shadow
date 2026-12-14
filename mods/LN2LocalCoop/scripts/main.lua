@@ -1832,7 +1832,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  camera.firstPerson.enabled=state.firstPerson
  local fpInput=state.split and state.firstPerson and not cinematicBlocked and p2Input(pc) or nil
  local fpYaw=camera.firstPerson:update(now,fpInput~=nil and not state.playAsSix and not nativeSix,driver.pawn,
-  fpInput and fpInput.aimX,fpInput and fpInput.aimY)
+  fpInput and fpInput.aimX,fpInput and fpInput.aimY,driver.pc)
  local first,second
  if not cinematicBlocked and state.enabled and spawn.phase=='active' and not spawn.pending and not death.pending
   and not state.menu and pc and live(pc.Pawn) and world(pc.Pawn,driver.pawn)
