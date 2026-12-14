@@ -27,11 +27,21 @@ La pantalla dividida ya tiene casi todo lo necesario:
 5. **Transiciones.** Entrar y salir de la primera persona mezclando durante medio segundo con la cámara que el juego calcula, y desactivarla en los mismos casos en que hoy se quita la pantalla dividida, además de al agarrarse a bordes, en el rescate de la mano y en los elevadores.
 6. **Menú y opción guardada.** Añadir la opción en `coop_menu.lua`, los textos en `coop_locale.lua` y la clave en las preferencias. Explicarla en `CONTROLES.md`.
 7. **Jugar como Six.** Repetir con la cabeza de Six (otro esqueleto y otra altura) y comprobar que la IA de Six no pelea con la mirada cuando la toma P2.
-8. **Recorrido por la campaña.** Jugar cada capítulo en primera persona y apuntar los tramos donde se rompe la ilusión o el puzle no se entiende, para la lista de tramos con cámara normal forzada.
+8. **Niebla para tapar los recortes.** Una niebla cercana en la vista de primera persona que esconda lo que hay a unos metros, donde el escenario se acaba (ver abajo).
+9. **Recorrido por la campaña.** Jugar cada capítulo en primera persona y apuntar los tramos donde se rompe la ilusión o el puzle no se entiende, para la lista de tramos con cámara normal forzada.
+
+## Niebla para los escenarios recortados
+
+Para que los huecos del escenario no se noten, la vista en primera persona llevaría una niebla oscura que empieza a pocos metros y lo cubre todo a una distancia corta. Encaja con el ambiente del juego y además reduce lo que hay que dibujar.
+
+- **Solo en la mitad de primera persona.** Una niebla normal del nivel (`ExponentialHeightFog`) afecta a las dos vistas, así que taparía también la cámara lateral del compañero. Por eso iría como efecto de posprocesado en la propia cámara de ese jugador: un material que oscurece según la profundidad de cada píxel, aplicado en los ajustes de posprocesado de esa vista desde el mismo punto de la DLL donde se coloca la cámara.
+- **Distancia por zona.** En salas cerradas la niebla puede empezar más lejos; en zonas abiertas como la Ciudad Pálida, más cerca. La lista de tramos del paso 9 guardaría también la distancia de niebla de cada uno, y si en un tramo no basta, se fuerza la cámara normal.
+- **La linterna sigue sirviendo.** La niebla sería oscura, así que la linterna ilumina dentro de ella y se ve un poco más lejos al apuntar, como pasa ya en las zonas a oscuras del juego.
+- **Pendiente de comprobar.** El juego no trae un material así; habría que crearlo y cocinarlo en un `.pak` (como la escena del puente), o buscar entre los efectos del juego uno que sirva. El prototipo del primer día debería probar ya una versión sencilla para ver cuánto tapa.
 
 ## Riesgos
 
-- **Los escenarios están hechos para verse de lado.** Muchas salas no tienen pared trasera, techo o caras completas, hay decorados planos y objetos que se ocultan según la cámara del nivel. En primera persona se verán huecos y fondos vacíos. Es el riesgo principal y puede obligar a forzar la cámara normal en bastantes tramos.
+- **Los escenarios están hechos para verse de lado.** Muchas salas no tienen pared trasera, techo o caras completas, hay decorados planos y objetos que se ocultan según la cámara del nivel. En primera persona se verán huecos y fondos vacíos. Es el riesgo principal; la niebla cercana tapa buena parte, pero puede que haya que forzar la cámara normal en algunos tramos.
 - **Puzles, persecuciones y enemigos pensados para la vista lateral.** El Cazador, los maniquíes o la persecución del tren pueden ser injugables si no se ve lo que viene de lado o por detrás.
 - **Mareo.** Las animaciones de Mono balancean mucho la cabeza. Sin buen suavizado puede ser incómodo.
 - **Distancias y saltos.** Calcular un salto en primera persona sin ver los pies es difícil, sobre todo en plataformas estrechas.
@@ -41,4 +51,4 @@ La pantalla dividida ya tiene casi todo lo necesario:
 
 ## Lo primero que haría
 
-Un prototipo de un día para responder la pregunta que decide si vale la pena: cómo se ven dos o tres zonas conocidas (la Escuela, el pasillo del Hospital, una calle de la Ciudad Pálida) con la cámara en la cabeza de P2. Si los huecos del escenario son pocos, se sigue con los pasos 2 a 8; si son muchos, la función se puede dejar como modo experimental o descartar.
+Un prototipo de un día para responder la pregunta que decide si vale la pena: cómo se ven dos o tres zonas conocidas (la Escuela, el pasillo del Hospital, una calle de la Ciudad Pálida) con la cámara en la cabeza de P2 y una niebla sencilla. Si con la niebla los huecos del escenario son pocos, se sigue con los pasos 2 a 9; si son muchos, la función se puede dejar como modo experimental o descartar.
