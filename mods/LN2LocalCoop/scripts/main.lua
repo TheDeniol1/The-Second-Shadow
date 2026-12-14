@@ -932,12 +932,47 @@ local callUntil,callFirst,callSecond
 -- Hasta cuándo se ve el aviso de Six tras volver de un abismo.
 local sixFallUntil=0
 -- Jugar como Six: Six vuelve junto a P1 si se queda fuera de la vista (el
--- gestor de límites del juego está apagado mientras P2 la mueve). Y en la
--- Ciudad Pálida, cuando la historia retira a Six, el Mono de P2 no puede
--- alejarse de P1: así no se adelanta a la Torre de la Señal y se salta el
--- combate con el Hombre Delgado.
+-- gestor de límites del juego está apagado mientras P2 la mueve).
 local sixCatchUp=Leash.new({offscreen=4,far=4000,farAfter=5})
-local retiredLeash=Leash.new({offscreen=1,far=1500,farAfter=.5})
+-- Diagnóstico del combate con el Hombre Delgado: tras el secuestro de Six, P2
+-- (Dark Six) podía adelantarse y pasar al último capítulo sin combate. Para
+-- encontrar qué lo dispara, el registro anota el punto de control y dónde
+-- está cada uno (cada segundo, si se movieron más de 1 m) hasta salir de la
+-- Ciudad Pálida.
+local takenTrace
+local function sixTaken(pawn)
+ if sixControl.taken then return true end
+ local story=sixAppearance:storyPawn(pawn)
+ return not live(story) or story.bHidden
+end
+local function checkpointName(first)
+ for _,start in ipairs(FindAllOf('BP_HeliosPlayerStart_C') or {}) do
+  if live(start) and world(start,first) and start:IsCurrentCheckpoint() then return start:GetFullName():match('[^%.]+$') end
+ end
+ return '?'
+end
+local function traceTaken(now,first,second)
+ local trace=takenTrace
+ if not trace then
+  trace={at=0};takenTrace=trace
+  log('Hombre Delgado: sin Six en la Ciudad Pálida; se anotan posiciones de P1 y P2')
+ end
+ if now-trace.at<1 then return end
+ trace.at=now
+ local okC,checkpoint=pcall(checkpointName,first)
+ checkpoint=okC and checkpoint or '?'
+ if checkpoint~=trace.checkpoint then
+  trace.checkpoint=checkpoint
+  log('Hombre Delgado: punto de control '..checkpoint)
+ end
+ local a,b=first:K2_GetActorLocation(),second:K2_GetActorLocation()
+ local last=trace.last
+ if last and math.abs(a.X-last[1])+math.abs(a.Y-last[2])+math.abs(a.Z-last[3])
+  +math.abs(b.X-last[4])+math.abs(b.Y-last[5])+math.abs(b.Z-last[6])<100 then return end
+ trace.last={a.X,a.Y,a.Z,b.X,b.Y,b.Z}
+ log(string.format('Hombre Delgado: P1 (%.0f, %.0f, %.0f) P2 (%.0f, %.0f, %.0f) distancia %.0f',
+  a.X,a.Y,a.Z,b.X,b.Y,b.Z,Leash.distance(a,b)))
+end
 -- Devuelve a P2 junto a P1 cuando la correa lo pide; registra el motivo.
 local function pullBack(leash,now,out,first,partner,what)
  local at,from=live(first) and first:K2_GetActorLocation(),live(partner) and partner:K2_GetActorLocation()
@@ -1930,15 +1965,16 @@ LoopInGameThreadWithDelay(16,safe(function()
   else sixCatchUp:reset() end
   status(rescuing and 'Ayuda de la mano: pulsa F1 / F2 o LB para retirarla' or
    (sixControl.ai and 'Cooperativo activado' or 'Secuencia del juego'))
-  retiredLeash:reset()
   return
  end
  sixCatchUp:reset()
  if state.playAsSix and firstPath and firstPath:find('/Game/Levels/PaleCity/PLVL_PaleCIty.',1,true)
-  and not storyTV:protectsSeparation() and not television:protectsSeparation() then
-  if pullBack(retiredLeash,now,not state.split and lost==2 and same(second,driver.pawn),pc.Pawn,driver.pawn,
-   'sin Six en la Ciudad Pálida, P2 está') then driver:stop();return end
- else retiredLeash:reset() end
+  and sixTaken(driver.pawn) then
+  pcall(traceTaken,now,pc.Pawn,driver.pawn)
+ elseif takenTrace then
+  takenTrace=nil
+  log('Hombre Delgado: fin del registro de posiciones ('..(firstPath and firstPath:match('/Game/Levels/([^/]+)/') or '?')..')')
+ end
  if hoisting and hoist:blocks(driver.pawn) then
   call:release();driver:stop();return
  end

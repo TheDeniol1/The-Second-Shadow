@@ -27,7 +27,7 @@ do
  check(leash:update(5.5,true) or leash:update(6,true),'the wait counts again after the gap')
 end
 
--- Sin Six en la Ciudad Pálida: el Mono de P2 que se adelanta vuelve enseguida.
+-- Correa corta: pasarse del límite un instante no cuenta.
 do
  local leash=Leash.new({offscreen=1,far=1500,farAfter=.5})
  check(not leash:update(0,false,1600),'P2 running ahead is noticed')

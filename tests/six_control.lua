@@ -243,5 +243,26 @@ do
  assert(not guard:fell(t+70) and guard:fell(t+70+Six.lostTime+.1),'standing far below P1 for a while is lost')
  story2.CharacterMovement.MovementMode=1
 end
+-- Secuestro: Six desaparece tras la tele y queda marcada como llevada por la historia.
+do
+ local proxy3,story3=pawn(1),pawn(12)
+ local second3={Pawn=proxy3,world=world,Player={ControllerId=1}}
+ local pc3={Pawn=pawn(0),world=world}
+ proxy3.Controller=second3
+ connect(story3)
+ local taken=Six.new({live=live,same=same,world=function(a,b)return a.world==b.world end,
+  key=function(name)return name end,log=function()end,storyPawn=function()return story3 end,park=function()end})
+ assert(taken:sync(second3,proxy3,pc3,false,false,true)==story3 and not taken.taken,'visible Six is not taken')
+ taken.entranced=os.clock()
+ story3.bHidden=true
+ taken:sync(second3,proxy3,pc3,false,false,true)
+ assert(taken.taken and not taken:actor(),'Six hidden right after the TV trance is a kidnapping')
+ story3.bHidden=false
+ taken:sync(second3,proxy3,pc3,false,false,true)
+ assert(not taken.taken,'Six back in the game clears the kidnapping')
+ story3.bHidden=true
+ taken:sync(second3,proxy3,pc3,false,false,true)
+ assert(not taken.taken,'Six hidden without the TV trance is not a kidnapping')
+end
 print('PASS: story Six is the only active body, with reversible controls, story orders, pause, and Dark Six handoff.')
 
