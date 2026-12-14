@@ -55,7 +55,7 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 | Tramo | Six | Dos Monos | Cámara | Controles | Notas |
 | --- | --- | --- | --- | --- | --- |
 | Entrada y linterna propia de P2 | ✅ | — | — | — | Con Six: si Six recoge la linterna del suelo no la puede apagar y, tras una escena, ya no se enciende (en Pendientes, urgencia baja) |
-| Maniquíes que se mueven a oscuras (luz de los dos) | — | — | — | — | |
+| Maniquíes que se mueven a oscuras (luz de los dos) | ✅ | — | — | — | Con Six: unos maniquíes la ignoran y otros intentan atacarla pero fallan; como en el juego original, Six no muere por ellos. Si Six va sola por delante, la mayoría de eventos no se activan (los dispara Mono), pero no hay bloqueo y puede terminar el recorrido |
 | Rayos X y salas de pacientes | ⚠️ | — | — | — | Los ascensores de los rayos X y el incinerador no arrancan si Six sube primero; se sale dejando que entre P1 y que la IA meta a Six (en Pendientes, urgencia alta, junto a los de la Escuela) |
 | La mano: persecución | — | — | — | — | |
 | El doctor: techo y persecución | — | — | — | — | |
