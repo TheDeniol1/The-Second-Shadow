@@ -99,7 +99,7 @@ end
 function E:lockRoute(pawn,iface,primaryIface)
  local api=self.api
  if not self:lockGrab(pawn,iface,primaryIface) then
-  if self.lockHeld and not self.box then api.native:routeMusicBox(false) end
+  if self.lockHeld and not self.box and not self.tvHeld then api.native:routeMusicBox(false) end
   if self.lockHeld then
    api.log('Eventos P2: candado soltado; '..math.max(0,(self.lockReads or 0)-(self.lockBase or 0))..' consultas respondidas con P2')
   end
@@ -212,7 +212,7 @@ function E:bossRoute(first,second,clock)
  end)
  on=ok and on or false
  if on then api.native:routeMusicBox(true)
- elseif self.bossHeld and not self.box and not self.lockHeld then api.native:routeMusicBox(false) end
+ elseif self.bossHeld and not self.box and not self.lockHeld and not self.tvHeld then api.native:routeMusicBox(false) end
  if on~=(self.bossHeld==true) then
   api.log(on and 'Monster Six: P2 lleva el arma; el combate sigue a P2' or 'Monster Six: el combate vuelve a P1')
  end
@@ -246,6 +246,52 @@ function E:slots(clock)
   end
  end
 end
+-- Teles de la Ciudad Pálida: algunas salidas (la del callejón alto,
+-- LVL_4_440_TallAlleyClimb, que acaba colgado de una cornisa) preguntan por
+-- «el jugador» al terminar el cruce, y el juego respondía P1 aunque cruzara
+-- P2: P1 aparecía en la salida colgado y caía, y P2 se quedaba sin animación.
+-- Mientras P2 cruza una tele (de meterse en la pantalla a terminar la salida)
+-- y P1 no, todas las consultas responden P2, como con los candados.
+local tvStart='ANIM_Player_TVPushThrough'
+local tvCrossing={'ANIM_Player_TVPushThrough','ANIM_Player_ExitWaitLoop','TVExit','TvExit'}
+E.tvGrace=.5
+E.tvLimit=12
+function E:tvAsset(pawn)
+ local api=self.api
+ local ok,name=pcall(function()
+  local control=pawn.mAnimationControlComponent
+  if not (api.live(control) and control:IsPlayingOverrideAnimation()) then return end
+  local asset=control.mCurrentAnimStateAsset
+  return api.live(asset) and asset:GetFullName() or nil
+ end)
+ return ok and name or nil
+end
+local function crossing(name)
+ if not name then return false end
+ for _,part in ipairs(tvCrossing) do if name:find(part,1,true) then return true end end
+ return false
+end
+function E:tvRoute(first,second,clock)
+ local api=self.api
+ local mine,theirs=self:tvAsset(second),self:tvAsset(first)
+ local trip=self.tvTrip
+ if not trip and mine and mine:find(tvStart,1,true) and not crossing(theirs) then
+  trip={since=clock,seen=clock};self.tvTrip=trip
+ end
+ if trip then
+  if crossing(mine) then trip.seen=clock end
+  if crossing(theirs) or clock<trip.since or clock-trip.seen>E.tvGrace or clock-trip.since>E.tvLimit then
+   self.tvTrip,trip=nil,nil
+  end
+ end
+ local on=trip~=nil
+ if on then api.native:routeMusicBox(true)
+ elseif self.tvHeld and not self.box and not self.lockHeld and not self.bossHeld then api.native:routeMusicBox(false) end
+ if on~=(self.tvHeld==true) then
+  api.log(on and 'Televisores: P2 cruza una tele; el juego le responde a P2' or 'Televisores: termina el cruce de P2')
+ end
+ self.tvHeld=on or nil
+end
 function E:interact(now,hit,clock)
  if not self.enabled then return end
  local api=self.api
@@ -269,6 +315,7 @@ function E:interact(now,hit,clock)
   self.box,self.boxReads=box,reads
  end
  self:bossRoute(first,second,clock or now or 0)
+ self:tvRoute(first,second,clock or now or 0)
  local address=target and not api.same(target,primary) and target:GetAddress() or nil
  if self.actor==address then return end
  -- Only this object's route: lock routes stay in place.
@@ -311,6 +358,7 @@ function E:setEnabled(on)
   self.frameBase,self.frameLogged,self.frameAt=nil,nil,nil
   self.box,self.swingUntil,self.boxReads,self.boxLogged=nil,nil,nil,nil
   self.bossHeld,self.bossActor,self.bossScan=nil,nil,nil
+  self.tvHeld,self.tvTrip=nil,nil
   self.api.native:routeActive(false)
  end
 end
