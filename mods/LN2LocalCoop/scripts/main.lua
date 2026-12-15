@@ -742,7 +742,8 @@ local finaleNative=FinaleNative.new({UE=UE,p1=p1,live=live,same=same,world=world
  stopPose=function(pawn,clip)cinematicNative:stopLocalPose(pawn,clip,true)end})
 local finaleApi=finaleNative:api()
 local finale=Finale.new(finaleApi)
-local secretEnding=SecretEnding.new({live=live,same=same,log=log,
+-- El final oculto «Tú y yo» queda fuera de la Beta 1 hasta pulirlo.
+local secretEnding=SecretEnding.new({disabled=true,live=live,same=same,log=log,
  animation=function(p)return finaleNative:animation(p)end,
  holdsWeapon=function(p)return finaleNative:holdsWeapon(p)end,
  p2Swing=function()return events and events.box=='golpe' end,

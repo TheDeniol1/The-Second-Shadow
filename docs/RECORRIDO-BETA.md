@@ -79,12 +79,13 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 
 | Tramo | Six | Dos Monos | Cámara | Controles | Notas |
 | --- | --- | --- | --- | --- | --- |
-| Pasillos de la Torre | — | — | — | — | |
-| Caja de música | — | — | — | — | |
+| Pasillos de la Torre | ✅ | — | — | — | Daniel ya jugó mucho el último capítulo; solo fallan la caja de música y la puerta del hacha cuando las hace P2 |
+| Puerta del hacha | ⛔ | — | — | — | Si la rompe P2, el teletransporte al otro lado no se hace bien y se bloquea. Falta un registro que lo recoja |
+| Caja de música | ⛔ | — | — | — | Si golpea P2, en todas las cajas P2 se queda sin poder moverse. Con golpes de P1 funciona. Falta un registro que lo recoja |
 | Combate con Six | — | — | — | — | |
 | Puente final | — | — | — | — | |
 | Créditos | — | — | — | — | |
-| Final oculto «Tú y yo» (último golpe de P2 como Dark Six) | — | no aplica | — | — | |
+| Final oculto «Tú y yo» (último golpe de P2 como Dark Six) | fuera de la Beta 1 | no aplica | — | — | Desactivado en el código hasta pulirlo: el puente es siempre el del juego |
 
 ## Comprobaciones de toda la partida
 

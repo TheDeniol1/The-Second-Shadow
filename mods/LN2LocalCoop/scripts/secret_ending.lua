@@ -26,6 +26,9 @@ end
 
 function Secret.new(api)
  local self=setmetatable({api=api},Secret)
+ -- Con api.disabled el final oculto no se activa nunca (queda fuera de la
+ -- Beta 1 hasta pulirlo): el puente final es siempre el del juego.
+ if api.disabled then return self end
  -- El final queda guardado: se puede cerrar el juego y volver al puente.
  local ok,saved=pcall(function() return api.restore and api.restore() end)
  self.armed=ok and saved==true or nil
@@ -81,6 +84,11 @@ end
 -- Dark Six acaba de desaparecer tras el último golpe.
 function Secret:darkSixRetired(six)
  local api=self.api
+ if api.disabled then
+  if self.armed then self:setArmed(false) end
+  self.lastHitter=nil
+  return false
+ end
  if not six then return self.armed==true end
  local unlocked=api.unlocked()
  if self.lastHitter==2 and unlocked then

@@ -144,4 +144,14 @@ local away=setup(true)
 away.armed=true
 local elsewhere=pawn('/Game/Levels/School/PLVL_School.X',gap);elsewhere.anim='ANIM_Player_GapHelpSixBetrayal'
 assert(away:update(elsewhere,1,true,false)==nil and away.armed,'the scene only starts on the Tower bridge')
+
+-- Beta 1: el final oculto queda desactivado aunque se cumplan las condiciones.
+local saved=true
+local off=Secret.new({disabled=true,live=function(v) return v~=nil end,same=function(a,b) return a==b end,
+ log=function() end,animation=function(p) return p.anim end,unlocked=function() return true end,
+ restore=function() return true end,store=function(on) saved=on end})
+assert(not off.armed,'a disabled hidden ending ignores a saved armed state')
+second.anim='ANIM_Player_HittingMusicBoxVoidLong';off:observe(first,second,true,true);second.anim=nil
+assert(not off:darkSixRetired(true) and not off.armed,'a disabled hidden ending never arms')
+assert(off:update(pawn(tower,gap),1,true,false)==nil,'a disabled hidden ending keeps the normal bridge')
 print('PASS: hidden ending needs the hidden achievement, Six mode and the last hit by Dark Six, then plays the bridge scene and credits.')
