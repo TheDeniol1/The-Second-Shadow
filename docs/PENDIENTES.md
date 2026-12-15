@@ -18,6 +18,8 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 | Ciudad Pálida | Dos Monos: al cruzar P2 la tele del callejón alto (LVL_4_440_TallAlleyClimb), la salida colgado de la cornisa se la llevaba P1, que caía y moría. | Corrección incluida (el juego responde P2 mientras P2 cruza una tele), falta comprobarla en partida |
 | Ciudad Pálida | Jugar como Six: en teles concretas (por ejemplo la que hay que tumbar y que al entrar lanza una escena) P2 se queda fuera, y si entra primero se rompe el cruce. | Quedarse fuera: corrección incluida (Six vuelve junto a P1 tras 4 s fuera de la vista), falta comprobarla. Entrar primero: falta saber qué se rompe (registro o vídeo) |
 | Ciudad Pálida | Jugar como Six: en los cruces por tele la cámara tiembla mucho en vertical. | Urgencia media. Falta saber con qué cámara del menú se jugaba y un vídeo corto |
+| Ciudad Pálida | Dos Monos: en el combate con el Hombre Delgado, a veces no ataca a P2 (solo algunas veces lo hace). | Leve, se puede jugar así |
+| Ciudad Pálida | Dos Monos: si P2 muere con un arma en la mano, al volver al punto de control el arma ya no se puede usar. | Leve, se puede jugar así |
 | Trampa de la jaula | La trampa puede asignarse al jugador equivocado al cruzar la cuerda después de cargar la zona. | Corrección incluida, falta comprobarla en partida |
 | Puntos de control | Si el mod no encuentra la animación de despertar, P2 aparece de pie junto a P1 en lugar de sentado. | Pendiente de localizar dónde ocurre |
 | Pantalla dividida | Algunos cruces entre planos o recargas con los jugadores en tramos distintos no están revisados. | En pruebas |
