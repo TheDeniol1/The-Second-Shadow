@@ -91,6 +91,19 @@ function N:prepareJoin(pc,pawn,primary)
   and c.live(pawn.CapsuleComponent) and c.live(primary.PlayerCameraManager)) then return false end
 
  local origin=first:K2_GetActorLocation()
+ -- Jugar como Six: P2 lleva a la Six de la historia y su Mono queda oculto y
+ -- sin colisión en la posición de Six. No hace falta esperar suelo libre
+ -- junto a P1: en la persecución del tren P1 echaba a correr y P2 no llegaba
+ -- a aparecer hasta mucho después.
+ if c.storySix and c.storySix(first) and pawn:IsAlive() then
+  self:joinHidden(pawn,false)
+  if not c.same(attempt.placed,pawn) then
+   if pawn:K2_SetActorLocation({X=origin.X,Y=origin.Y,Z=origin.Z+25},false,{},true)==false then return false end
+   attempt.placed,attempt.placedAt=pawn,now
+   c.log('Aparicion de P2: Jugar como Six, P2 toma a Six sin esperar suelo libre')
+  end
+  return true
+ end
  local spacing=math.max(100,first.CapsuleComponent:GetScaledCapsuleRadius()+pawn.CapsuleComponent:GetScaledCapsuleRadius()+12)
  local from={X=origin.X,Y=origin.Y,Z=origin.Z+4}
  local function clearPath(at)return c.clear(pawn,first,from,at)end

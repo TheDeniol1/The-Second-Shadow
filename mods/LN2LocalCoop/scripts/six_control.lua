@@ -267,9 +267,15 @@ function Six:sync(second,proxy,first,paused,scene,ready,intent,now)
   self:restore();pair=nil
  end
  if not c.live(story) or ((story.bHidden or not story:IsAlive()) and not (pair and scene)) then
+  -- Six desaparece justo después de que la tele la hipnotice: es el secuestro.
+  if self.entranced and not self.taken then
+   self.taken=true
+   c.log('Jugar como Six: la historia se lleva a Six tras la tele (secuestro)')
+  end
   self:restore();return
  end
  if not pair then
+  self.taken=nil
   local movement=proxy.CharacterMovement
   if not c.live(movement) then return end
   c.park()
