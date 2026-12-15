@@ -291,5 +291,89 @@ do
  assert(not m.bossHeld,'far from Monster Six nothing is routed')
  FindAllOf=oldAll
 end
+-- Teles: mientras P2 cruza y P1 no, las consultas del jugador responden P2.
+do
+ local route,logs=false,{}
+ local function actor(name)
+  local p={valid=true,anim=nil}
+  p.mAnimationControlComponent={valid=true,
+   IsPlayingOverrideAnimation=function()return p.anim~=nil end}
+  setmetatable(p.mAnimationControlComponent,{__index=function(_,k)
+   if k=='mCurrentAnimStateAsset' and p.anim then
+    return {valid=true,GetFullName=function()return 'AnimSequence /Game/Characters/Player/Animations/'..p.anim end}
+   end end})
+  return p
+ end
+ local a,b=actor(),actor()
+ local tv=Events.new({live=function(o)return o and o.valid end,log=function(s)logs[#logs+1]=s end,
+  native={routeMusicBox=function(_,on)route=on;return 0 end}})
+ tv:tvRoute(a,b,0)
+ assert(not route and not tv.tvHeld,'no crossing, no route')
+ b.anim='ANIM_Player_ExitWaitLoop'
+ tv:tvRoute(a,b,.1)
+ assert(not tv.tvHeld,'a crossing is only noticed from its start')
+ b.anim='ANIM_Player_TVPushThrough'
+ tv:tvRoute(a,b,1)
+ assert(route and tv.tvHeld,'P2 pushing through a TV routes lookups to P2')
+ b.anim='ANIM_Player_ExitWaitLoop';tv:tvRoute(a,b,2.5)
+ b.anim=nil;tv:tvRoute(a,b,2.8)
+ assert(route and tv.tvHeld,'the short gap before the exit animation keeps the route')
+ b.anim='ANIM_Player_TVExit_EndInHanging';tv:tvRoute(a,b,3)
+ assert(route,'the exit animation keeps the route')
+ b.anim=nil;tv:tvRoute(a,b,4);tv:tvRoute(a,b,4.6)
+ assert(not route and not tv.tvHeld,'the route ends after the exit')
+ b.anim='ANIM_Player_TVPushThrough';a.anim='ANIM_Player_ExitWaitLoop'
+ tv:tvRoute(a,b,5)
+ assert(not route,'no route while P1 is crossing too')
+ a.anim=nil;tv:tvRoute(a,b,5.1)
+ assert(route,'P2 alone again')
+ a.anim='ANIM_Player_TVPushThrough';tv:tvRoute(a,b,5.2)
+ assert(not route and not tv.tvHeld,'P1 starting a crossing ends P2s route')
+ a.anim=nil;b.anim='ANIM_Player_TVPushThrough';tv:tvRoute(a,b,10)
+ b.anim='ANIM_Player_ExitWaitLoop'
+ for t=10,23,.25 do tv:tvRoute(a,b,t) end
+ assert(not route,'a stuck crossing releases the route after the limit')
+end
+-- Sacar a Six de la tele: la escena empieza al acercarse; si llega P2, el juego responde P2.
+do
+ local route=false
+ local function actor(path,x,y,z)
+  local p={valid=true,at={X=x,Y=y,Z=z},GetFullName=function()return 'BP_PlayerPawn_C '..path..'PersistentLevel.Pawn'end}
+  function p:K2_GetActorLocation()return self.at end
+  p.mAnimationControlComponent={valid=true,IsPlayingOverrideAnimation=function()return p.anim~=nil end}
+  setmetatable(p.mAnimationControlComponent,{__index=function(_,k)
+   if k=='mCurrentAnimStateAsset' and p.anim then
+    return {valid=true,GetFullName=function()return 'AnimSequence /Game/'..p.anim end}
+   end end})
+  return p
+ end
+ local city='/Game/Levels/PaleCity/PLVL_PaleCIty.PLVL_PaleCity:'
+ local a,b=actor(city,-10731,43285,61035),actor(city,567,-52336,65935)
+ local pull=Events.new({live=function(o)return o and o.valid end,log=function()end,
+  native={routeMusicBox=function(_,on)route=on;return 0 end}})
+ Events.sixTV=nil
+ b.at={X=1800,Y=-48000,Z=65915};pull:tvRoute(a,b,0)
+ assert(not route,'without a known TV spot nothing is routed')
+ a.anim='BS_PullSixOutFromTV';pull:tvRoute(a,b,.1)
+ assert(Events.sixTV and Events.sixTV.X==1800,'the scene reaching a far P1 marks where P2 stood as the TV spot')
+ a.anim=nil;Events.sixTV={X=220,Y=-48544,Z=65915}
+ b.at={X=567,Y=-52336,Z=65935};pull:tvRoute(a,b,.5)
+ assert(not route,'far from the TV nothing is routed')
+ b.at={X=300,Y=-48300,Z=65915};pull:tvRoute(a,b,1)
+ assert(route,'P2 reaching Six alone routes lookups to P2')
+ b.anim='BS_PullSixOutFromTV';b.at={X=220,Y=-48500,Z=65915};pull:tvRoute(a,b,3)
+ assert(route,'the route lasts while P2 pulls Six out')
+ b.anim=nil;b.at={X=2000,Y=-46000,Z=65915};pull:tvRoute(a,b,3.2);assert(route,'a short grace after the pull')
+ pull:tvRoute(a,b,3.6);assert(not route,'the route ends once P2 leaves')
+ a.at={X=220,Y=-48544,Z=65915};b.at={X=217,Y=-48443,Z=65915};pull:tvRoute(a,b,4)
+ assert(not route,'P1 closer to the TV keeps the scene for P1')
+ a.at={X=0,Y=-48000,Z=65915};b.at={X=250,Y=-48500,Z=65915};a.anim='BS_PullSixOutFromTV';pull:tvRoute(a,b,5)
+ assert(not route,'no route while P1 is already pulling')
+ assert(Events.sixTV.X==220,'P1 pulling near P2 does not move the TV spot')
+ a.anim=nil
+ local c,d=actor('/Game/Levels/School/',0,0,0),actor('/Game/Levels/School/',220,-48544,65915)
+ pull:tvRoute(c,d,8);pull:tvRoute(c,d,9)
+ assert(not route,'only in the Pale City')
+end
 StaticFindObject=oldFind
 print('PASS: event attribution by real grab ownership, final axe pickup and strike, competing players, held-object diagnostics, context rule reporting, key locks and opt-in lifecycle.')

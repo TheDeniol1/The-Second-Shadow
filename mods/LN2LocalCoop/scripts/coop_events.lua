@@ -99,7 +99,7 @@ end
 function E:lockRoute(pawn,iface,primaryIface)
  local api=self.api
  if not self:lockGrab(pawn,iface,primaryIface) then
-  if self.lockHeld and not self.box then api.native:routeMusicBox(false) end
+  if self.lockHeld and not self.box and not self.tvHeld then api.native:routeMusicBox(false) end
   if self.lockHeld then
    api.log('Eventos P2: candado soltado; '..math.max(0,(self.lockReads or 0)-(self.lockBase or 0))..' consultas respondidas con P2')
   end
@@ -212,7 +212,7 @@ function E:bossRoute(first,second,clock)
  end)
  on=ok and on or false
  if on then api.native:routeMusicBox(true)
- elseif self.bossHeld and not self.box and not self.lockHeld then api.native:routeMusicBox(false) end
+ elseif self.bossHeld and not self.box and not self.lockHeld and not self.tvHeld then api.native:routeMusicBox(false) end
  if on~=(self.bossHeld==true) then
   api.log(on and 'Monster Six: P2 lleva el arma; el combate sigue a P2' or 'Monster Six: el combate vuelve a P1')
  end
@@ -246,6 +246,99 @@ function E:slots(clock)
   end
  end
 end
+-- Teles de la Ciudad Pálida: algunas salidas (la del callejón alto,
+-- LVL_4_440_TallAlleyClimb, que acaba colgado de una cornisa) preguntan por
+-- «el jugador» al terminar el cruce, y el juego respondía P1 aunque cruzara
+-- P2: P1 aparecía en la salida colgado y caía, y P2 se quedaba sin animación.
+-- Mientras P2 cruza una tele (de meterse en la pantalla a terminar la salida)
+-- y P1 no, todas las consultas responden P2, como con los candados.
+local tvStart='ANIM_Player_TVPushThrough'
+local tvCrossing={'ANIM_Player_TVPushThrough','ANIM_Player_ExitWaitLoop','TVExit','TvExit'}
+E.tvGrace=.5
+E.tvLimit=12
+E.pullGrace=.3
+local sixPull='PullSixOut'
+local city='/Game/Levels/PaleCity/PLVL_PaleCIty.'
+-- Dónde estaba P2 cuando la escena empezó (prueba de Daniel del 15-12 a las
+-- 09:52; P1 seguía en el punto de control, a 16 m). Si en otra partida la
+-- escena le llega a P1 lejos de P2, se apunta de nuevo dónde estaba P2.
+E.sixTV={X=1849,Y=-48285,Z=65936}
+E.sixTVReach=600
+local function distanceTo(a,b)return math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2)end
+function E:tvAsset(pawn)
+ local api=self.api
+ local ok,name=pcall(function()
+  local control=pawn.mAnimationControlComponent
+  if not (api.live(control) and control:IsPlayingOverrideAnimation()) then return end
+  local asset=control.mCurrentAnimStateAsset
+  return api.live(asset) and asset:GetFullName() or nil
+ end)
+ return ok and name or nil
+end
+local function crossing(name)
+ if not name then return false end
+ for _,part in ipairs(tvCrossing) do if name:find(part,1,true) then return true end end
+ return false
+end
+function E:tvRoute(first,second,clock)
+ local api=self.api
+ local mine,theirs=self:tvAsset(second),self:tvAsset(first)
+ local trip=self.tvTrip
+ if not trip and mine and mine:find(tvStart,1,true) and not crossing(theirs) then
+  trip={since=clock,seen=clock};self.tvTrip=trip
+ end
+ if trip then
+  if crossing(mine) then trip.seen=clock end
+  if crossing(theirs) or clock<trip.since or clock-trip.seen>E.tvGrace or clock-trip.since>E.tvLimit then
+   self.tvTrip,trip=nil,nil
+  end
+ end
+ -- Sacar a Six de la tele: la escena empieza sola al acercarse a la tele, y
+ -- el juego se la daba a P1 aunque fuera P2 quien llegaba (P1 lejos tiraba de
+ -- la nada y no se podía avanzar). Mientras P2 está junto a la tele de Six y
+ -- más cerca que P1, o mientras P2 tira de Six, el juego le responde a P2.
+ local pulling=mine and mine:find(sixPull,1,true)~=nil
+ local theirPull=theirs and theirs:find(sixPull,1,true)~=nil
+ local okName,name=pcall(function()return second:GetFullName()end)
+ if okName and type(name)=='string' and name:find(city,1,true) then
+  local okA,a=pcall(function()return first:K2_GetActorLocation()end)
+  local okB,b=pcall(function()return second:K2_GetActorLocation()end)
+  local near=false
+  if okA and okB and a and b then
+   local spot=E.sixTV
+   local mineD,theirD=spot and distanceTo(b,spot) or math.huge,spot and distanceTo(a,spot) or math.huge
+   near=spot~=nil and mineD<=E.sixTVReach and mineD<theirD
+   if near and not self.nearNoted then
+    self.nearNoted=true
+    api.log(string.format('Televisores: P2 llega a la tele de Six (P2 a %.0f, P1 a %.0f); el juego le responde a P2',mineD,theirD))
+   elseif not near then self.nearNoted=nil end
+   if theirPull and not self.pullReported then
+    self.pullReported=true
+    api.log(string.format('Televisores: P1 empieza a sacar a Six; P1 (%.0f, %.0f, %.0f), P2 (%.0f, %.0f, %.0f)',
+     a.X,a.Y,a.Z,b.X,b.Y,b.Z))
+    if distanceTo(a,b)>E.sixTVReach and not near then
+     E.sixTV={X=b.X,Y=b.Y,Z=b.Z}
+     api.log('Televisores: la tele de Six está donde llegó P2; al recargar, el juego le responderá a P2 allí')
+    end
+   elseif not theirPull then self.pullReported=nil end
+  end
+  if (near and not theirPull) or pulling then self.tvPull=clock end
+ end
+ local pull=self.tvPull and clock>=self.tvPull and clock-self.tvPull<=E.pullGrace
+ if not pull then self.tvPull=nil end
+ if pulling and not self.pullLogged then
+  self.pullLogged=true
+  api.log('Televisores: P2 saca a Six de la tele')
+ elseif not pulling then self.pullLogged=nil end
+ local on=trip~=nil or pull or false
+ if on then api.native:routeMusicBox(true)
+ elseif self.tvHeld and not self.box and not self.lockHeld and not self.bossHeld then api.native:routeMusicBox(false) end
+ if (trip~=nil)~=(self.tvTripLogged==true) then
+  api.log(trip and 'Televisores: P2 cruza una tele; el juego le responde a P2' or 'Televisores: termina el cruce de P2')
+  self.tvTripLogged=trip~=nil or nil
+ end
+ self.tvHeld=on or nil
+end
 function E:interact(now,hit,clock)
  if not self.enabled then return end
  local api=self.api
@@ -269,6 +362,7 @@ function E:interact(now,hit,clock)
   self.box,self.boxReads=box,reads
  end
  self:bossRoute(first,second,clock or now or 0)
+ self:tvRoute(first,second,clock or now or 0)
  local address=target and not api.same(target,primary) and target:GetAddress() or nil
  if self.actor==address then return end
  -- Only this object's route: lock routes stay in place.
@@ -311,6 +405,7 @@ function E:setEnabled(on)
   self.frameBase,self.frameLogged,self.frameAt=nil,nil,nil
   self.box,self.swingUntil,self.boxReads,self.boxLogged=nil,nil,nil,nil
   self.bossHeld,self.bossActor,self.bossScan=nil,nil,nil
+  self.tvHeld,self.tvTrip,self.tvPull,self.tvTripLogged=nil,nil,nil,nil
   self.api.native:routeActive(false)
  end
 end
