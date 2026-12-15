@@ -259,11 +259,10 @@ E.tvLimit=12
 E.pullGrace=.3
 local sixPull='PullSixOut'
 local city='/Game/Levels/PaleCity/PLVL_PaleCIty.'
--- Dónde está la tele de Six no se sabe todavía (no es el punto de control:
--- en la prueba del 15-12 P2 estaba a 16 m de P1 cuando empezó la escena). Si
--- la escena le llega a P1 estando lejos de P2, se apunta dónde estaba P2: es
--- la zona de la tele, y al recargar el punto de control ya le responde a P2.
-E.sixTV=nil
+-- Dónde estaba P2 cuando la escena empezó (prueba de Daniel del 15-12 a las
+-- 09:52; P1 seguía en el punto de control, a 16 m). Si en otra partida la
+-- escena le llega a P1 lejos de P2, se apunta de nuevo dónde estaba P2.
+E.sixTV={X=1849,Y=-48285,Z=65936}
 E.sixTVReach=600
 local function distanceTo(a,b)return math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2)end
 function E:tvAsset(pawn)
