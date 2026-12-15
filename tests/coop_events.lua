@@ -334,14 +334,12 @@ do
  for t=10,23,.25 do tv:tvRoute(a,b,t) end
  assert(not route,'a stuck crossing releases the route after the limit')
 end
--- Sacar a Six de la tele: P2 pulsa agarrar delante de la tele en la Ciudad Pálida.
+-- Sacar a Six de la tele: la escena empieza al acercarse; si llega P2, el juego responde P2.
 do
  local route=false
- local input={grab=false}
- local p1grab=false
- local function actor(path)
-  local p={valid=true,GetFullName=function()return 'BP_PlayerPawn_C '..path..'PersistentLevel.Pawn'end}
-  p.Mesh={valid=true,GetAnimInstance=function()return {valid=true}end}
+ local function actor(path,x,y,z)
+  local p={valid=true,at={X=x,Y=y,Z=z},GetFullName=function()return 'BP_PlayerPawn_C '..path..'PersistentLevel.Pawn'end}
+  function p:K2_GetActorLocation()return self.at end
   p.mAnimationControlComponent={valid=true,IsPlayingOverrideAnimation=function()return p.anim~=nil end}
   setmetatable(p.mAnimationControlComponent,{__index=function(_,k)
    if k=='mCurrentAnimStateAsset' and p.anim then
@@ -350,27 +348,25 @@ do
   return p
  end
  local city='/Game/Levels/PaleCity/PLVL_PaleCIty.PLVL_PaleCity:'
- local a,b=actor(city),actor(city)
+ local a,b=actor(city,-10731,43285,61035),actor(city,567,-52336,65935)
  local pull=Events.new({live=function(o)return o and o.valid end,log=function()end,
-  p1=function()return {Pawn=a}end,input=function()return input end,primaryGrab=function()return p1grab end,
   native={routeMusicBox=function(_,on)route=on;return 0 end}})
  pull:tvRoute(a,b,0)
- assert(not route,'nothing pressed, nothing routed')
- input.grab=true;pull:tvRoute(a,b,1)
- assert(route,'P2 reaching with an empty grab in the Pale City routes to P2')
- input.grab=false;b.anim='ANIM_Player_PullSixOutFromTV_IntoBS';pull:tvRoute(a,b,1.2)
- b.anim='BS_PullSixOutFromTV';pull:tvRoute(a,b,5)
+ assert(not route,'far from the TV nothing is routed')
+ b.at={X=300,Y=-48300,Z=65915};pull:tvRoute(a,b,1)
+ assert(route,'P2 reaching Six alone routes lookups to P2')
+ b.anim='BS_PullSixOutFromTV';b.at={X=220,Y=-48500,Z=65915};pull:tvRoute(a,b,3)
  assert(route,'the route lasts while P2 pulls Six out')
- b.anim=nil;pull:tvRoute(a,b,5.2);assert(route,'a short grace after the pull')
- pull:tvRoute(a,b,5.6);assert(not route,'the route ends after the pull')
- input.grab=true;p1grab=true;pull:tvRoute(a,b,6)
- assert(not route,'no route while P1 is grabbing too')
- p1grab=false;a.anim='BS_PullSixOutFromTV';pull:tvRoute(a,b,7)
+ b.anim=nil;b.at={X=2000,Y=-46000,Z=65915};pull:tvRoute(a,b,3.2);assert(route,'a short grace after the pull')
+ pull:tvRoute(a,b,3.6);assert(not route,'the route ends once P2 leaves')
+ a.at={X=220,Y=-48544,Z=65915};b.at={X=217,Y=-48443,Z=65915};pull:tvRoute(a,b,4)
+ assert(not route,'P1 closer to the TV keeps the scene for P1')
+ a.at={X=0,Y=-48000,Z=65915};b.at={X=250,Y=-48500,Z=65915};a.anim='BS_PullSixOutFromTV';pull:tvRoute(a,b,5)
  assert(not route,'no route while P1 is already pulling')
  a.anim=nil
- local c,d=actor('/Game/Levels/School/'),actor('/Game/Levels/School/')
+ local c,d=actor('/Game/Levels/School/',0,0,0),actor('/Game/Levels/School/',220,-48544,65915)
  pull:tvRoute(c,d,8);pull:tvRoute(c,d,9)
- assert(not route,'outside the Pale City an empty grab routes nothing')
+ assert(not route,'only in the Pale City')
 end
 StaticFindObject=oldFind
 print('PASS: event attribution by real grab ownership, final axe pickup and strike, competing players, held-object diagnostics, context rule reporting, key locks and opt-in lifecycle.')

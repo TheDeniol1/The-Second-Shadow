@@ -259,6 +259,11 @@ E.tvLimit=12
 E.pullGrace=.3
 local sixPull='PullSixOut'
 local city='/Game/Levels/PaleCity/PLVL_PaleCIty.'
+-- Donde Mono tira de Six al salir de la persecución (punto de control delante
+-- de la tele; registro del 15-12).
+local sixTV={X=220,Y=-48544,Z=65915}
+E.sixTVReach=600
+local function distanceTo(a,b)return math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2)end
 function E:tvAsset(pawn)
  local api=self.api
  local ok,name=pcall(function()
@@ -287,37 +292,31 @@ function E:tvRoute(first,second,clock)
    self.tvTrip,trip=nil,nil
   end
  end
- -- Sacar a Six de la tele: el juego empieza la escena con quien pregunta por
--- «el jugador» al pulsar agarrar, y respondía P1 aunque fuera P2 quien estaba
--- delante (P1 lejos tiraba de la nada y no se podía avanzar). En la Ciudad
--- Pálida, mientras P2 pulsa agarrar sin tener nada agarrado y P1 no, o
--- mientras P2 tira de Six, el juego le responde a P2.
+ -- Sacar a Six de la tele: la escena empieza sola al acercarse a la tele, y
+ -- el juego se la daba a P1 aunque fuera P2 quien llegaba (P1 lejos tiraba de
+ -- la nada y no se podía avanzar). Mientras P2 está junto a la tele de Six y
+ -- más cerca que P1, o mientras P2 tira de Six, el juego le responde a P2.
  local pulling=mine and mine:find(sixPull,1,true)~=nil
  local theirPull=theirs and theirs:find(sixPull,1,true)~=nil
  local okName,name=pcall(function()return second:GetFullName()end)
  if okName and type(name)=='string' and name:find(city,1,true) then
-  local input=api.input and api.input(api.p1 and api.p1()) or {}
-  local reach=input.grab and not self:activeGrab(second)
-   and not (api.primaryGrab and api.primaryGrab(first)) and not theirPull
-  if reach or pulling then self.tvPull=clock end
-  -- Diagnóstico: cada pulsación de agarrar de P2 y el inicio de la escena en P1.
-  if input.grab and not self.grabNoted then
-   self.grabNoted=true
-   local p1grab=api.primaryGrab and api.primaryGrab(first)
-   api.log(string.format('Televisores: P2 pulsa agarrar (agarre activo de P2=%s, P1 agarra=%s, P1 tira de Six=%s, ruta=%s)',
-    tostring(self:activeGrab(second)~=nil),tostring(p1grab==true),tostring(theirPull),tostring(reach==true)))
-  elseif not input.grab then self.grabNoted=nil end
-  if theirPull and not self.pullReported then
-   self.pullReported=true
-   local okD,d=pcall(function()
-    local a,b=first:K2_GetActorLocation(),second:K2_GetActorLocation()
-    return math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2)
-   end)
-   api.log(string.format('Televisores: P1 empieza a sacar a Six (P2 pulsó agarrar hace %s s, P1 agarra=%s, distancia P1-P2 %s)',
-    self.lastGrab and string.format('%.1f',clock-self.lastGrab) or 'nunca',
-    tostring(api.primaryGrab and api.primaryGrab(first)==true),okD and string.format('%.0f',d) or '?'))
-  elseif not theirPull then self.pullReported=nil end
-  if input.grab then self.lastGrab=clock end
+  local okA,a=pcall(function()return first:K2_GetActorLocation()end)
+  local okB,b=pcall(function()return second:K2_GetActorLocation()end)
+  local near=false
+  if okA and okB and a and b then
+   local mineD,theirD=distanceTo(b,sixTV),distanceTo(a,sixTV)
+   near=mineD<=E.sixTVReach and mineD<theirD
+   if near and not self.nearNoted then
+    self.nearNoted=true
+    api.log(string.format('Televisores: P2 llega a la tele de Six (P2 a %.0f, P1 a %.0f); el juego le responde a P2',mineD,theirD))
+   elseif not near then self.nearNoted=nil end
+   if theirPull and not self.pullReported then
+    self.pullReported=true
+    api.log(string.format('Televisores: P1 empieza a sacar a Six (P1 a %.0f de la tele, P2 a %.0f, P2 (%.0f, %.0f, %.0f))',
+     theirD,mineD,b.X,b.Y,b.Z))
+   elseif not theirPull then self.pullReported=nil end
+  end
+  if (near and not theirPull) or pulling then self.tvPull=clock end
  end
  local pull=self.tvPull and clock>=self.tvPull and clock-self.tvPull<=E.pullGrace
  if not pull then self.tvPull=nil end
