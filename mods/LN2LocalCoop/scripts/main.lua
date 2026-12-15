@@ -40,6 +40,7 @@ local HunterTrace=require('hunter_trace')
 local Cinematics=require('coop_cinematics')
 local CinematicNative=require('cinematic_native')
 local TVScene=require('cinematic_tv')
+local StoryTV=require('cinematic_tv_story')
 local LedgeRescue=require('hand_offer')
 local RescueInput=require('rescue_input')
 local Events=require('coop_events')
@@ -55,6 +56,7 @@ local Finale=require('finale_scene')
 local FinaleNative=require('finale_native')
 local SecretEnding=require('secret_ending')
 local Lift=require('coop_lift')
+local Leash=require('coop_leash')
 local ledgeRescue,primaryRecovery,weapons
 local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=true}
 local function log(s) print('[LN2LocalCoop] '..s..'\n') end
@@ -531,6 +533,36 @@ local cinematicTrace=CinematicTrace.new({live=live,same=same,world=world,p1=p1,
 cinematicTrace:install()
 local hunterTrace=HunterTrace.new({live=live,same=same,world=world,p1=p1,driver=driver,state=state,log=log})
 hunterTrace:install()
+-- Con Jugar como Six, la Six de la historia no muere: si el juego la deja sin
+-- vida es la historia la que la retira (en la Ciudad Pálida, el pasillo que se
+-- derrumba la separa de Mono). Contarlo como muerte de P2 volvía al punto de
+-- control en bucle. Solo el cuerpo propio de P2 (Mono o Dark Six) cuenta.
+local storySixGone
+-- Mientras P2 lleva a Six, su Mono está aparcado, oculto y sin colisión en la
+-- posición de Six: tampoco cuenta, aunque la historia lo arrastre con ella.
+local function deathSecond(six)
+ if live(six) then
+  local gone=not six:IsAlive()
+  if gone and not storySixGone then log('Jugar como Six: la historia retira a Six; no se vuelve al punto de control') end
+  storySixGone=gone
+  return nil
+ end
+ storySixGone=nil
+ return driver.pawn
+end
+-- Cuando la historia retira a Six, P2 recupera su Mono (Dark Six) donde estaba
+-- Six. En el pasillo que se derrumba ese sitio es mortal y P2 moría al
+-- aparecer. Se lleva junto a P1, que es quien sigue la historia.
+local function storySixRetired(six,first)
+ local retired=not live(six) or six.bHidden or not six:IsAlive()
+ local pawn=driver.pawn
+ if not (retired and live(pawn) and live(first) and world(first,pawn)) then return end
+ local at=first:K2_GetActorLocation()
+ pawn.CharacterMovement:StopMovementImmediately()
+ if pawn:K2_SetActorLocation({X=at.X,Y=at.Y,Z=at.Z+25},false,{},true)~=false then
+  log('Jugar como Six: la historia retiro a Six; P2 vuelve junto a P1')
+ end
+end
 local death=Death.new({live=live,same=same,sameWorld=world,
  alive=function(pawn)return pawn:IsAlive()end,
  begin=function(who,_,lost)
@@ -764,6 +796,24 @@ local television=TVScene.new({live=live,same=same,world=world,log=log,
   pawn.CharacterMovement:StopMovementImmediately()
   return pawn:K2_SetActorLocation(at,false,{},true)~=false
  end})
+local storyTV=StoryTV.new({live=live,same=same,world=world,log=log,
+ grounded=function(pawn)return live(pawn.CharacterMovement) and pawn.CharacterMovement.MovementMode==1 end,
+ canMove=function(pawn)return live(pawn.CharacterMovement)end,
+ landing=function(...)return finalBridge:destination(...)end,
+ move=function(pawn,at)
+  if same(pawn,driver.pawn) then driver:stop() end
+  pawn.CharacterMovement:StopMovementImmediately()
+  return pawn:K2_SetActorLocation(at,false,{},true)~=false
+ end,
+ -- Solo el actor y la malla principal: las piezas de ropa o sombrero ocultas a propósito siguen igual.
+ show=function(pawn)
+  if pawn.bHidden then pawn:SetActorHiddenInGame(false) end
+  local mesh=pawn.Mesh
+  if live(mesh) then
+   if mesh.bHiddenInGame then mesh:SetHiddenInGame(false,false) end
+   if not mesh.bVisible then mesh:SetVisibility(true,false) end
+  end
+ end})
 ledgeRescue=LedgeRescue.new({UE=UE,live=live,same=same,world=world,p1=p1,driver=driver,
  state=state,spawn=spawn,death=death,gamepad=gamepad,log=log,
  playpal=function()return sixControl:actor(),sixControl.ai~=nil end,
@@ -797,6 +847,7 @@ local function disable(reason)
  musicBox:reset()
   towerAxe:reset()
  television:reset()
+ storyTV:reset()
  hoist:reset()
  ledgeRescue:reset()
  sixControl:restore()
@@ -851,6 +902,7 @@ local function safe(fn)
    pcall(musicBox.reset,musicBox)
    pcall(towerAxe.reset,towerAxe)
    pcall(television.reset,television)
+   pcall(storyTV.reset,storyTV)
    pcall(hoist.reset,hoist)
    pcall(function() sixControl:restore() end)
    state.enabled=false; pcall(function() spawn:disable();driver:stop(); driver:remove() end)
@@ -870,6 +922,7 @@ RegisterHook('/Script/Helios.SpawningSystemsLibrary:RespawnPlayer',safe(function
   musicBox:reset()
   towerAxe:reset()
   television:reset()
+  storyTV:reset()
   sixAppearance:resetWardrobe()
   clearSeparation();spawn:invalidate(pc.Pawn)
  end
@@ -878,6 +931,57 @@ local keys,recent,held={},{},{}
 local callUntil,callFirst,callSecond
 -- Hasta cuándo se ve el aviso de Six tras volver de un abismo.
 local sixFallUntil=0
+-- Jugar como Six: Six vuelve junto a P1 si se queda fuera de la vista (el
+-- gestor de límites del juego está apagado mientras P2 la mueve).
+local sixCatchUp=Leash.new({offscreen=4,far=4000,farAfter=5})
+-- Diagnóstico del combate con el Hombre Delgado: tras el secuestro de Six, P2
+-- (Dark Six) podía adelantarse y pasar al último capítulo sin combate. Para
+-- encontrar qué lo dispara, el registro anota el punto de control y dónde
+-- está cada uno (cada segundo, si se movieron más de 1 m) hasta salir de la
+-- Ciudad Pálida.
+local takenTrace
+local function sixTaken(pawn)
+ if sixControl.taken then return true end
+ local story=sixAppearance:storyPawn(pawn)
+ return not live(story) or story.bHidden
+end
+local function checkpointName(first)
+ for _,start in ipairs(FindAllOf('BP_HeliosPlayerStart_C') or {}) do
+  if live(start) and world(start,first) and start:IsCurrentCheckpoint() then return start:GetFullName():match('[^%.]+$') end
+ end
+ return '?'
+end
+local function traceTaken(now,first,second)
+ local trace=takenTrace
+ if not trace then
+  trace={at=0};takenTrace=trace
+  log('Hombre Delgado: sin Six en la Ciudad Pálida; se anotan posiciones de P1 y P2')
+ end
+ if now-trace.at<1 then return end
+ trace.at=now
+ local okC,checkpoint=pcall(checkpointName,first)
+ checkpoint=okC and checkpoint or '?'
+ if checkpoint~=trace.checkpoint then
+  trace.checkpoint=checkpoint
+  log('Hombre Delgado: punto de control '..checkpoint)
+ end
+ local a,b=first:K2_GetActorLocation(),second:K2_GetActorLocation()
+ local last=trace.last
+ if last and math.abs(a.X-last[1])+math.abs(a.Y-last[2])+math.abs(a.Z-last[3])
+  +math.abs(b.X-last[4])+math.abs(b.Y-last[5])+math.abs(b.Z-last[6])<100 then return end
+ trace.last={a.X,a.Y,a.Z,b.X,b.Y,b.Z}
+ log(string.format('Hombre Delgado: P1 (%.0f, %.0f, %.0f) P2 (%.0f, %.0f, %.0f) distancia %.0f',
+  a.X,a.Y,a.Z,b.X,b.Y,b.Z,Leash.distance(a,b)))
+end
+-- Devuelve a P2 junto a P1 cuando la correa lo pide; registra el motivo.
+local function pullBack(leash,now,out,first,partner,what)
+ local at,from=live(first) and first:K2_GetActorLocation(),live(partner) and partner:K2_GetActorLocation()
+ if not leash:update(now,out,Leash.distance(at,from)) then return false end
+ local back=teleport:regroup(true)
+ if back then log('Jugar como Six: '..what..' '..leash.why..'; vuelve junto a P1')
+ else leash:retry(now) end
+ return back
+end
 local function trigger(name,fn)
  if not native:foreground() then return end
  local pc=p1()
@@ -1624,6 +1728,10 @@ LoopInGameThreadWithDelay(16,safe(function()
   local locked,follower=television:update(pc.Pawn,driver.pawn,UE.GetGameplayStatics():GetTimeSeconds(pc),eventsPaused)
   tvBlocked=locked and same(follower,driver.pawn)
  else television:reset() end
+ -- Teles de la historia (la del final de la Ciudad Pálida): el compañero sale junto a quien cruzó.
+ if eventPair and playing and not eventsPaused then
+  storyTV:update(pc.Pawn,driver.pawn,now)
+ elseif not eventPair then storyTV:reset() end
  -- También durante las órdenes y escenas de la historia, cuando P2 no lleva a Six.
  pcall(sixCutaway.update,sixCutaway,pc.Pawn,now,state.playAsSix and state.enabled and playing and playable
   and spawn.phase=='active' and not spawn.pending and not death.pending and native:ready()
@@ -1742,7 +1850,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  camera:update(now,view,pc)
  if not(separation.enabled and view and fg and playing and not musicBox:protectsSeparation()
    and not towerAxe:protectsSeparation() and not cinematics:protectsSeparation()
-   and not television:protectsSeparation()) then view=nil end
+   and not television:protectsSeparation() and not storyTV:protectsSeparation()) then view=nil end
  local expired=separation:update(now,lost,side,view~=nil,first and first:GetAddress(),second and second:GetAddress())
  if expired then view=nil end
  -- Reagrupar no usa la distorsión ni los latidos: solo la cuenta atrás y el efecto de TV.
@@ -1786,8 +1894,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   driver:remove(); status('Esperando una partida'); return
  end
  spawn:observe(pc.Pawn)
- local activeSecond=nativeSix and sixControl.ai and nativeSix or driver.pawn
- if (not spawn.pending or death.pending)and not death:update(pc,pc.Pawn,activeSecond) then
+ if (not spawn.pending or death.pending)and not death:update(pc,pc.Pawn,deathSecond(nativeSix)) then
   status('Volviendo al punto de control');return
  end
  local input=p2Input(pc)
@@ -1810,6 +1917,8 @@ LoopInGameThreadWithDelay(16,safe(function()
    ledgeRescue:reset();driver:stop();call:release()
   elseif nativeSix and not story then
    ledgeRescue:reset()
+   local okRetire,retireError=pcall(storySixRetired,nativeSix,pc.Pawn)
+   if not okRetire then log('Jugar como Six: no se pudo llevar a P2 junto a P1: '..tostring(retireError)) end
    syncAppearance(driver.pc,driver.pawn,pc)
   end
   nativeSix=story
@@ -1832,7 +1941,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   if not cinematics:driving() then driver:stop() end
   status('Secuencia del juego');return
  end
- if not death:update(pc,pc.Pawn,nativeSix and sixControl.ai and nativeSix or driver.pawn) then
+ if not death:update(pc,pc.Pawn,deathSecond(nativeSix)) then
   status('Volviendo al punto de control');return
  end
  local movementCamera=state.split and driver.pc.PlayerCameraManager or pc.PlayerCameraManager
@@ -1851,10 +1960,20 @@ LoopInGameThreadWithDelay(16,safe(function()
    sixControl:landed(back,now)
    -- Reloj del sistema: el tiempo del juego vuelve a 0 al cargar un punto de control.
    if back then sixFallUntil=os.clock()+4 end
-  end
+  elseif sixControl.ai and not separation.enabled then
+   pullBack(sixCatchUp,now,not state.split and lost==2 and same(second,nativeSix),pc.Pawn,nativeSix,'Six se quedó atrás,')
+  else sixCatchUp:reset() end
   status(rescuing and 'Ayuda de la mano: pulsa F1 / F2 o LB para retirarla' or
    (sixControl.ai and 'Cooperativo activado' or 'Secuencia del juego'))
   return
+ end
+ sixCatchUp:reset()
+ if state.playAsSix and firstPath and firstPath:find('/Game/Levels/PaleCity/PLVL_PaleCIty.',1,true)
+  and sixTaken(driver.pawn) then
+  pcall(traceTaken,now,pc.Pawn,driver.pawn)
+ elseif takenTrace then
+  takenTrace=nil
+  log('Hombre Delgado: fin del registro de posiciones ('..(firstPath and firstPath:match('/Game/Levels/([^/]+)/') or '?')..')')
  end
  if hoisting and hoist:blocks(driver.pawn) then
   call:release();driver:stop();return

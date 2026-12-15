@@ -699,6 +699,28 @@ local sn=SN.new({live=live,same=function(a,b)return a==b end,driver={pawn=p2i},p
 sn:placeIntro({location={X=0,Y=0,Z=0},rotation={Yaw=0}})
 check(moved and math.abs(moved.X)<1e-6 and moved.Y<-100 and fx==moved,'intro places P2 to the left of P1 with the TV effect')
 end
+-- Jugar como Six: P2 toma a Six al momento, sin esperar suelo libre junto a P1.
+do
+local SN=require('spawn_native')
+local placedAt,searched,logs=nil,false,{}
+local w={}
+local first={valid=true,world=w,IsAlive=function()return true end,K2_GetActorLocation=function()return {X=10,Y=20,Z=30}end,
+ CharacterMovement={valid=true},CapsuleComponent={valid=true}}
+local pawn={valid=true,world=w,IsAlive=function()return true end,K2_SetActorLocation=function(_,at)placedAt=at;return true end,
+ CharacterMovement={valid=true},CapsuleComponent={valid=true}}
+local primary={valid=true,Pawn=first,PlayerCameraManager={valid=true}}
+local storySix=true
+local sn=SN.new({live=live,same=function(a,b)return a==b and live(a)end,world=function(a,b)return a.world==b.world end,
+ clock=function()return 1 end,log=function(s)logs[#logs+1]=s end,storySix=function()return storySix end,
+ landing=function()searched=true end,clear=function()return true end})
+local joining={valid=true}
+check(sn:prepareJoin(joining,pawn,primary)==true and placedAt and placedAt.X==10 and placedAt.Z==55 and not searched,
+ 'Six mode takes Six at once without searching free ground')
+placedAt=nil
+check(sn:prepareJoin(joining,pawn,primary)==true and placedAt==nil,'the hidden Mono is placed once')
+storySix=false
+check(not pcall(sn.prepareJoin,sn,{valid=true},pawn,primary),'without a story Six the normal free-ground search runs')
+end
 local SpawnNative=require('spawn_native')
 local nativeMode=5
 StaticFindObject=function()return {valid=true,GetHeliosGameState=function()return nativeMode end}end
@@ -1250,6 +1272,7 @@ dofile('tests/six_appearance.lua')
 dofile('tests/mono_skin.lua')
 dofile('tests/p2_voice.lua')
 dofile('tests/six_control.lua')
+dofile('tests/coop_leash.lua')
 dofile('tests/six_cutaway.lua')
 dofile('tests/coop_deep_mud.lua')
 dofile('tests/six_hoist.lua')
@@ -1263,6 +1286,7 @@ dofile('tests/cinematic_trace.lua')
 dofile('tests/cinematics.lua')
 dofile('tests/cinematic_raft.lua')
 dofile('tests/cinematic_tv.lua')
+dofile('tests/cinematic_tv_story.lua')
 dofile('tests/ledge_rescue.lua')
 dofile('tests/hand_rescue.lua')
 dofile('tests/hand_offer.lua')

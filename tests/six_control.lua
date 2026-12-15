@@ -162,6 +162,25 @@ do
  assert(guard.ai,'a short pause keeps control')
  guard:sync(second2,proxy2,first2,false,false,true,false,2*Six.rescueAfter+3+Six.idleReturn+.1)
  assert(not guard.ai and brain2.tick,'when P2 lets go the order returns to the story')
+ -- Six hipnotizada por la tele: la orden que sigue (el secuestro) no se interrumpe.
+ local control2=story2.mAnimationControlComponent
+ local tvAsset={GetFullName=function()return 'AnimSequence /Game/Characters/Six/Animations/ANIM_Six_TVEvent_ExitHallwayPaleCity'end}
+ control2.IsPlayingOverrideAnimation=function()return true end
+ control2.mCurrentAnimStateAsset=tvAsset
+ orders2.mQueuedScriptedOrders={}
+ local t0=30
+ guard:sync(second2,proxy2,first2,false,false,true,true,t0)
+ assert(guard.entranced and not guard.ai,'the TV event entrances Six')
+ control2.IsPlayingOverrideAnimation=function()return false end
+ control2.mCurrentAnimStateAsset=nil
+ orders2.mQueuedScriptedOrders={{}}
+ guard:sync(second2,proxy2,first2,false,false,true,true,t0+1)
+ guard:sync(second2,proxy2,first2,false,false,true,true,t0+1+2*Six.rescueAfter)
+ assert(guard.entranced and not guard.ai,'the safety net never takes an entranced Six from her story order')
+ orders2.mQueuedScriptedOrders={}
+ guard:sync(second2,proxy2,first2,false,false,true,true,t0+2+2*Six.rescueAfter)
+ guard:sync(second2,proxy2,first2,false,false,true,true,t0+3+2*Six.rescueAfter+Six.entrancedClear)
+ assert(not guard.entranced and guard.ai,'once the order ends P2 keeps Six as usual')
  orders2.mQueuedScriptedOrders={}
  -- Escaleras: P2 empuja sin avanzar con P1 encima; la IA de Six la lleva.
  first2.Pawn.position={X=100,Y=0,Z=10+Six.climbHeight+80}
@@ -223,6 +242,27 @@ do
  story2.position={X=100,Y=0,Z=10-Six.lostDepth-10}
  assert(not guard:fell(t+70) and guard:fell(t+70+Six.lostTime+.1),'standing far below P1 for a while is lost')
  story2.CharacterMovement.MovementMode=1
+end
+-- Secuestro: Six desaparece tras la tele y queda marcada como llevada por la historia.
+do
+ local proxy3,story3=pawn(1),pawn(12)
+ local second3={Pawn=proxy3,world=world,Player={ControllerId=1}}
+ local pc3={Pawn=pawn(0),world=world}
+ proxy3.Controller=second3
+ connect(story3)
+ local taken=Six.new({live=live,same=same,world=function(a,b)return a.world==b.world end,
+  key=function(name)return name end,log=function()end,storyPawn=function()return story3 end,park=function()end})
+ assert(taken:sync(second3,proxy3,pc3,false,false,true)==story3 and not taken.taken,'visible Six is not taken')
+ taken.entranced=os.clock()
+ story3.bHidden=true
+ taken:sync(second3,proxy3,pc3,false,false,true)
+ assert(taken.taken and not taken:actor(),'Six hidden right after the TV trance is a kidnapping')
+ story3.bHidden=false
+ taken:sync(second3,proxy3,pc3,false,false,true)
+ assert(not taken.taken,'Six back in the game clears the kidnapping')
+ story3.bHidden=true
+ taken:sync(second3,proxy3,pc3,false,false,true)
+ assert(not taken.taken,'Six hidden without the TV trance is not a kidnapping')
 end
 print('PASS: story Six is the only active body, with reversible controls, story orders, pause, and Dark Six handoff.')
 
