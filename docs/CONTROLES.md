@@ -58,6 +58,7 @@ En algunas escenas el juego mueve a Six por su cuenta; P2 recupera el control al
 - **Multijugador → 2 → 4 · Dividida vertical.** P1 a la izquierda, P2 a la derecha, con seguimiento independiente y el audio anclado a la cámara de P1.
 - **Multijugador → 2 → 5 · Llenar pantalla.** Quita las barras negras de cada vista en ambas orientaciones. En la horizontal se conserva la altura original de la cámara y se ve más escena a los lados, sin zoom. Al desactivarlo se recupera el encuadre original. El modo de cámara y esta opción se guardan.
 - **Multijugador → 2 → 6 · Encuadre original.** Sí o No. Con Sí, el mod no toca la cámara y queda la del juego tal cual; las opciones 1 a 5 se desactivan. La flecha que señala al compañero fuera de cuadro sigue activa.
+- **Multijugador → 2 → 7 · Primera persona P2 (experimental).** Solo con pantalla dividida: P2 ve desde los ojos de su Mono y mira con la palanca derecha. Submenú con **Activar**, **Campo de visión** (60° a 120°) y **Ver brazos**. [Cómo funciona](PRIMERA-PERSONA.md).
 
 P2 apunta y mueve la cámara como P1 en el juego original: con la **palanca derecha** del mando o sus teclas de apuntar (por defecto **Num 8 4 5 6**; con el preset del teclado numérico, **Inicio**, **Fin**, **Supr** y **Av Pág**). En pantalla dividida mueve su propia vista y, si lleva la linterna, la apunta. En cámara compartida solo apunta la linterna: la cámara sigue siendo la de P1 y P2 no la mueve. Esto solo funciona cuando P2 juega como Mono; con **Jugar como Six**, el stick derecho y las teclas de apuntar no hacen nada.
 

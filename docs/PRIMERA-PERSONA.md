@@ -1,6 +1,58 @@
 # Primera persona en pantalla dividida (función prevista)
 
-Idea para después de la 1.0: con la pantalla dividida activa, que cada jugador pueda ver su mitad desde los ojos de su personaje en lugar de con la cámara lateral del juego. Aún no está empezada; aquí apunto cómo la haría, en qué orden y qué puede salir mal.
+Idea para después de la 1.0: con la pantalla dividida activa, que cada jugador pueda ver su mitad desde los ojos de su personaje en lugar de con la cámara lateral del juego. Ya hay un **prototipo experimental solo para P2** (ver [Estado actual](#estado-actual-prototipo-experimental)); el resto del documento es el plan para llegar a la versión completa, las ideas para mejorarla y qué puede salir mal.
+
+## Estado actual (prototipo experimental)
+
+### Cómo se usa
+
+1. **Multijugador → 2 → 3 o 4** (pantalla dividida horizontal o vertical).
+2. **Multijugador → 2 → 7 · Primera persona P2 (experimental)** abre el submenú:
+   - **1 · Activar**: Sí / No.
+   - **2 · Campo de visión**: de 60° a 120°, de 5 en 5, con Izquierda / Derecha (la tecla 2 da la vuelta). Por defecto 85°.
+   - **3 · Ver brazos**: Sí / No.
+3. P2 mira con la palanca derecha (o las teclas de apuntar) y avanza hacia donde mira. Las tres opciones se guardan en `preferences.ini` como `fp.on`, `fp.fov` y `fp.arms`.
+
+Probado en partida por Daniel: el movimiento funciona bien y, ocultando el cuerpo de P2 en su vista, ya no estorba.
+
+### Cómo funciona por dentro
+
+- **DLL (`tools/native-build/ln2_native.c`).** `first_person(vista, x, y, z, pitch, yaw, roll, fov)` guarda una pose para la vista 0 (P1) o 1 (P2); `first_person(vista)` sin más la apaga. `apply_first_person` la escribe en la vista ya calculada por el juego (`CameraCachePrivate`, POV en `0x1a20`: posición `+0x0`, giro `+0xc`, lente `+0x18`), en el mismo gancho de cámara que usan **Llenar pantalla** y **Encuadre compartido**. Solo actúa en modo dividido (`camera_mode==2`) y se apaga sola con `shared_camera(0)`. La vista 0 ya está preparada en la DLL aunque Lua todavía no la usa.
+- **`first_person.lua`.** Cada fotograma toma el hueso `skinned_c_head_bn` del Mono de P2 (si no existe, la cápsula + 40), lo suaviza, lo adelanta un poco según la mirada (6 cm; 16 cm con **Ver brazos**) y se lo pasa a la DLL con el giro que lleva la palanca derecha (140°/s horizontal, 90°/s vertical, límite ±70°). Si la cabeza salta más de 3 m (teletransporte, punto de control), la cámara salta con ella en vez de cruzar el nivel.
+- **Ocultar a P2 en su vista.** `SetOwnerNoSee` no sirve: la cámara de Helios no tiene al Mono como dueño de la vista. Lo que funciona es añadir el Mono y lo que lleva enganchado (sombrero) a `HiddenActors` del controlador de P2, que solo afecta a su mitad. Si un día esa lista no se pudiera ampliar desde Lua, se oculta la cabeza con `HideBoneByName` (en las dos vistas). Con **Ver brazos** solo se ocultan los accesorios y la cámara se adelanta para dejar la cabeza detrás.
+- **`main.lua`.** Después de decidir si hay pantalla dividida, llama a `camera.firstPerson:update(...)`. Solo se activa con la pantalla dividida en juego, sin escena bloqueando y sin Jugar como Six; en cualquier otro caso se apaga y vuelve la cámara normal. El giro que devuelve sustituye al de la cámara para mover a P2, y en primera persona la palanca derecha deja de apuntar la linterna. El objeto vive en `camera.firstPerson` (y `state.fp` para el menú) porque `main.lua` está en el límite de 200 variables locales: no añadas `local` nuevos al nivel superior.
+- **Menú.** Página `firstPerson` en `coop_menu.lua` (vuelve a `camera` con Atrás); textos en inglés en `coop_locale.lua`.
+- **Pruebas.** `npm run test:native` comprueba que la pose solo se escribe en la vista elegida y en modo dividido. `tests/main_hooks.lua` cuenta 7 opciones en la página de cámara.
+
+### Qué apunta el log
+
+- `Primera persona de P2: activada (experimental)` al entrar.
+- `Primera persona: P2 oculto solo en su vista` o `brazos visibles, ocultos solo los accesorios de P2`: método de ocultado en uso. Si sale `se oculta la cabeza en las dos vistas`, la lista de ocultos no funcionó.
+- `Primera persona: piezas de P2: …` (una vez): las piezas visibles del Mono. Sirve para ver si la cabeza o la capucha son una pieza aparte que se pueda ocultar sola.
+- `Primera persona: no se encontró el hueso de la cabeza` si el esqueleto no es el del Mono.
+
+### Límites conocidos
+
+- Solo P2 y solo con Mono; con Jugar como Six no se aplica.
+- Sin niebla ni desenfoque: los recortes del escenario se ven tal cual.
+- Con **Ver brazos** puede verse algo de pelo o capucha al mirar hacia abajo o al correr.
+- La palanca derecha no apunta la linterna mientras está activa.
+- No hay transición suave al entrar o salir (escenas, muerte, teletransporte): la cámara cambia de golpe.
+
+## Ideas para mejorarlo
+
+Por orden de lo que más se notaría:
+
+1. **Niebla y desenfoque** (sección de abajo). Es lo que más ayuda con los escenarios recortados.
+2. **Ocultar solo la cabeza en la vista de P2.** Si el log de piezas muestra la cabeza o la capucha como pieza aparte, añadirla a `HiddenPrimitiveComponents` del controlador de P2 en lugar de ocultar todo el Mono. Si no, crear una copia del cuerpo sin cabeza solo visible para P2 (con `bOnlyOwnerSee` en una pieza que sí sea de su controlador) y ocultar la original en su vista. Así se ven brazos, manos y pies sin estorbos.
+3. **La linterna sigue la mirada.** Pasar la dirección de la mirada como apuntado de la linterna (`native.faceDirection`), para que ilumine hacia donde mira P2 en vez de quedar apagada en la palanca.
+4. **Transiciones suaves.** Mezclar medio segundo entre la vista del juego y la de la cabeza al entrar y salir, en lugar del cambio de golpe.
+5. **Menos balanceo.** Separar el movimiento de la cabeza en dos: seguir rápido la altura (saltos, agacharse) y suavizar más el vaivén lateral al correr. Opción de **Balanceo: Normal / Suave / Ninguno**.
+6. **P1 en primera persona.** La DLL ya acepta la vista 0. Falta saber si el juego mueve a P1 respecto a su cámara; si no, girar su dirección como se hace con P2. La mirada de P1 iría con el ratón o con la palanca derecha de su mando.
+7. **Six.** Mismo esqueleto con otro tamaño: ajustar altura y adelanto, y comprobar que la IA de Six no gire la cabeza en contra de la mirada.
+8. **Agarrarse y trepar.** En bordes, cuerdas y escaleras la cabeza gira mucho. Pasar a tercera persona cercana mientras dure el agarre, o fijar la mirada hacia la pared.
+9. **Lista de tramos.** Ir anotando dónde no funciona (persecuciones, puzles de vista lateral) para forzar ahí la cámara normal con un aviso, y la distancia de niebla de cada tramo.
+10. **Pequeños extras.** Una marca discreta en el centro para saber a dónde mira P2, el indicador del compañero adaptado a primera persona y una tecla rápida para alternar sin entrar al menú.
 
 ## Cómo se vería
 
@@ -50,6 +102,6 @@ Para que los huecos del escenario no se noten, la vista en primera persona lleva
 - **Interfaz.** La flecha que señala al compañero fuera de cuadro, los avisos y el efecto de distancia entre jugadores están pensados para la cámara lateral y habrá que revisarlos.
 - **Direcciones de memoria.** La DLL escribe en la cámara por posiciones de memoria fijas de esta versión del juego. Si el juego se actualiza, hay que volver a localizarlas, igual que con **Llenar pantalla**.
 
-## Lo primero que haría
+## Lo primero que haría (hecho)
 
-Un prototipo de un día para responder la pregunta que decide si vale la pena: cómo se ven dos o tres zonas conocidas (la Escuela, el pasillo del Hospital, una calle de la Ciudad Pálida) con la cámara en la cabeza de P2, una niebla sencilla y el desenfoque de lo lejano. Si con eso los huecos del escenario son pocos, se sigue con los pasos 2 a 9; si son muchos, la función se puede dejar como modo experimental o descartar.
+Ya está hecho, sin niebla ni desenfoque todavía (ver [Estado actual](#estado-actual-prototipo-experimental)). La idea era un prototipo de un día para responder la pregunta que decide si vale la pena: cómo se ven dos o tres zonas conocidas (la Escuela, el pasillo del Hospital, una calle de la Ciudad Pálida) con la cámara en la cabeza de P2, una niebla sencilla y el desenfoque de lo lejano. Si con eso los huecos del escenario son pocos, se sigue con los pasos 2 a 9; si son muchos, la función se puede dejar como modo experimental o descartar.
