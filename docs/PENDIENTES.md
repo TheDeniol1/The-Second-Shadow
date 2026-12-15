@@ -42,3 +42,4 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 - **Cruzar las teles de la mano** (idea de pulido). Quien llega primero a una tele se para delante, se gira y ofrece la mano; cuando el otro la toma, los dos cruzan juntos con una animación compartida. Hoy el compañero solo aparece junto a quien cruzó.
 - **Teletransporte propio de Dark Six.** Cuando P2 juega como Dark Six y usa el teletransporte, se verá una animación distinta del efecto de televisor que se usa normalmente.
 - **Audio independiente** para cada vista en pantalla dividida.
+- **Primera persona en pantalla dividida.** Con la pantalla dividida, que cada jugador pueda ver su mitad desde los ojos de su personaje. [Plan de cómo se haría](PRIMERA-PERSONA.md).
