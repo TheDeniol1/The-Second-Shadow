@@ -300,10 +300,24 @@ function E:tvRoute(first,second,clock)
   local reach=input.grab and not self:activeGrab(second)
    and not (api.primaryGrab and api.primaryGrab(first)) and not theirPull
   if reach or pulling then self.tvPull=clock end
-  if theirPull and not self.pullReported and self.tvPull and clock-self.tvPull<2 then
+  -- Diagnóstico: cada pulsación de agarrar de P2 y el inicio de la escena en P1.
+  if input.grab and not self.grabNoted then
+   self.grabNoted=true
+   local p1grab=api.primaryGrab and api.primaryGrab(first)
+   api.log(string.format('Televisores: P2 pulsa agarrar (agarre activo de P2=%s, P1 agarra=%s, P1 tira de Six=%s, ruta=%s)',
+    tostring(self:activeGrab(second)~=nil),tostring(p1grab==true),tostring(theirPull),tostring(reach==true)))
+  elseif not input.grab then self.grabNoted=nil end
+  if theirPull and not self.pullReported then
    self.pullReported=true
-   api.log('Televisores: P1 recibió sacar a Six de la tele aunque P2 pulsaba agarrar')
+   local okD,d=pcall(function()
+    local a,b=first:K2_GetActorLocation(),second:K2_GetActorLocation()
+    return math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2)
+   end)
+   api.log(string.format('Televisores: P1 empieza a sacar a Six (P2 pulsó agarrar hace %s s, P1 agarra=%s, distancia P1-P2 %s)',
+    self.lastGrab and string.format('%.1f',clock-self.lastGrab) or 'nunca',
+    tostring(api.primaryGrab and api.primaryGrab(first)==true),okD and string.format('%.0f',d) or '?'))
   elseif not theirPull then self.pullReported=nil end
+  if input.grab then self.lastGrab=clock end
  end
  local pull=self.tvPull and clock>=self.tvPull and clock-self.tvPull<=E.pullGrace
  if not pull then self.tvPull=nil end
