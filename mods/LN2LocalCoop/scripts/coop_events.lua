@@ -256,6 +256,9 @@ local tvStart='ANIM_Player_TVPushThrough'
 local tvCrossing={'ANIM_Player_TVPushThrough','ANIM_Player_ExitWaitLoop','TVExit','TvExit'}
 E.tvGrace=.5
 E.tvLimit=12
+E.pullGrace=.3
+local sixPull='PullSixOut'
+local city='/Game/Levels/PaleCity/PLVL_PaleCIty.'
 function E:tvAsset(pawn)
  local api=self.api
  local ok,name=pcall(function()
@@ -284,11 +287,36 @@ function E:tvRoute(first,second,clock)
    self.tvTrip,trip=nil,nil
   end
  end
- local on=trip~=nil
+ -- Sacar a Six de la tele: el juego empieza la escena con quien pregunta por
+-- «el jugador» al pulsar agarrar, y respondía P1 aunque fuera P2 quien estaba
+-- delante (P1 lejos tiraba de la nada y no se podía avanzar). En la Ciudad
+-- Pálida, mientras P2 pulsa agarrar sin tener nada agarrado y P1 no, o
+-- mientras P2 tira de Six, el juego le responde a P2.
+ local pulling=mine and mine:find(sixPull,1,true)~=nil
+ local theirPull=theirs and theirs:find(sixPull,1,true)~=nil
+ local okName,name=pcall(function()return second:GetFullName()end)
+ if okName and type(name)=='string' and name:find(city,1,true) then
+  local input=api.input and api.input(api.p1 and api.p1()) or {}
+  local reach=input.grab and not self:activeGrab(second)
+   and not (api.primaryGrab and api.primaryGrab(first)) and not theirPull
+  if reach or pulling then self.tvPull=clock end
+  if theirPull and not self.pullReported and self.tvPull and clock-self.tvPull<2 then
+   self.pullReported=true
+   api.log('Televisores: P1 recibió sacar a Six de la tele aunque P2 pulsaba agarrar')
+  elseif not theirPull then self.pullReported=nil end
+ end
+ local pull=self.tvPull and clock>=self.tvPull and clock-self.tvPull<=E.pullGrace
+ if not pull then self.tvPull=nil end
+ if pulling and not self.pullLogged then
+  self.pullLogged=true
+  api.log('Televisores: P2 saca a Six de la tele')
+ elseif not pulling then self.pullLogged=nil end
+ local on=trip~=nil or pull or false
  if on then api.native:routeMusicBox(true)
  elseif self.tvHeld and not self.box and not self.lockHeld and not self.bossHeld then api.native:routeMusicBox(false) end
- if on~=(self.tvHeld==true) then
-  api.log(on and 'Televisores: P2 cruza una tele; el juego le responde a P2' or 'Televisores: termina el cruce de P2')
+ if (trip~=nil)~=(self.tvTripLogged==true) then
+  api.log(trip and 'Televisores: P2 cruza una tele; el juego le responde a P2' or 'Televisores: termina el cruce de P2')
+  self.tvTripLogged=trip~=nil or nil
  end
  self.tvHeld=on or nil
 end
@@ -358,7 +386,7 @@ function E:setEnabled(on)
   self.frameBase,self.frameLogged,self.frameAt=nil,nil,nil
   self.box,self.swingUntil,self.boxReads,self.boxLogged=nil,nil,nil,nil
   self.bossHeld,self.bossActor,self.bossScan=nil,nil,nil
-  self.tvHeld,self.tvTrip=nil,nil
+  self.tvHeld,self.tvTrip,self.tvPull,self.tvTripLogged=nil,nil,nil,nil
   self.api.native:routeActive(false)
  end
 end
