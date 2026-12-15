@@ -146,6 +146,9 @@ local function menuDown(pc,key)
  return down(pc,key)
 end
 local camera=Camera.new(native.api,live,log)
+-- Sin local nuevo: main.lua está en el límite de 200 variables locales.
+camera.firstPerson=require('first_person').new(native.api,live,log)
+state.fp=camera.firstPerson
 local savedPreferences=''
 if preferences then
  -- El ZIP no trae preferences.ini para no pisar tus ajustes al actualizar:
@@ -181,6 +184,7 @@ end
 local function modCamera()return not state.cameraOriginal and (state.cameraMode==1 or state.cameraMode==2)end
 camera.framing=state.cameraMode==2
 state.fillScreen=('\n'..savedPreferences..'\n'):match('\ncamera%.fill=1\r?\n')~=nil
+camera.firstPerson:load(savedPreferences)
 -- La observación de consultas de jugador (Sujeto) es solo para investigar
 -- eventos nuevos: revisa cada consulta del juego y daba tirones en la Escuela.
 -- Se enciende a mano con diag.subject=1 en preferences.ini.
@@ -321,6 +325,7 @@ local function save()
    ..'\nseparation.tv='..(separation.tv and '1' or '0')..'\n')
   f:write('camera.original='..(state.cameraOriginal and '1' or '0')..'\n')
   f:write('camera.fill='..(state.fillScreen and '1' or '0')..'\n')
+  f:write(camera.firstPerson:serialize())
   f:write('ui.language='..state.language..'\n')
   f:write('rescue.air='..(state.airRescue and '1' or '0')..'\n')
   f:write('rescue.jump='..(state.jumpAssist and '1' or '0')..'\n')
@@ -1045,6 +1050,7 @@ end
 if devF6 then bind(Key.F6,'F6',toggleMenu) end
 bind(Key.F7,'F7',function()if not state.menu or homeMenu() or playMenu() or state.menuPage=='gamepad' then toggle()end end)
 bind(Key.ONE,'One',function()
+ if state.menu and state.menuPage=='firstPerson' then if camera.firstPerson:option(1) then save() end return end
  if separationMenu() then separationOption(1);return end
  if homeMenu() then state.menuPage='play';driver:stop()
  elseif playMenu() then toggle()
@@ -1055,6 +1061,7 @@ bind(Key.ONE,'One',function()
  else assignGamepad(1) end
 end)
 bind(Key.TWO,'Two',function()
+ if state.menu and state.menuPage=='firstPerson' then if camera.firstPerson:option(2) then save() end return end
  if separationMenu() then separationOption(2);return end
  if homeMenu() then
   state.menuPage='camera'
@@ -1073,6 +1080,7 @@ bind(Key.TWO,'Two',function()
  end
 end)
 bind(Key.THREE,'Three',function()
+ if state.menu and state.menuPage=='firstPerson' then if camera.firstPerson:option(3) then save() end return end
  if separationMenu() then separationOption(3);return end
  local pc=p1()
  if homeMenu() and state.playAsSix then
@@ -1093,6 +1101,10 @@ bind(Key.THREE,'Three',function()
  else assignGamepad(3) end
 end)
 bind(Key.SEVEN,'Seven',function()
+ if cameraMenu() then
+  state.menuPage='firstPerson';driver:stop()
+  return
+ end
  if homeMenu() then
   state.menuPage='gamepad'
   driver:stop()
@@ -1522,6 +1534,8 @@ LoopInGameThreadWithDelay(16,safe(function()
     -(edge('left',any('Left','Gamepad_DPad_Left','Gamepad_LeftStick_Left')) and 1 or 0)
    if turn~=0 and page=='separation' and rows[cursor] and rows[cursor].adjust and not rows[cursor].disabled then
     separation:adjustTolerance(turn,false);clearSeparation();save()
+   elseif turn~=0 and page=='firstPerson' and rows[cursor] and rows[cursor].adjust then
+    camera.firstPerson:adjustFov(turn,false);save()
    end
    if edge('confirm',any('Enter','Gamepad_FaceButton_Bottom')) and not choice then
     local row=rows[cursor]
@@ -1556,7 +1570,7 @@ LoopInGameThreadWithDelay(16,safe(function()
    if result=='saved' then save()
    elseif result=='back' then state.menuPage='home' end
   end
-  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or compatMenu() or sixStyleMenu() or separationMenu()) and fg and menuDown(pc,'BackSpace') then
+  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or compatMenu() or sixStyleMenu() or separationMenu() or state.menuPage=='firstPerson') and fg and menuDown(pc,'BackSpace') then
    state.menuPage=Menu.parentPage(state.menuPage)
   end
   if state.menu and state.menuPage=='online' and fg
@@ -1821,6 +1835,10 @@ LoopInGameThreadWithDelay(16,safe(function()
  if setSplit(pc,not not split) then clearSeparation() end
  if state.split then camera:syncSplit(now,pc,state.fillScreen,state.cameraMode==3)
  elseif camera.split then camera:stop() end
+ -- Primera persona experimental: solo P2 con su Mono y la pantalla dividida en juego.
+ local fpInput=state.split and camera.firstPerson.enabled and not cinematicBlocked and p2Input(pc) or nil
+ local fpYaw=camera.firstPerson:update(now,fpInput~=nil and not state.playAsSix and not nativeSix,driver.pawn,
+  fpInput and fpInput.aimX,fpInput and fpInput.aimY,driver.pc)
  local first,second
  if not cinematicBlocked and state.enabled and spawn.phase=='active' and not spawn.pending and not death.pending
   and not state.menu and pc and live(pc.Pawn) and world(pc.Pawn,driver.pawn)
@@ -1945,7 +1963,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   status('Volviendo al punto de control');return
  end
  local movementCamera=state.split and driver.pc.PlayerCameraManager or pc.PlayerCameraManager
- local yaw=movementCamera:GetCameraRotation().Yaw
+ local yaw=fpYaw or movementCamera:GetCameraRotation().Yaw
  local direction=Input.direction(input.x,input.y,yaw)
  local rescuing=ledgeRescue:update(hoisting)
  local routedDirection,routedInput=ledgeRescue:route(direction,input,yaw)
@@ -1980,7 +1998,8 @@ LoopInGameThreadWithDelay(16,safe(function()
  end
  call:input(driver.pawn,fg and routedInput.call)
  -- Apuntado de P2 relativo a la cámara que ve: la suya en pantalla dividida, la de P1 si la comparten.
- native.faceDirection=Input.direction(routedInput.aimX or 0,routedInput.aimY or 0,yaw)
+ -- En primera persona la palanca derecha gira la mirada, no la linterna.
+ native.faceDirection=fpYaw and Input.direction(0,0,yaw) or Input.direction(routedInput.aimX or 0,routedInput.aimY or 0,yaw)
  driver:update(routedDirection,routedInput)
  native:cage(now)
  trial.frames=trial.frames+1

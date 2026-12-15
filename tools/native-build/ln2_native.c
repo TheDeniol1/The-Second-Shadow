@@ -940,6 +940,16 @@ static void apply_aspect(unsigned char *view,int index){
  saved->filled=(float)filled;
  *(float*)(view+0x1a38)=saved->filled;
 }
+/* Experimental first person (split screen only): after the game computes a view, replace its
+   displayed POV (CameraCachePrivate POV 0x1a20: Location 0x0, Rotation 0xc, FOV 0x18). */
+static int first_person_on[2];
+static float first_person_pov[2][7];
+static void apply_first_person(unsigned char *view,int index){
+ if(!first_person_on[index] || camera_mode!=2 || !readable((uintptr_t)view,0x1a3c))return;
+ float *pov=(float*)(view+0x1a20);
+ for(int i=0;i<6;i++)pov[i]=first_person_pov[index][i];
+ *(float*)(view+0x1a38)=first_person_pov[index][6];
+}
 static int camera_fill(lua_State *L){
  int valid=0;long long enabled=toint(L,1,&valid);
  if(!valid || (enabled!=0 && enabled!=1))return luaerr(L,"Expected fill-screen zero or one");
@@ -1127,7 +1137,7 @@ static void camera_update(void *camera,float delta){
   if(camera_mode==2){
    restore_aspect(&aspect_overrides[1]);
    update_split_camera(update,view,delta);
-   apply_aspect(view,1);return;
+   apply_aspect(view,1);apply_first_person(view,1);return;
   }
   if(gameplay_view((unsigned char*)first_view))update=(CameraUpdate)(game+0x2009190);
  }
@@ -1139,6 +1149,7 @@ static void camera_update(void *camera,float delta){
  restore_aspect(&aspect_overrides[0]);
  update(camera,delta);
  apply_aspect(view,0);
+ if(first_person_on[0] && camera_mode==2){apply_first_person(view,0);return;}
  int shift=offset_request[0]!=0 || offset_request[1]!=0 || offset_request[2]!=0;
  if((zoom_request<=0 && !shift) || !owns_second())return;
  uintptr_t tracks[2];
@@ -1178,6 +1189,24 @@ static int replace_camera_update(void *volatile *slot,void *old_handler,void *ne
  return previous==old_handler;
 }
 
+static int first_person(lua_State *L){
+ int valid=0;
+ long long index=toint(L,1,&valid);
+ if(!valid || index<0 || index>1)return luaerr(L,"Expected first person view zero or one");
+ if(game_thread && GetCurrentThreadId()!=game_thread)return luaerr(L,"First person must run on the game thread");
+ if(gettop(L)<8){first_person_on[index]=0;return 0;}
+ float value[7];
+ for(int i=0;i<7;i++){
+  int ok=0;double v=tonum(L,i+2,&ok);
+  if(!ok || !(v>-1e7 && v<1e7))return luaerr(L,"Invalid first person view");
+  value[i]=(float)v;
+ }
+ if(!(value[6]>20 && value[6]<130))return luaerr(L,"Invalid first person field of view");
+ memcpy(first_person_pov[index],value,sizeof(value));
+ first_person_on[index]=1;
+ return 0;
+}
+
 static int shared_camera(lua_State *L){
  int valid=0;
  long long enabled=toint(L,1,&valid);
@@ -1185,6 +1214,7 @@ static int shared_camera(lua_State *L){
  if(game_thread && GetCurrentThreadId()!=game_thread)
   return luaerr(L,"The shared camera must run on the bound game thread");
  if(!enabled){
+  first_person_on[0]=first_person_on[1]=0;
   restore_aspect(&aspect_overrides[0]);restore_aspect(&aspect_overrides[1]);
   restore_fov();
   restore_offset();
@@ -1475,6 +1505,7 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  field(L,"camera_zoom",camera_zoom);
  field(L,"camera_offset",camera_offset);
  field(L,"camera_fill",camera_fill);
+ field(L,"first_person",first_person);
  field(L,"gadget",gadget);
  field(L,"raw_move",raw_move);field(L,"key_ids",key_ids);
  field(L,"raw_face",raw_face);
