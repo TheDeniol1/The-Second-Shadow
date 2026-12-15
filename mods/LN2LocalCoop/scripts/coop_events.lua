@@ -259,9 +259,11 @@ E.tvLimit=12
 E.pullGrace=.3
 local sixPull='PullSixOut'
 local city='/Game/Levels/PaleCity/PLVL_PaleCIty.'
--- Donde Mono tira de Six al salir de la persecución (punto de control delante
--- de la tele; registro del 15-12).
-local sixTV={X=220,Y=-48544,Z=65915}
+-- Dónde está la tele de Six no se sabe todavía (no es el punto de control:
+-- en la prueba del 15-12 P2 estaba a 16 m de P1 cuando empezó la escena). Si
+-- la escena le llega a P1 estando lejos de P2, se apunta dónde estaba P2: es
+-- la zona de la tele, y al recargar el punto de control ya le responde a P2.
+E.sixTV=nil
 E.sixTVReach=600
 local function distanceTo(a,b)return math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2)end
 function E:tvAsset(pawn)
@@ -304,16 +306,21 @@ function E:tvRoute(first,second,clock)
   local okB,b=pcall(function()return second:K2_GetActorLocation()end)
   local near=false
   if okA and okB and a and b then
-   local mineD,theirD=distanceTo(b,sixTV),distanceTo(a,sixTV)
-   near=mineD<=E.sixTVReach and mineD<theirD
+   local spot=E.sixTV
+   local mineD,theirD=spot and distanceTo(b,spot) or math.huge,spot and distanceTo(a,spot) or math.huge
+   near=spot~=nil and mineD<=E.sixTVReach and mineD<theirD
    if near and not self.nearNoted then
     self.nearNoted=true
     api.log(string.format('Televisores: P2 llega a la tele de Six (P2 a %.0f, P1 a %.0f); el juego le responde a P2',mineD,theirD))
    elseif not near then self.nearNoted=nil end
    if theirPull and not self.pullReported then
     self.pullReported=true
-    api.log(string.format('Televisores: P1 empieza a sacar a Six (P1 a %.0f de la tele, P2 a %.0f, P2 (%.0f, %.0f, %.0f))',
-     theirD,mineD,b.X,b.Y,b.Z))
+    api.log(string.format('Televisores: P1 empieza a sacar a Six; P1 (%.0f, %.0f, %.0f), P2 (%.0f, %.0f, %.0f)',
+     a.X,a.Y,a.Z,b.X,b.Y,b.Z))
+    if distanceTo(a,b)>E.sixTVReach and not near then
+     E.sixTV={X=b.X,Y=b.Y,Z=b.Z}
+     api.log('Televisores: la tele de Six está donde llegó P2; al recargar, el juego le responderá a P2 allí')
+    end
    elseif not theirPull then self.pullReported=nil end
   end
   if (near and not theirPull) or pulling then self.tvPull=clock end

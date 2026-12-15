@@ -351,7 +351,13 @@ do
  local a,b=actor(city,-10731,43285,61035),actor(city,567,-52336,65935)
  local pull=Events.new({live=function(o)return o and o.valid end,log=function()end,
   native={routeMusicBox=function(_,on)route=on;return 0 end}})
- pull:tvRoute(a,b,0)
+ Events.sixTV=nil
+ b.at={X=1800,Y=-48000,Z=65915};pull:tvRoute(a,b,0)
+ assert(not route,'without a known TV spot nothing is routed')
+ a.anim='BS_PullSixOutFromTV';pull:tvRoute(a,b,.1)
+ assert(Events.sixTV and Events.sixTV.X==1800,'the scene reaching a far P1 marks where P2 stood as the TV spot')
+ a.anim=nil;Events.sixTV={X=220,Y=-48544,Z=65915}
+ b.at={X=567,Y=-52336,Z=65935};pull:tvRoute(a,b,.5)
  assert(not route,'far from the TV nothing is routed')
  b.at={X=300,Y=-48300,Z=65915};pull:tvRoute(a,b,1)
  assert(route,'P2 reaching Six alone routes lookups to P2')
@@ -363,6 +369,7 @@ do
  assert(not route,'P1 closer to the TV keeps the scene for P1')
  a.at={X=0,Y=-48000,Z=65915};b.at={X=250,Y=-48500,Z=65915};a.anim='BS_PullSixOutFromTV';pull:tvRoute(a,b,5)
  assert(not route,'no route while P1 is already pulling')
+ assert(Events.sixTV.X==220,'P1 pulling near P2 does not move the TV spot')
  a.anim=nil
  local c,d=actor('/Game/Levels/School/',0,0,0),actor('/Game/Levels/School/',220,-48544,65915)
  pull:tvRoute(c,d,8);pull:tvRoute(c,d,9)
