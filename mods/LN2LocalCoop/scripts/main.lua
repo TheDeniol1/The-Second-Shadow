@@ -607,6 +607,25 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
  -- Despertar de P2 tras la caja musical y su estado para el registro.
  -- Guardado en el módulo para no pasar del límite de locales de main.lua.
  MusicBox.p2Wake={path='/Game/Characters/Player/Animations/ANIM_Player_HittingMusicBox_SpawnWakeUp.ANIM_Player_HittingMusicBox_SpawnWakeUp'}
+ -- Tras golpear con un arma de la historia (caja musical, puerta del hacha) el
+ -- juego no le quita el arma a P2: P2 seguía «sujetándola», en T, sin andar y
+ -- repitiendo el golpe al caer. Lo único que lo arregla en partida es volver a
+ -- crear a P2 (volver al punto de control lo hacía): se le suelta el arma y se
+ -- recrea su cuerpo donde está, junto a P1.
+ function MusicBox.p2Wake.recreate(pawn,label)
+  pcall(function()
+   local interface=pawn:GetPlayerPickupInterface()
+   local pickup=live(interface) and interface:GetCurrentlyHeldPickup() or nil
+   if live(pickup) then pickup:ForceDrop(false);log(label..': P2 suelta '..pickup:GetFullName():match('[^%.:]+$')) end
+  end)
+  local ok,restarted=pcall(function()
+   local first=p1()
+   return live(driver.pc) and live(first) and restartLocalPawn(driver.pc,pawn,first,pawn:K2_GetActorLocation())
+  end)
+  if ok and restarted then log(label..': cuerpo de P2 recreado junto a P1')
+  else log(label..': no se pudo recrear a P2 ('..tostring(restarted)..')') end
+  return ok,restarted
+ end
  function MusicBox.p2Wake.state(pawn)
   local mesh=pawn.Mesh
   local control=pawn.mAnimationControlComponent
@@ -663,17 +682,8 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
      pcall(events.dumpObject,events,'Caja musical: recogida de P2',interface)
     end
    end)
-   -- Lo único que lo arregla en partida es volver a crear a P2 (volver al
-   -- punto de control lo hacía): se recrea el cuerpo de P2 donde está, junto a P1.
-   local okRestart,restarted=pcall(function()
-    local first=p1()
-    return live(driver.pc) and live(first) and restartLocalPawn(driver.pc,pawn,first,pawn:K2_GetActorLocation())
-   end)
-   if okRestart and restarted then
-    log('Caja musical: cuerpo de P2 recreado junto a P1 tras su golpe')
-    return
-   end
-   log('Caja musical: no se pudo recrear a P2 ('..tostring(restarted)..'); se intenta el despertar')
+   local okRestart,restarted=MusicBox.p2Wake.recreate(pawn,'Caja musical')
+   if okRestart and restarted then return end
    local movement=pawn.CharacterMovement
    if live(movement) and movement.MovementMode==0 then movement:SetMovementMode(1,0) end
    local pc=pawn.Controller
@@ -698,6 +708,7 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
   return events:heldActor(pawn,pawn:GetPlayerPickupInterface())
  end
  local towerAxe=TowerAxe.new({same=same,log=log,held=heldAtTowerDoor,
+  secondCrossed=function(pawn)MusicBox.p2Wake.recreate(pawn,'Puerta del hacha')end,
   trace=function(first,second,a,b)
    local function anim(pawn)
     local control=pawn.mAnimationControlComponent

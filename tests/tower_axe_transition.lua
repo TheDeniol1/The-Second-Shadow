@@ -7,7 +7,8 @@ local first,second={},{}
 local tries,moves=0,0
 local logs={}
 local safe=true
-local door=Door.new({same=function(a,b)return a==b end,held=function(p)return p.held end,
+local crossed={}
+local door=Door.new({secondCrossed=function(p)crossed[#crossed+1]=p end,same=function(a,b)return a==b end,held=function(p)return p.held end,
  log=function(message)logs[#logs+1]=message end,
  grounded=function(p)return p.grounded end,canMove=function(p)return not p.busy end,
  destination=function(anchor,follower,at)
@@ -56,6 +57,7 @@ step(1.72)
 assert(moves==1 and second.at.X==8100 and not door:protectsSeparation(),'follow P1 into the verified destination')
 step(2.05)
 assert(moves==1,'complete the passage once')
+assert(#crossed==0,'a passage made by P1 leaves P2 untouched')
 
 setup()
 second.held=axe
@@ -67,6 +69,7 @@ assert(moves==1 and door:protectsSeparation())
 first.busy=false
 step(3.36)
 assert(moves==2 and first.at.X==-7400 and second.at.X==-7500,'follow P2 if the game transfers its attacker')
+assert(#crossed==1 and crossed[1]==second,'P2 who broke the door is recreated once across the passage')
 
 setup()
 first.held=axe
