@@ -23,10 +23,45 @@ function Call:release()
  if self.owned then self:invoke(self.owned,false);self.owned=nil end
 end
 
-function Call:input(pawn,pressed)
+-- Objeto de la llamada: puede venir como referencia débil (con :Get()).
+local function resolve(value)
+ if value==nil then return nil end
+ local ok,object=pcall(function()
+  if value.Get then return value:Get() end
+  return value
+ end)
+ if ok and object and object:IsValid() then return object end
+end
+Call.resolve=resolve
+
+-- La llamada de P1 lleva a quién se dirige (Six, mGestureTarget); la de P2 no
+-- lo tenía y sonaba «sola», así que Six no acudía. Antes de que P2 llame, si
+-- P1 tiene destinatario y P2 no, P2 llama al mismo.
+function Call:shareTarget(gesture,partner)
+ local other=self:gesture(partner)
+ if not (self.live(gesture) and other) then return end
+ local theirs=resolve(other.mGestureTarget)
+ local mine=resolve(gesture.mGestureTarget)
+ local function name(object) return object and object:GetFullName():match('[^%.:]+$') or 'ninguno' end
+ if not self.reported then
+  self.reported=true
+  self.log('Llamada: destinatario de P1 '..name(theirs)..', de P2 '..name(mine))
+ end
+ if not theirs or mine then return end
+ local ok,err=pcall(function() gesture.mGestureTarget=theirs end)
+ local now=resolve(gesture.mGestureTarget)
+ if not self.shared then
+  self.shared=true
+  self.log('Llamada: P2 llama al destinatario de P1 ('..name(theirs)..'): '
+   ..(ok and (now and 'hecho' or 'el juego no lo guardó') or tostring(err)))
+ end
+end
+
+function Call:input(pawn,pressed,partner)
  local gesture=self:gesture(pawn)
  if self.owned and (not pressed or not self.same(self.owned,gesture)) then self:release() end
  if pressed and not self.pressed then
+  if partner then pcall(self.shareTarget,self,gesture,partner) end
   if self.live(pawn) and self.canRequestRescue and self.canRequestRescue(pawn) then
    self.rescue=pawn
   elseif self.live(gesture) and not gesture.mGestureData.mIsGesturing and self:invoke(gesture,true) then

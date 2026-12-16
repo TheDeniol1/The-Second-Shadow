@@ -203,6 +203,29 @@ function Six:sync(second,pawn,first,shadowOnly)
  return ok and applied,reason
 end
 
+-- Vuelve a enlazar la malla de Dark Six a la pose de Mono (P2). Algunas
+-- escenas (el golpe a la caja musical) la dejaban en T. Devuelve qué hizo.
+function Six:refreshPose(pawn)
+ local appearance=self.original
+ if not (appearance and self.same(appearance.pawn,pawn) and self.live(appearance.actor)) then return 'sin apariencia de Six' end
+ local visual=appearance.actor.SkeletalMeshComponent
+ local component=pawn.Mesh
+ if not (self.live(visual) and self.live(component)) then return 'sin mallas' end
+ local master=visual.MasterPoseComponent
+ local okMaster,linked=pcall(function()
+  if master and master.Get then master=master:Get() end
+  return master and master:IsValid() and self.same(master,component)
+ end)
+ local before=okMaster and tostring(linked) or '?'
+ visual:SetMasterPoseComponent(nil,true)
+ visual:SetMasterPoseComponent(component,true)
+ if component.VisibilityBasedAnimTickOption~=0 then component.VisibilityBasedAnimTickOption=0 end
+ local attached=self.same(visual:GetAttachParent(),component)
+ if not attached then visual:K2_AttachToComponent(component,FName('None'),2,2,2,false) end
+ return 'reenlazada (antes enlazada='..before..', unida='..tostring(attached)
+  ..', oculta='..tostring(appearance.actor.bHidden)..')'
+end
+
 function Six:darkVisual(pawn)
  local appearance=self.original
  -- Con aspecto normal sigue siendo la «Dark Six» de la historia del mod.

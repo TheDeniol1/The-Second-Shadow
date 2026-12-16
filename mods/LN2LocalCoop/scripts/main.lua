@@ -613,7 +613,8 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
   local anim=live(mesh) and mesh:GetAnimInstance()
   local movement=pawn.CharacterMovement
   local pc=pawn.Controller
-  return string.format('pausa=%s tick=%s tickPose=%s visible=%s oculto=%s animacion=%s clip=%s movimiento=%s sinMover=%s',
+  local skeletal=live(mesh) and live(mesh.SkeletalMesh) and mesh.SkeletalMesh:GetFullName():match('[^%.]+$') or '?'
+  return 'malla='..skeletal..' '..string.format('pausa=%s tick=%s tickPose=%s visible=%s oculto=%s animacion=%s clip=%s movimiento=%s sinMover=%s',
    tostring(live(mesh) and mesh.bPauseAnims),tostring(live(mesh) and mesh:IsComponentTickEnabled()),
    tostring(live(mesh) and mesh.VisibilityBasedAnimTickOption),tostring(live(mesh) and mesh.bVisible),
    tostring(pawn.bHidden),tostring(live(anim)),tostring(live(control) and control:IsPlayingOverrideAnimation()),
@@ -644,6 +645,12 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
     log('Caja musical: P2 se despierta en la sala nueva ('..before..')')
    else
     log('Caja musical: falta el despertar de P2 ('..before..')')
+   end
+   -- Dark Six es otra malla que copia la pose de la de Mono; tras la caja
+   -- quedaba en T: se vuelve a enlazar a la pose de P2.
+   if state.playAsSix then
+    local ok,result=pcall(sixAppearance.refreshPose,sixAppearance,pawn)
+    log('Caja musical: pose de Dark Six '..(ok and tostring(result) or ('error: '..tostring(result))))
    end
    MusicBox.p2Wake.pawn,MusicBox.p2Wake.checkAt=pawn,nil
   end})
@@ -1808,6 +1815,10 @@ LoopInGameThreadWithDelay(16,safe(function()
    if live(pawn) then
     local ok,text=pcall(MusicBox.p2Wake.state,pawn)
     log('Caja musical: P2 tras despertar ('..(ok and text or tostring(text))..')')
+    if state.playAsSix then
+     local okPose,result=pcall(sixAppearance.refreshPose,sixAppearance,pawn)
+     log('Caja musical: pose de Dark Six al comprobar '..(okPose and tostring(result) or ('error: '..tostring(result))))
+    end
    end
   end
  end
@@ -2047,7 +2058,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  if hoisting and hoist:blocks(driver.pawn) then
   call:release();driver:stop();return
  end
- call:input(driver.pawn,fg and routedInput.call)
+ call:input(driver.pawn,fg and routedInput.call,pc.Pawn)
  -- Apuntado de P2 relativo a la cámara que ve: la suya en pantalla dividida, la de P1 si la comparten.
  -- En primera persona la palanca derecha gira la mirada, no la linterna.
  native.faceDirection=fpYaw and Input.direction(0,0,yaw) or Input.direction(routedInput.aimX or 0,routedInput.aimY or 0,yaw)
