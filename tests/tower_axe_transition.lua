@@ -87,4 +87,17 @@ first.at={X=8200,Y=1400,Z=4800}
 second.at={X=8300,Y=1400,Z=4800}
 step(6.11)
 assert(moves==2 and not door:protectsSeparation(),'preserve both native arrivals')
+
+-- P2 lleva el hacha: la puerta le responde a P2 hasta 10 s después.
+setup()
+second.held=axe
+step(0)
+assert(door:secondBreaks(0) and door:secondBreaks(9),'P2 carrying the door axe is the one the door answers')
+second.held=nil
+step(1)
+assert(door:secondBreaks(9.5) and not door:secondBreaks(10.5),'the door keeps answering P2 for ten seconds after the axe')
+setup()
+first.held=axe
+step(0)
+assert(not door:secondBreaks(0),'P1 carrying the axe keeps the native door')
 print('PASS: the scoped Tower axe follows either native arrival, preserves both arrivals and requires a walkable destination.')

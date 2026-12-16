@@ -1881,6 +1881,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  local musicBoxLocked=musicBoxRecovering and musicBox.hit.fromSecond and not musicBox.hit.nativeSecond
  events:setEnabled(not not (eventPair and playing and state.eventRedirect and not eventsPaused and not musicBoxLocked))
  if events.enabled then events:interact(boxTime,musicBox.hit,now) end
+ if events.enabled then events:doorRoute(watchBox and towerAxe:secondBreaks(boxTime or 0)) end
  if eventPair and playing then
   bullyHead:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
   bullyRules:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)

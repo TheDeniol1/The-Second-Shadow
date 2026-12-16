@@ -21,6 +21,15 @@ function Door:reset()
  self.track=nil
 end
 
+-- Mientras P2 lleva el hacha de la puerta (y 10 s después), el juego debe
+-- tratar a P2 como «el jugador»: si no, al romper P2 la puerta no había
+-- escena ni cambio de sala, P2 la cruzaba y caía al vacío.
+function Door:secondBreaks(now)
+ local track=self.track
+ return track~=nil and not track.arrivedAt and not track.finished and track.holder==2
+  and track.armedUntil~=nil and now<=track.armedUntil
+end
+
 function Door:protectsSeparation()
  return self.track~=nil and self.track.arrivedAt~=nil and not self.track.finished
 end
@@ -43,9 +52,16 @@ function Door:update(first,second,now,ready,paused)
  end
  if not track.arrivedAt then
   -- A hit can release the axe before the level script transfers the attacker.
-  if (inApproach(a) and Door.isAxe(api.held(first))) or (inApproach(b) and Door.isAxe(api.held(second))) then
+  local firstAxe=inApproach(a) and Door.isAxe(api.held(first))
+  local secondAxe=inApproach(b) and Door.isAxe(api.held(second))
+  if firstAxe or secondAxe then
    if not track.armedUntil then api.log('Puerta del hacha: vigilando el traslado con el hacha de este tramo') end
    track.armedUntil=now+10
+   local holder=secondAxe and not firstAxe and 2 or 1
+   if holder~=track.holder then
+    track.holder=holder
+    api.log('Puerta del hacha: lleva el hacha P'..holder)
+   end
   end
   if wasArmed and now-track.sampleAt<=.35 then
    local leftFirst=inApproach(track.a) and apart(a,track.a,900,780)
