@@ -99,7 +99,7 @@ end
 function E:lockRoute(pawn,iface,primaryIface)
  local api=self.api
  if not self:lockGrab(pawn,iface,primaryIface) then
-  if self.lockHeld and not self.box and not self.tvHeld then api.native:routeMusicBox(false) end
+  if self.lockHeld and not self.box and not self.tvHeld and not self.callHeld then api.native:routeMusicBox(false) end
   if self.lockHeld then
    api.log('Eventos P2: candado soltado; '..math.max(0,(self.lockReads or 0)-(self.lockBase or 0))..' consultas respondidas con P2')
   end
@@ -212,11 +212,41 @@ function E:bossRoute(first,second,clock)
  end)
  on=ok and on or false
  if on then api.native:routeMusicBox(true)
- elseif self.bossHeld and not self.box and not self.lockHeld and not self.tvHeld then api.native:routeMusicBox(false) end
+ elseif self.bossHeld and not self.box and not self.lockHeld and not self.tvHeld and not self.callHeld then api.native:routeMusicBox(false) end
  if on~=(self.bossHeld==true) then
   api.log(on and 'Monster Six: P2 lleva el arma; el combate sigue a P2' or 'Monster Six: el combate vuelve a P1')
  end
  self.bossHeld=on or nil
+end
+-- Llamar a Six en la Torre: Six monstruo solo escucha la llamada de «el
+-- jugador», que siempre era P1, así que la M de P2 no la hacía venir. Mientras
+-- P2 llama (y P1 no), y un momento después para que la IA de Six lo procese,
+-- todas las consultas responden P2, como en el combate.
+E.callGrace=1.5
+local function gesturing(pawn)
+ local ok,on=pcall(function()
+  local gesture=pawn.GestureInterface
+  return gesture and gesture:IsValid() and gesture.mGestureData.mIsGesturing==true
+ end)
+ return ok and on or false
+end
+function E:callRoute(first,second,clock)
+ local api=self.api
+ local okPath,inTower=pcall(function()return api.live(second) and second:GetFullName():find(tower,1,true)~=nil end)
+ inTower=okPath and inTower or false
+ local mine=inTower and gesturing(second)
+ if mine and not gesturing(first) then
+  self.callUntil=clock+E.callGrace
+ elseif self.callUntil and (clock>self.callUntil or clock<self.callUntil-E.callGrace-1 or not inTower or gesturing(first)) then
+  self.callUntil=nil
+ end
+ local on=self.callUntil~=nil
+ if on then api.native:routeMusicBox(true)
+ elseif self.callHeld and not self.box and not self.lockHeld and not self.bossHeld and not self.tvHeld then api.native:routeMusicBox(false) end
+ if on~=(self.callHeld==true) then
+  api.log(on and 'Llamada de P2: la Torre escucha a P2 (Six puede venir a su llamada)' or 'Llamada de P2: fin; la Torre vuelve a P1')
+ end
+ self.callHeld=on or nil
 end
 -- El barro profundo del Bosque trata a cada jugador que entra guardándolo en
 -- un local de su gráfica (0xa8) y luego pregunta por «el jugador», que siempre
@@ -332,7 +362,7 @@ function E:tvRoute(first,second,clock)
  elseif not pulling then self.pullLogged=nil end
  local on=trip~=nil or pull or false
  if on then api.native:routeMusicBox(true)
- elseif self.tvHeld and not self.box and not self.lockHeld and not self.bossHeld then api.native:routeMusicBox(false) end
+ elseif self.tvHeld and not self.box and not self.lockHeld and not self.bossHeld and not self.callHeld then api.native:routeMusicBox(false) end
  if (trip~=nil)~=(self.tvTripLogged==true) then
   api.log(trip and 'Televisores: P2 cruza una tele; el juego le responde a P2' or 'Televisores: termina el cruce de P2')
   self.tvTripLogged=trip~=nil or nil
@@ -362,6 +392,7 @@ function E:interact(now,hit,clock)
   self.box,self.boxReads=box,reads
  end
  self:bossRoute(first,second,clock or now or 0)
+ self:callRoute(first,second,clock or now or 0)
  self:tvRoute(first,second,clock or now or 0)
  local address=target and not api.same(target,primary) and target:GetAddress() or nil
  if self.actor==address then return end
@@ -406,6 +437,7 @@ function E:setEnabled(on)
   self.box,self.swingUntil,self.boxReads,self.boxLogged=nil,nil,nil,nil
   self.bossHeld,self.bossActor,self.bossScan=nil,nil,nil
   self.tvHeld,self.tvTrip,self.tvPull,self.tvTripLogged=nil,nil,nil,nil
+  self.callHeld,self.callUntil=nil,nil
   self.api.native:routeActive(false)
  end
 end

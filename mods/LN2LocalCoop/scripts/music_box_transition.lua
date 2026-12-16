@@ -76,6 +76,13 @@ function MusicBox:release(hit,asset)
  if not hit.released and self.api.same(asset,hit.asset) and self.api.live(pawn.mAnimationOverrideComponent) then
   pawn.mAnimationOverrideComponent:StopAnimationSequenceOverride(true)
   hit.released=true
+  -- Cortar el golpe a medias dejaba a P2 sin animación (en T o sin poder
+  -- moverse). El juego termina el golpe con el despertar en la sala nueva:
+  -- P2 hace ese mismo despertar, que al acabar le devuelve el control.
+  if self.api.wake then
+   local ok,err=pcall(self.api.wake,pawn)
+   if not ok then self.api.log('Caja musical: no se pudo despertar a P2: '..tostring(err)) end
+  end
  end
 end
 

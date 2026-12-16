@@ -29,7 +29,9 @@ local first,second=pawn(0),pawn(25)
 local nativeArrival
 local safe,acceptMove,canMove,moved=true,true,true,0
 local logs={}
+local woke={}
 local box=MusicBox.new({
+ wake=function(p)woke[#woke+1]=p end,
  live=function(o)return o~=nil end,same=function(a,b)return a~=nil and a==b end,
  log=function(msg)logs[#logs+1]=msg end,
  canMove=function(p)assert(p==(nativeArrival and first or second));return canMove end,
@@ -63,6 +65,7 @@ safe=true
 assert(not tick(10.8,false) and moved==1 and second.stops==1 and first.stops==0,
  'an in-flight recovery can finish after the preference is toggled')
 assert(second.at.X==6570 and first.mAnimationControlComponent.mCurrentAnimStateAsset==clip(wake))
+assert(#woke==1 and woke[1]==second,'P2 wakes up in the new room after its cut hit, instead of freezing')
 assert(not tick(11) and moved==1,'the same transition cannot repeat')
 
 box:reset()

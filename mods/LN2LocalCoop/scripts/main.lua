@@ -604,10 +604,40 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
   pawn.CharacterMovement:StopMovementImmediately()
   return pawn:K2_SetActorLocation(at,false,{},true)~=false
  end
+ -- Despertar de P2 tras la caja musical y su estado para el registro.
+ -- Guardado en el módulo para no pasar del límite de locales de main.lua.
+ MusicBox.p2Wake={path='/Game/Characters/Player/Animations/ANIM_Player_HittingMusicBox_SpawnWakeUp.ANIM_Player_HittingMusicBox_SpawnWakeUp'}
+ function MusicBox.p2Wake.state(pawn)
+  local mesh=pawn.Mesh
+  local control=pawn.mAnimationControlComponent
+  local anim=live(mesh) and mesh:GetAnimInstance()
+  local movement=pawn.CharacterMovement
+  return string.format('pausa=%s tick=%s animacion=%s clip=%s movimiento=%s',
+   tostring(live(mesh) and mesh.bPauseAnims),tostring(live(mesh) and mesh:IsComponentTickEnabled()),
+   tostring(live(anim)),tostring(live(control) and control:IsPlayingOverrideAnimation()),
+   tostring(live(movement) and movement.MovementMode))
+ end
  local musicBox=MusicBox.new({live=live,same=same,log=log,
  destination=function(first,second,at)return finalBridge:destination(first,second,at)end,
  canMove=function(pawn)return tpNative:blocked(pawn)==nil end,
-  move=moveToArrival})
+  move=moveToArrival,
+  wake=function(pawn)
+   local mesh=pawn.Mesh
+   local before=MusicBox.p2Wake.state(pawn)
+   if live(mesh) then
+    if mesh.bPauseAnims then mesh.bPauseAnims=false end
+    if not mesh:IsComponentTickEnabled() then mesh:SetComponentTickEnabled(true) end
+   end
+   local asset=StaticFindObject(MusicBox.p2Wake.path)
+   if not live(asset) then LoadAsset(MusicBox.p2Wake.path);asset=StaticFindObject(MusicBox.p2Wake.path) end
+   if live(asset) and live(pawn.mAnimationOverrideComponent) then
+    pawn.mAnimationOverrideComponent:PlayAnimationSequenceOverride2(asset,1,false,0,.05,.15)
+    log('Caja musical: P2 se despierta en la sala nueva ('..before..')')
+   else
+    log('Caja musical: falta el despertar de P2 ('..before..')')
+   end
+   MusicBox.p2Wake.pawn,MusicBox.p2Wake.checkAt=pawn,nil
+  end})
  local function heldAtTowerDoor(pawn)
   return events:heldActor(pawn,pawn:GetPlayerPickupInterface())
  end
@@ -1761,6 +1791,17 @@ LoopInGameThreadWithDelay(16,safe(function()
  local musicBoxRecovering=musicBox:update(pc and pc.Pawn,driver.pawn,boxTime or 0,
   watchBox,watchBox,eventsPaused,state.eventRedirect)
   towerAxe:update(pc and pc.Pawn,driver.pawn,boxTime or 0,watchBox,eventsPaused)
+ -- Registro: cómo queda P2 unos segundos después de despertar tras la caja.
+ if MusicBox.p2Wake.pawn then
+  MusicBox.p2Wake.checkAt=MusicBox.p2Wake.checkAt or now+4
+  if now>=MusicBox.p2Wake.checkAt then
+   local pawn=MusicBox.p2Wake.pawn;MusicBox.p2Wake.pawn=nil
+   if live(pawn) then
+    local ok,text=pcall(MusicBox.p2Wake.state,pawn)
+    log('Caja musical: P2 tras despertar ('..(ok and text or tostring(text))..')')
+   end
+  end
+ end
  local musicBoxLocked=musicBoxRecovering and musicBox.hit.fromSecond and not musicBox.hit.nativeSecond
  events:setEnabled(not not (eventPair and playing and state.eventRedirect and not eventsPaused and not musicBoxLocked))
  if events.enabled then events:interact(boxTime,musicBox.hit,now) end
