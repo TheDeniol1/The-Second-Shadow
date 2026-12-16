@@ -81,7 +81,7 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 | --- | --- | --- | --- | --- | --- |
 | Pasillos de la Torre | ✅ | — | — | — | Daniel ya jugó mucho el último capítulo; solo fallan la caja de música y la puerta del hacha cuando las hace P2 |
 | Puerta del hacha | ⛔ | — | — | — | Si la rompe P2, el teletransporte al otro lado no se hace bien y se bloquea. Falta un registro que lo recoja |
-| Caja de música | ⛔ | — | — | — | Si golpea P2, en todas las cajas P2 se queda sin poder moverse; con Six, P2 (Dark Six) queda en T tras la escena (16-12). El mod cortaba el golpe de P2 al reunirlo con P1. Corregido (P2 hace el despertar en la sala nueva), falta comprobarlo. Al llegar Six monstruo, la llamada (M) de P2 no la hacía venir (con Six y con dos Monos): corregido (mientras P2 llama, la Torre le responde a P2), falta comprobarlo |
+| Caja de música | ✅ | — | — | — | Con Six: si golpeaba P2, el juego no le quitaba el arma y P2 (Dark Six) quedaba en T, girando en el sitio, y al caer de un salto repetía el golpe (con dos Monos, P2 sin poder moverse). Corregido y comprobado (16-12): tras el golpe de P2 se recrea su cuerpo junto a P1. Al llegar Six monstruo, la llamada (M) de P2 no la hace venir (con Six y con dos Monos); no bloquea, en Pendientes |
 | Combate con Six | — | — | — | — | |
 | Puente final | — | — | — | — | |
 | Créditos | — | — | — | — | |

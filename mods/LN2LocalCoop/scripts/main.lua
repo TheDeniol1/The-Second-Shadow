@@ -2104,7 +2104,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  if hoisting and hoist:blocks(driver.pawn) then
   call:release();driver:stop();return
  end
- call:input(driver.pawn,fg and routedInput.call,pc.Pawn)
+ call:input(driver.pawn,fg and routedInput.call)
  -- Apuntado de P2 relativo a la cámara que ve: la suya en pantalla dividida, la de P1 si la comparten.
  -- En primera persona la palanca derecha gira la mirada, no la linterna.
  native.faceDirection=fpYaw and Input.direction(0,0,yaw) or Input.direction(routedInput.aimX or 0,routedInput.aimY or 0,yaw)

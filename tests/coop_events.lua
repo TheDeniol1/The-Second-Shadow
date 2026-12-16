@@ -378,36 +378,3 @@ end
 StaticFindObject=oldFind
 print('PASS: event attribution by real grab ownership, final axe pickup and strike, competing players, held-object diagnostics, context rule reporting, key locks and opt-in lifecycle.')
 
--- Llamar a Six monstruo en la Torre: mientras P2 llama y P1 no, el juego oye a P2.
-do
- local route,logs=false,{}
- local tower='/Game/Levels/Transmission/PLVL_Transmission.PLVL_Transmission:PersistentLevel.BP_PlayerPawn_C'
- local function pawn(path)
-  local p={valid=true,path=path}
-  p.GestureInterface={IsValid=function()return true end,mGestureData={mIsGesturing=false}}
-  function p:GetFullName()return self.path end
-  return p
- end
- local a,b=pawn(tower),pawn(tower)
- local call=Events.new({live=function(o)return o and o.valid end,log=function(s)logs[#logs+1]=s end,
-  native={routeMusicBox=function(_,on)route=on;return 0 end}})
- call:callRoute(a,b,0)
- assert(not route and not call.callHeld,'no call, no route')
- b.GestureInterface.mGestureData.mIsGesturing=true
- call:callRoute(a,b,1)
- assert(route and call.callHeld,'P2 calling in the Tower routes lookups to P2')
- b.GestureInterface.mGestureData.mIsGesturing=false
- call:callRoute(a,b,2)
- assert(route,'the route lasts a moment after the call so Six can react')
- call:callRoute(a,b,2.6)
- assert(not route and not call.callHeld,'the route ends after the grace')
- a.GestureInterface.mGestureData.mIsGesturing=true;b.GestureInterface.mGestureData.mIsGesturing=true
- call:callRoute(a,b,3)
- assert(not route,'when both call, the game keeps hearing P1')
- a.GestureInterface.mGestureData.mIsGesturing=false
- local c,d=pawn('/Game/Levels/School/PLVL_School.X'),pawn('/Game/Levels/School/PLVL_School.X')
- d.GestureInterface.mGestureData.mIsGesturing=true
- call:callRoute(c,d,4)
- assert(not route,'outside the Tower a P2 call changes nothing')
- print('PASS: P2 calling Monster Six in the Tower is heard by the game for the call and a short grace.')
-end

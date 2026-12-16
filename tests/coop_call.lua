@@ -42,26 +42,4 @@ rescue:input(second,true)
 assert(not rescue:observe(first,second),'hold does not repeat the request')
 rescue:input(second,false);rescue:input(second,true)
 assert(not rescue:observe(first,pawn()),'a respawn cannot inherit the old request')
-
--- P2 llama al mismo destinatario que P1 (Six) si el suyo está vacío.
-do
- local six={IsValid=function()return true end,GetFullName=function()return 'BP_MonsterSix_C /Game/X.Six' end}
- local a,b=pawn(),pawn()
- a.GestureInterface.mGestureTarget=six
- local logs={}
- local shared=Call.new(function(value)return value~=nil end,function(x,y)return x~=nil and x==y end,function(m)logs[#logs+1]=m end)
- shared:input(b,true,a)
- assert(b.GestureInterface.mGestureTarget==six and b.GestureInterface.starts==1,'P2 calls the target of P1 when it has none')
- shared:input(b,false,a)
- local other={IsValid=function()return true end,GetFullName=function()return 'X /Game/X.Other' end}
- b.GestureInterface.mGestureTarget=other
- shared:input(b,true,a)
- assert(b.GestureInterface.mGestureTarget==other,'an existing P2 target is kept')
- shared:input(b,false,a)
- local weak={Get=function()return six end}
- local c,d=pawn(),pawn()
- c.GestureInterface.mGestureTarget=weak
- shared:input(d,true,c)
- assert(d.GestureInterface.mGestureTarget==six,'a weak reference of P1 is resolved before sharing')
-end
 print('PASS: native gesture signaling for both players, press/release and pause cleanup.')
