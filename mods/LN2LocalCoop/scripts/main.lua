@@ -614,7 +614,8 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
   local movement=pawn.CharacterMovement
   local pc=pawn.Controller
   local skeletal=live(mesh) and live(mesh.SkeletalMesh) and mesh.SkeletalMesh:GetFullName():match('[^%.]+$') or '?'
-  return 'malla='..skeletal..' '..string.format('pausa=%s tick=%s tickPose=%s visible=%s oculto=%s animacion=%s clip=%s movimiento=%s sinMover=%s',
+  local animClass=live(anim) and anim:GetClass():GetFName():ToString() or '?'
+  return 'malla='..skeletal..' modo='..tostring(live(mesh) and mesh.AnimationMode)..' anim='..animClass..' '..string.format('pausa=%s tick=%s tickPose=%s visible=%s oculto=%s animacion=%s clip=%s movimiento=%s sinMover=%s',
    tostring(live(mesh) and mesh.bPauseAnims),tostring(live(mesh) and mesh:IsComponentTickEnabled()),
    tostring(live(mesh) and mesh.VisibilityBasedAnimTickOption),tostring(live(mesh) and mesh.bVisible),
    tostring(pawn.bHidden),tostring(live(anim)),tostring(live(control) and control:IsPlayingOverrideAnimation()),
@@ -631,6 +632,17 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
    if live(mesh) then
     if mesh.bPauseAnims then mesh.bPauseAnims=false end
     if not mesh:IsComponentTickEnabled() then mesh:SetComponentTickEnabled(true) end
+    -- La escena del golpe anima la malla en modo «una sola animación»; al
+    -- terminar en P2 no se devolvía al modo de animación normal, y como Mono
+    -- se mueve con la animación, P2 quedaba en T y sin moverse.
+    local first=p1() and p1().Pawn
+    local firstMesh=live(first) and first.Mesh
+    log('Caja musical: modo de animación P1='..tostring(live(firstMesh) and firstMesh.AnimationMode)
+     ..' P2='..tostring(mesh.AnimationMode))
+    if mesh.AnimationMode~=0 then
+     mesh:SetAnimationMode(0)
+     log('Caja musical: P2 vuelve al modo de animación normal ('..tostring(mesh.AnimationMode)..')')
+    end
     -- Con Dark Six la malla de Mono está oculta y la de Six copia su pose.
     if state.playAsSix and mesh.VisibilityBasedAnimTickOption~=0 then mesh.VisibilityBasedAnimTickOption=0 end
    end
@@ -1815,6 +1827,12 @@ LoopInGameThreadWithDelay(16,safe(function()
    if live(pawn) then
     local ok,text=pcall(MusicBox.p2Wake.state,pawn)
     log('Caja musical: P2 tras despertar ('..(ok and text or tostring(text))..')')
+    pcall(function()
+     if live(pawn.Mesh) and pawn.Mesh.AnimationMode~=0 then
+      pawn.Mesh:SetAnimationMode(0)
+      log('Caja musical: P2 vuelve al modo de animación normal al comprobar')
+     end
+    end)
     if state.playAsSix then
      local okPose,result=pcall(sixAppearance.refreshPose,sixAppearance,pawn)
      log('Caja musical: pose de Dark Six al comprobar '..(okPose and tostring(result) or ('error: '..tostring(result))))

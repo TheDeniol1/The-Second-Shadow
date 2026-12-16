@@ -37,15 +37,41 @@ Call.resolve=resolve
 -- La llamada de P1 lleva a quién se dirige (Six, mGestureTarget); la de P2 no
 -- lo tenía y sonaba «sola», así que Six no acudía. Antes de que P2 llame, si
 -- P1 tiene destinatario y P2 no, P2 llama al mismo.
-function Call:shareTarget(gesture,partner)
+local function name(object) return object and object:GetFullName():match('[^%.:]+$') or 'ninguno' end
+-- Six más cercana a quien llama (de la clase a la que va dirigida la llamada).
+function Call:nearestTarget(gesture,pawn)
+ local class=gesture.mGestureTargetClass
+ local className=class and class:IsValid() and class:GetFName():ToString()
+ if not className or not FindAllOf then return nil end
+ local at=pawn:K2_GetActorLocation()
+ local best,bestDistance
+ for _,actor in ipairs(FindAllOf(className) or {}) do
+  if actor:IsValid() and not self.same(actor,pawn) then
+   local okWorld,sameWorld=pcall(function()return self.same(actor:GetWorld(),pawn:GetWorld())end)
+   if okWorld and sameWorld then
+    local there=actor:K2_GetActorLocation()
+    local distance=(there.X-at.X)^2+(there.Y-at.Y)^2+(there.Z-at.Z)^2
+    if not bestDistance or distance<bestDistance then best,bestDistance=actor,distance end
+   end
+  end
+ end
+ if best and bestDistance<=Call.reach^2 then return best end
+end
+Call.reach=5000
+
+function Call:shareTarget(gesture,partner,pawn)
  local other=self:gesture(partner)
  if not (self.live(gesture) and other) then return end
- local theirs=resolve(other.mGestureTarget)
+ local theirs=resolve(other.mGestureTarget) or resolve(self.p1Target)
  local mine=resolve(gesture.mGestureTarget)
- local function name(object) return object and object:GetFullName():match('[^%.:]+$') or 'ninguno' end
+ if not theirs and pawn then
+  local ok,found=pcall(self.nearestTarget,self,gesture,pawn)
+  if ok then theirs=found elseif not self.searchError then self.searchError=true;self.log('Llamada: '..tostring(found)) end
+ end
  if not self.reported then
   self.reported=true
-  self.log('Llamada: destinatario de P1 '..name(theirs)..', de P2 '..name(mine))
+  self.log('Llamada: destinatario de P1 '..name(resolve(other.mGestureTarget))..', recordado '..name(resolve(self.p1Target))
+   ..', elegido '..name(theirs)..', de P2 '..name(mine))
  end
  if not theirs or mine then return end
  local ok,err=pcall(function() gesture.mGestureTarget=theirs end)
@@ -61,7 +87,7 @@ function Call:input(pawn,pressed,partner)
  local gesture=self:gesture(pawn)
  if self.owned and (not pressed or not self.same(self.owned,gesture)) then self:release() end
  if pressed and not self.pressed then
-  if partner then pcall(self.shareTarget,self,gesture,partner) end
+  if partner then pcall(self.shareTarget,self,gesture,partner,pawn) end
   if self.live(pawn) and self.canRequestRescue and self.canRequestRescue(pawn) then
    self.rescue=pawn
   elseif self.live(gesture) and not gesture.mGestureData.mIsGesturing and self:invoke(gesture,true) then
@@ -79,6 +105,13 @@ function Call:observe(first,second)
  for index,pawn in ipairs({first,second}) do
   local gesture=self:gesture(pawn)
   local active=gesture and gesture.mGestureData.mIsGesturing
+  if active and index==1 then
+   local okTarget,target=pcall(resolve,gesture.mGestureTarget)
+   if okTarget and target then
+    if not self.same(target,self.p1Target) then pcall(self.log,'Llamada: P1 llama a '..name(target)) end
+    self.p1Target=target
+   end
+  end
   if active then
    if not self.same(self.seen[index],gesture) then role=index end
    self.seen[index]=gesture
