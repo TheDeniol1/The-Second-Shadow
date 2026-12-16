@@ -189,6 +189,13 @@ function MusicBox:update(first,second,now,ready,start,paused,redirectSecond)
  if together or destination then
   if secondHit and not hit.nativeSecond then self:release(hit,secondAsset) end
   if together or api.move(partner,destination) then
+   -- Golpe de P2 con llegada de P1: el juego dio el despertar a P1, así que
+   -- P2 quedaba en T o sin moverse. Se le da su propio despertar.
+   if hit.fromSecond and not hit.nativeSecond and not hit.released and not partnerAsset and api.wake then
+    hit.released=true
+    local ok,err=pcall(api.wake,second)
+    if not ok then api.log('Caja musical: no se pudo despertar a P2: '..tostring(err)) end
+   end
    self.hit=nil;self.finished=hit
    api.log('Caja musical: los dos Monos estan juntos tras el cambio de sala')
    return false

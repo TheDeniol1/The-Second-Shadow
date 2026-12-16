@@ -612,10 +612,13 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
   local control=pawn.mAnimationControlComponent
   local anim=live(mesh) and mesh:GetAnimInstance()
   local movement=pawn.CharacterMovement
-  return string.format('pausa=%s tick=%s animacion=%s clip=%s movimiento=%s',
+  local pc=pawn.Controller
+  return string.format('pausa=%s tick=%s tickPose=%s visible=%s oculto=%s animacion=%s clip=%s movimiento=%s sinMover=%s',
    tostring(live(mesh) and mesh.bPauseAnims),tostring(live(mesh) and mesh:IsComponentTickEnabled()),
-   tostring(live(anim)),tostring(live(control) and control:IsPlayingOverrideAnimation()),
-   tostring(live(movement) and movement.MovementMode))
+   tostring(live(mesh) and mesh.VisibilityBasedAnimTickOption),tostring(live(mesh) and mesh.bVisible),
+   tostring(pawn.bHidden),tostring(live(anim)),tostring(live(control) and control:IsPlayingOverrideAnimation()),
+   tostring(live(movement) and movement.MovementMode),
+   tostring(live(pc) and pc:IsMoveInputIgnored()))
  end
  local musicBox=MusicBox.new({live=live,same=same,log=log,
  destination=function(first,second,at)return finalBridge:destination(first,second,at)end,
@@ -627,7 +630,13 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
    if live(mesh) then
     if mesh.bPauseAnims then mesh.bPauseAnims=false end
     if not mesh:IsComponentTickEnabled() then mesh:SetComponentTickEnabled(true) end
+    -- Con Dark Six la malla de Mono está oculta y la de Six copia su pose.
+    if state.playAsSix and mesh.VisibilityBasedAnimTickOption~=0 then mesh.VisibilityBasedAnimTickOption=0 end
    end
+   local movement=pawn.CharacterMovement
+   if live(movement) and movement.MovementMode==0 then movement:SetMovementMode(1,0) end
+   local pc=pawn.Controller
+   if live(pc) and pc:IsMoveInputIgnored() then pc:ResetIgnoreMoveInput() end
    local asset=StaticFindObject(MusicBox.p2Wake.path)
    if not live(asset) then LoadAsset(MusicBox.p2Wake.path);asset=StaticFindObject(MusicBox.p2Wake.path) end
    if live(asset) and live(pawn.mAnimationOverrideComponent) then

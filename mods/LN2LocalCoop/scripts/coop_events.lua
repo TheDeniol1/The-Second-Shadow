@@ -230,12 +230,47 @@ local function gesturing(pawn)
  end)
  return ok and on or false
 end
+-- Diagnóstico (una vez por partida): qué guarda la llamada de cada jugador.
+-- La de P2 suena «sola» (Call_PlayerAlone) junto a Six; la diferencia con la
+-- de P1 dirá a quién escucha Six.
+function E:dumpObject(label,object)
+ local api=self.api
+ if not api.live(object) then api.log(label..': no existe');return end
+ local props,funcs={},{}
+ local class=object:GetClass()
+ local depth=0
+ while class and class:IsValid() and depth<4 do
+  local owner=class:GetFName():ToString()
+  if owner=='Object' or owner=='ActorComponent' then break end
+  class:ForEachProperty(function(property)
+   local name=property:GetFName():ToString()
+   local okValue,value=pcall(function()return object[name] end)
+   local shown='?'
+   if okValue then
+    if type(value)=='userdata' then
+     local okName,full=pcall(function()return value:GetFullName() end)
+     shown=okName and full or 'objeto'
+    else shown=tostring(value) end
+   end
+   props[#props+1]=name..'='..shown
+  end)
+  class:ForEachFunction(function(fn)funcs[#funcs+1]=fn:GetFName():ToString() end)
+  class=class:GetSuperStruct();depth=depth+1
+ end
+ api.log(label..' '..object:GetFullName()..' | propiedades: '..table.concat(props,', '))
+ api.log(label..' funciones: '..table.concat(funcs,', '))
+end
 function E:callRoute(first,second,clock)
  local api=self.api
  local okPath,inTower=pcall(function()return api.live(second) and second:GetFullName():find(tower,1,true)~=nil end)
  inTower=okPath and inTower or false
  local mine=inTower and gesturing(second)
  if mine and not gesturing(first) then
+  if not self.callUntil and not self.callDumped then
+   self.callDumped=true
+   pcall(self.dumpObject,self,'Llamada P1',first.GestureInterface)
+   pcall(self.dumpObject,self,'Llamada P2',second.GestureInterface)
+  end
   self.callUntil=clock+E.callGrace
  elseif self.callUntil and (clock>self.callUntil or clock<self.callUntil-E.callGrace-1 or not inTower or gesturing(first)) then
   self.callUntil=nil

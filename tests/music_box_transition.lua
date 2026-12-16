@@ -81,6 +81,7 @@ assert(not tick(60))
 first.at={X=15000,Y=0,Z=15300}
 assert(not tick(60.25) and moved==2 and second.stops==2,'abrupt native transport is also recognized')
 
+
 second:setClip(long);assert(not tick(70))
 second:setClip(other);first:setClip(wake)
 assert(not tick(70.1) and moved==2 and second.stops==2,'a different override takes ownership and is preserved')
@@ -167,6 +168,22 @@ second:setClip(recoil);clip(recoil).SequenceLength=2
 assert(not update(170,true) and box.hit.fromSecond)
 assert(not update(180.1,true) and box.hit.endedAt and second.stops==stops+2,
  'release a stuck P2 recoil even if the scene does not move rooms')
+
+-- Golpe de P2 cuyo clip ya terminó cuando llega P1: P2 también se despierta.
+do
+ local a,b=pawn(0),pawn(25)
+ local woken={}
+ local fresh=MusicBox.new({live=function(o)return o~=nil end,same=function(x,y)return x~=nil and x==y end,
+  log=function()end,canMove=function()return true end,
+  destination=function(_,_,at)return {X=at.X+70,Y=at.Y,Z=at.Z} end,
+  move=function(p,at)p.at=at;return true end,wake=function(p)woken[#woken+1]=p end})
+ b:setClip(long)
+ assert(not fresh:update(a,b,0,true,true,false))
+ b:setClip(nil)
+ a.at={X=30000,Y=0,Z=15300};a:setClip(wake)
+ fresh:update(a,b,.25,true,true,false);fresh:update(a,b,.5,true,true,false)
+ assert(#woken==1 and woken[1]==b and b.at.X==30070,'P2 wakes up even when its hit clip ended before the reunion')
+end
 print('PASS: P2 music-box handoff, native arrival, safe placement, ordinary recoil, replacement and bounded recovery.')
 print('PASS: P1 music-box handoff, separation, pause, stale signals, foreign overrides and the observed void return.')
 print('PASS: the final wake stays on its native P2 owner and only lingering encounter clips are released.')
