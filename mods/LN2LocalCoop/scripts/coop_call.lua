@@ -59,9 +59,49 @@ function Call:nearestTarget(gesture,pawn)
 end
 Call.reach=5000
 
+-- Lista de «sustitutos» de la llamada (mGestureOverriders): el nivel puede
+-- registrar uno en la llamada de P1 (por ejemplo, para que Six monstruo acuda).
+local function overriders(gesture)
+ local list={}
+ local array=gesture.mGestureOverriders
+ if not array then return list end
+ array:ForEach(function(_,element)
+  local value=element:get()
+  local object=resolve(value)
+  if object then list[#list+1]=object end
+ end)
+ return list
+end
+Call.overriders=overriders
+
+-- Copia en la llamada de P2 los sustitutos que el nivel dio a la de P1.
+function Call:shareOverriders(gesture,other)
+ local theirs=overriders(other)
+ local mine=overriders(gesture)
+ local added,errors=0,{}
+ for _,object in ipairs(theirs) do
+  local present=false
+  for _,own in ipairs(mine) do if self.same(own,object) then present=true end end
+  if not present then
+   local ok,err=pcall(function() gesture:SetGestureOverrider(object) end)
+   if ok then added=added+1 else errors[#errors+1]=tostring(err) end
+  end
+ end
+ local key=#theirs..'/'..#mine..'/'..added..'/'..#errors
+ if key~=self.overriderKey then
+  self.overriderKey=key
+  local names={}
+  for _,object in ipairs(theirs) do names[#names+1]=name(object) end
+  self.log('Llamada: sustitutos de P1 '..#theirs..' ('..table.concat(names,', ')..'), de P2 '..#mine
+   ..', copiados '..added..(#errors>0 and (' | errores: '..table.concat(errors,'; ')) or ''))
+ end
+end
+
 function Call:shareTarget(gesture,partner,pawn)
  local other=self:gesture(partner)
  if not (self.live(gesture) and other) then return end
+ local okShare,shareError=pcall(self.shareOverriders,self,gesture,other)
+ if not okShare and shareError~=self.shareError then self.shareError=shareError;self.log('Llamada: sustitutos: '..tostring(shareError)) end
  local theirs=resolve(other.mGestureTarget) or resolve(self.p1Target)
  local mine=resolve(gesture.mGestureTarget)
  if not theirs and pawn then
