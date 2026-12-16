@@ -153,9 +153,20 @@ function MusicBox:update(first,second,now,ready,start,paused,redirectSecond)
   if hit.firstStrike then arrived=secondName==firstWake or (firstName==firstWake and firstName~=hit.firstName)
   elseif hit.void then arrived=enteredMonsterRoom(firstName,at)
   else arrived=secondArrival or (arrivals[firstName] and firstName~=hit.firstName) or jumped end
+  -- En el combate con Six el juego sigue a P2 (lleva el arma) y es a P2 a
+  -- quien traslada tras su golpe, sin las animaciones de llegada conocidas.
+  local secondAt=second:K2_GetActorLocation()
+  local secondJumped=hit.fromSecond and not hit.firstStrike and not hit.void and hit.lastSecond
+   and now-hit.lastAt<=.35 and distanceSquared(secondAt,hit.lastSecond)>=600^2
+   and distanceSquared(at,hit.lastPosition)<600^2
+  hit.lastSecond=secondAt
+  if secondJumped and not arrived then
+   arrived=true
+   hit.secondJumped=true
+  end
   if arrived then
    hit.arrivedAt=now
-   hit.nativeSecond=secondArrival
+   hit.nativeSecond=secondArrival or hit.secondJumped
    api.log('Caja musical: llegada nativa de P'..(hit.nativeSecond and '2' or '1')..'; reuniendo a los dos Monos')
   elseif now-hit.startedAt>30 or (not hit.firstStrike and hit.endedAt and now-hit.endedAt>2) then
    -- A recoil may finish without a room change.
@@ -168,6 +179,8 @@ function MusicBox:update(first,second,now,ready,start,paused,redirectSecond)
  hit.lastAt=now
  if not hit.arrivedAt then return false end
  if hit.nativeSecond and secondArrival and now-hit.arrivedAt<=20 then return true end
+ -- P2 trasladado aún en su golpe: se espera a que termine (como mucho 30 s).
+ if hit.secondJumped and secondHit and now-hit.arrivedAt<=30 then return true end
  if hit.firstStrike and secondHit and now-hit.arrivedAt<=20 then return true end
  if hit.retryAt and now<hit.retryAt then return true end
  hit.retryAt=now+.2
@@ -189,9 +202,10 @@ function MusicBox:update(first,second,now,ready,start,paused,redirectSecond)
  if together or destination then
   if secondHit and not hit.nativeSecond then self:release(hit,secondAsset) end
   if together or api.move(partner,destination) then
-   -- Golpe de P2 con llegada de P1: el juego dio el despertar a P1, así que
-   -- P2 quedaba en T o sin moverse. Se le da su propio despertar.
-   if hit.fromSecond and not hit.nativeSecond and not hit.released and not partnerAsset and api.wake then
+   -- Golpe de P2 (llegue P1 o lo traslade el juego a él): P2 se queda con el
+   -- arma, en T o sin moverse. Se le da su propio despertar.
+   local secondFree=(hit.nativeSecond and not secondAsset) or (not hit.nativeSecond and not partnerAsset)
+   if hit.fromSecond and (not hit.nativeSecond or hit.secondJumped) and not hit.released and secondFree and api.wake then
     hit.released=true
     local ok,err=pcall(api.wake,second)
     if not ok then api.log('Caja musical: no se pudo despertar a P2: '..tostring(err)) end

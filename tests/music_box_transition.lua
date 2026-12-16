@@ -184,6 +184,25 @@ do
  fresh:update(a,b,.25,true,true,false);fresh:update(a,b,.5,true,true,false)
  assert(#woken==1 and woken[1]==b and b.at.X==30070,'P2 wakes up even when its hit clip ended before the reunion')
 end
+
+-- Combate con Six: el juego traslada a P2 tras su golpe; P1 va con él y P2 se despierta.
+do
+ local a,b=pawn(0),pawn(25)
+ local woken,movedPawn={},nil
+ local fresh=MusicBox.new({live=function(o)return o~=nil end,same=function(x,y)return x~=nil and x==y end,
+  log=function()end,canMove=function()return true end,
+  destination=function(anchor,_,at)assert(anchor==b);return {X=at.X+70,Y=at.Y,Z=at.Z} end,
+  move=function(p,at)movedPawn=p;p.at=at;return true end,wake=function(p)woken[#woken+1]=p end})
+ b:setClip(recoil)
+ assert(not fresh:update(a,b,0,true,true,false) and fresh.hit)
+ fresh:update(a,b,.2,true,true,false)
+ b.at={X=-2500,Y=-10600,Z=18270}
+ assert(fresh:update(a,b,.4,true,true,false) and fresh.hit.secondJumped,'a far jump of the P2 hitter is its native arrival')
+ assert(fresh:update(a,b,.7,true,true,false) and not movedPawn,'wait while P2 still plays its hit')
+ b:setClip(nil)
+ fresh:update(a,b,1,true,true,false)
+ assert(movedPawn==a and a.at.X==-2430 and #woken==1 and woken[1]==b,'P1 joins P2 and P2 wakes up')
+end
 print('PASS: P2 music-box handoff, native arrival, safe placement, ordinary recoil, replacement and bounded recovery.')
 print('PASS: P1 music-box handoff, separation, pause, stale signals, foreign overrides and the observed void return.')
 print('PASS: the final wake stays on its native P2 owner and only lingering encounter clips are released.')
