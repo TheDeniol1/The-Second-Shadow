@@ -646,6 +646,34 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
     -- Con Dark Six la malla de Mono está oculta y la de Six copia su pose.
     if state.playAsSix and mesh.VisibilityBasedAnimTickOption~=0 then mesh.VisibilityBasedAnimTickOption=0 end
    end
+   -- Tras golpear la caja, el juego retira el arma a quien golpea, pero a P2
+   -- no: P2 seguía «sujetando» el arma, sin animación de andar (en T) y al
+   -- caer de un salto repetía el golpe. Se suelta el arma de P2.
+   pcall(function()
+    local interface=pawn:GetPlayerPickupInterface()
+    local pickup=live(interface) and interface:GetCurrentlyHeldPickup() or nil
+    log('Caja musical: arma de P2 '..(live(pickup) and pickup:GetFullName() or 'ninguna')
+     ..(live(pickup) and (' sujeta='..tostring(same(pickup:GetHolderIfHeld(),pawn))) or ''))
+    if live(pickup) then
+     pickup:ForceDrop(false)
+     log('Caja musical: P2 suelta el arma tras su golpe')
+    end
+    if not MusicBox.p2Wake.dumped then
+     MusicBox.p2Wake.dumped=true
+     pcall(events.dumpObject,events,'Caja musical: recogida de P2',interface)
+    end
+   end)
+   -- Lo único que lo arregla en partida es volver a crear a P2 (volver al
+   -- punto de control lo hacía): se recrea el cuerpo de P2 donde está, junto a P1.
+   local okRestart,restarted=pcall(function()
+    local first=p1()
+    return live(driver.pc) and live(first) and restartLocalPawn(driver.pc,pawn,first,pawn:K2_GetActorLocation())
+   end)
+   if okRestart and restarted then
+    log('Caja musical: cuerpo de P2 recreado junto a P1 tras su golpe')
+    return
+   end
+   log('Caja musical: no se pudo recrear a P2 ('..tostring(restarted)..'); se intenta el despertar')
    local movement=pawn.CharacterMovement
    if live(movement) and movement.MovementMode==0 then movement:SetMovementMode(1,0) end
    local pc=pawn.Controller
