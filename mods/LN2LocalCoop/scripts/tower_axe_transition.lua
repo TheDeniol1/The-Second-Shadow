@@ -65,6 +65,15 @@ function Door:update(first,second,now,ready,paused)
    or track.role==2 and inApproach(track.a) and apart(a,track.a,900,780)
   if movedOther then track.bothArrived=true end
  end
+ -- Registro mientras se vigila el hacha: dónde está cada uno (si se movieron
+ -- más de 1 m) para ver qué hace el juego cuando la puerta la rompe P2.
+ if track.armedUntil and now<=track.armedUntil+5 and api.trace then
+  local last=track.traced
+  if not last or (a.X-last[1])^2+(a.Y-last[2])^2+(a.Z-last[3])^2+(b.X-last[4])^2+(b.Y-last[5])^2+(b.Z-last[6])^2>=100^2 then
+   track.traced={a.X,a.Y,a.Z,b.X,b.Y,b.Z}
+   pcall(api.trace,first,second,a,b)
+  end
+ end
  track.a,track.b,track.sampleAt=a,b,now
  if not track.arrivedAt then return end
 

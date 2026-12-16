@@ -698,6 +698,16 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
   return events:heldActor(pawn,pawn:GetPlayerPickupInterface())
  end
  local towerAxe=TowerAxe.new({same=same,log=log,held=heldAtTowerDoor,
+  trace=function(first,second,a,b)
+   local function anim(pawn)
+    local control=pawn.mAnimationControlComponent
+    local asset=live(control) and control:IsPlayingOverrideAnimation() and control.mCurrentAnimStateAsset
+    return live(asset) and asset:GetFullName():match('%.([^%.]+)$') or '-'
+   end
+   local function axe(pawn) return TowerAxe.isAxe(heldAtTowerDoor(pawn)) and ' con hacha' or '' end
+   log(string.format('Puerta del hacha: P1 (%.0f, %.0f, %.0f) %s%s vivo=%s | P2 (%.0f, %.0f, %.0f) %s%s vivo=%s',
+    a.X,a.Y,a.Z,anim(first),axe(first),tostring(first:IsAlive()),b.X,b.Y,b.Z,anim(second),axe(second),tostring(second:IsAlive())))
+  end,
   grounded=function(pawn)return live(pawn.CharacterMovement) and pawn.CharacterMovement.MovementMode==1 end,
   canMove=function(pawn)
    if not TowerAxe.isAxe(heldAtTowerDoor(pawn)) then return tpNative:blocked(pawn)==nil end
