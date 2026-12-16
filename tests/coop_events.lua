@@ -377,3 +377,18 @@ do
 end
 StaticFindObject=oldFind
 print('PASS: event attribution by real grab ownership, final axe pickup and strike, competing players, held-object diagnostics, context rule reporting, key locks and opt-in lifecycle.')
+
+-- Puerta del hacha: mientras P2 lleva el hacha, el juego responde a P2.
+do
+ local route,logs=false,{}
+ local door=Events.new({live=function(o)return o~=nil end,log=function(s)logs[#logs+1]=s end,
+  native={routeMusicBox=function(_,on)route=on;return 0 end}})
+ door:doorRoute(true)
+ assert(route and door.doorHeld,'P2 carrying the door axe routes lookups to P2')
+ door.bossHeld=nil
+ door:doorRoute(false)
+ assert(not route and not door.doorHeld,'the route ends when P2 no longer carries the axe')
+ door.tvHeld=true;door:doorRoute(true);door:doorRoute(false)
+ assert(route,'another active route keeps lookups on P2')
+ print('PASS: the Tower axe door answers P2 while P2 carries its axe.')
+end

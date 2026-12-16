@@ -99,7 +99,7 @@ end
 function E:lockRoute(pawn,iface,primaryIface)
  local api=self.api
  if not self:lockGrab(pawn,iface,primaryIface) then
-  if self.lockHeld and not self.box and not self.tvHeld then api.native:routeMusicBox(false) end
+  if self.lockHeld and not self.box and not self.tvHeld and not self.doorHeld then api.native:routeMusicBox(false) end
   if self.lockHeld then
    api.log('Eventos P2: candado soltado; '..math.max(0,(self.lockReads or 0)-(self.lockBase or 0))..' consultas respondidas con P2')
   end
@@ -212,11 +212,51 @@ function E:bossRoute(first,second,clock)
  end)
  on=ok and on or false
  if on then api.native:routeMusicBox(true)
- elseif self.bossHeld and not self.box and not self.lockHeld and not self.tvHeld then api.native:routeMusicBox(false) end
+ elseif self.bossHeld and not self.box and not self.lockHeld and not self.tvHeld and not self.doorHeld then api.native:routeMusicBox(false) end
  if on~=(self.bossHeld==true) then
   api.log(on and 'Monster Six: P2 lleva el arma; el combate sigue a P2' or 'Monster Six: el combate vuelve a P1')
  end
  self.bossHeld=on or nil
+end
+-- Puerta del hacha de la Torre: mientras P2 lleva el hacha de la puerta,
+-- todas las consultas responden P2 (la escena de cruzar es para quien la rompe).
+function E:doorRoute(on)
+ local api=self.api
+ on=on and true or false
+ if on then api.native:routeMusicBox(true)
+ elseif self.doorHeld and not self.box and not self.lockHeld and not self.bossHeld and not self.tvHeld then api.native:routeMusicBox(false) end
+ if on~=(self.doorHeld==true) then
+  api.log(on and 'Puerta del hacha: P2 lleva el hacha; la puerta le responde a P2' or 'Puerta del hacha: la puerta vuelve a P1')
+ end
+ self.doorHeld=on or nil
+end
+-- Diagnóstico: propiedades y funciones de un objeto del juego en el registro.
+function E:dumpObject(label,object)
+ local api=self.api
+ if not api.live(object) then api.log(label..': no existe');return end
+ local props,funcs={},{}
+ local class=object:GetClass()
+ local depth=0
+ while class and class:IsValid() and depth<4 do
+  local owner=class:GetFName():ToString()
+  if owner=='Object' or owner=='ActorComponent' then break end
+  class:ForEachProperty(function(property)
+   local name=property:GetFName():ToString()
+   local okValue,value=pcall(function()return object[name] end)
+   local shown='?'
+   if okValue then
+    if type(value)=='userdata' then
+     local okName,full=pcall(function()return value:GetFullName() end)
+     shown=okName and full or 'objeto'
+    else shown=tostring(value) end
+   end
+   props[#props+1]=name..'='..shown
+  end)
+  class:ForEachFunction(function(fn)funcs[#funcs+1]=fn:GetFName():ToString() end)
+  class=class:GetSuperStruct();depth=depth+1
+ end
+ api.log(label..' '..object:GetFullName()..' | propiedades: '..table.concat(props,', '))
+ api.log(label..' funciones: '..table.concat(funcs,', '))
 end
 -- El barro profundo del Bosque trata a cada jugador que entra guardándolo en
 -- un local de su gráfica (0xa8) y luego pregunta por «el jugador», que siempre
@@ -332,7 +372,7 @@ function E:tvRoute(first,second,clock)
  elseif not pulling then self.pullLogged=nil end
  local on=trip~=nil or pull or false
  if on then api.native:routeMusicBox(true)
- elseif self.tvHeld and not self.box and not self.lockHeld and not self.bossHeld then api.native:routeMusicBox(false) end
+ elseif self.tvHeld and not self.box and not self.lockHeld and not self.bossHeld and not self.doorHeld then api.native:routeMusicBox(false) end
  if (trip~=nil)~=(self.tvTripLogged==true) then
   api.log(trip and 'Televisores: P2 cruza una tele; el juego le responde a P2' or 'Televisores: termina el cruce de P2')
   self.tvTripLogged=trip~=nil or nil
@@ -406,6 +446,7 @@ function E:setEnabled(on)
   self.box,self.swingUntil,self.boxReads,self.boxLogged=nil,nil,nil,nil
   self.bossHeld,self.bossActor,self.bossScan=nil,nil,nil
   self.tvHeld,self.tvTrip,self.tvPull,self.tvTripLogged=nil,nil,nil,nil
+  self.doorHeld=nil
   self.api.native:routeActive(false)
  end
 end

@@ -604,14 +604,121 @@ finalBridge=FinalBridge.new({live=live,same=same,log=log,
   pawn.CharacterMovement:StopMovementImmediately()
   return pawn:K2_SetActorLocation(at,false,{},true)~=false
  end
+ -- Despertar de P2 tras la caja musical y su estado para el registro.
+ -- Guardado en el módulo para no pasar del límite de locales de main.lua.
+ MusicBox.p2Wake={path='/Game/Characters/Player/Animations/ANIM_Player_HittingMusicBox_SpawnWakeUp.ANIM_Player_HittingMusicBox_SpawnWakeUp'}
+ -- Tras golpear con un arma de la historia (caja musical, puerta del hacha) el
+ -- juego no le quita el arma a P2: P2 seguía «sujetándola», en T, sin andar y
+ -- repitiendo el golpe al caer. Lo único que lo arregla en partida es volver a
+ -- crear a P2 (volver al punto de control lo hacía): se le suelta el arma y se
+ -- recrea su cuerpo donde está, junto a P1.
+ function MusicBox.p2Wake.recreate(pawn,label)
+  pcall(function()
+   local interface=pawn:GetPlayerPickupInterface()
+   local pickup=live(interface) and interface:GetCurrentlyHeldPickup() or nil
+   if live(pickup) then pickup:ForceDrop(false);log(label..': P2 suelta '..pickup:GetFullName():match('[^%.:]+$')) end
+  end)
+  local ok,restarted=pcall(function()
+   local first=p1()
+   return live(driver.pc) and live(first) and restartLocalPawn(driver.pc,pawn,first,pawn:K2_GetActorLocation())
+  end)
+  if ok and restarted then log(label..': cuerpo de P2 recreado junto a P1')
+  else log(label..': no se pudo recrear a P2 ('..tostring(restarted)..')') end
+  return ok,restarted
+ end
+ function MusicBox.p2Wake.state(pawn)
+  local mesh=pawn.Mesh
+  local control=pawn.mAnimationControlComponent
+  local anim=live(mesh) and mesh:GetAnimInstance()
+  local movement=pawn.CharacterMovement
+  local pc=pawn.Controller
+  local skeletal=live(mesh) and live(mesh.SkeletalMesh) and mesh.SkeletalMesh:GetFullName():match('[^%.]+$') or '?'
+  local animClass=live(anim) and anim:GetClass():GetFName():ToString() or '?'
+  return 'malla='..skeletal..' modo='..tostring(live(mesh) and mesh.AnimationMode)..' anim='..animClass..' '..string.format('pausa=%s tick=%s tickPose=%s visible=%s oculto=%s animacion=%s clip=%s movimiento=%s sinMover=%s',
+   tostring(live(mesh) and mesh.bPauseAnims),tostring(live(mesh) and mesh:IsComponentTickEnabled()),
+   tostring(live(mesh) and mesh.VisibilityBasedAnimTickOption),tostring(live(mesh) and mesh.bVisible),
+   tostring(pawn.bHidden),tostring(live(anim)),tostring(live(control) and control:IsPlayingOverrideAnimation()),
+   tostring(live(movement) and movement.MovementMode),
+   tostring(live(pc) and pc:IsMoveInputIgnored()))
+ end
  local musicBox=MusicBox.new({live=live,same=same,log=log,
  destination=function(first,second,at)return finalBridge:destination(first,second,at)end,
  canMove=function(pawn)return tpNative:blocked(pawn)==nil end,
-  move=moveToArrival})
+  move=moveToArrival,
+  wake=function(pawn)
+   local mesh=pawn.Mesh
+   local before=MusicBox.p2Wake.state(pawn)
+   if live(mesh) then
+    if mesh.bPauseAnims then mesh.bPauseAnims=false end
+    if not mesh:IsComponentTickEnabled() then mesh:SetComponentTickEnabled(true) end
+    -- La escena del golpe anima la malla en modo «una sola animación»; al
+    -- terminar en P2 no se devolvía al modo de animación normal, y como Mono
+    -- se mueve con la animación, P2 quedaba en T y sin moverse.
+    local first=p1() and p1().Pawn
+    local firstMesh=live(first) and first.Mesh
+    log('Caja musical: modo de animación P1='..tostring(live(firstMesh) and firstMesh.AnimationMode)
+     ..' P2='..tostring(mesh.AnimationMode))
+    if mesh.AnimationMode~=0 then
+     mesh:SetAnimationMode(0)
+     log('Caja musical: P2 vuelve al modo de animación normal ('..tostring(mesh.AnimationMode)..')')
+    end
+    -- Con Dark Six la malla de Mono está oculta y la de Six copia su pose.
+    if state.playAsSix and mesh.VisibilityBasedAnimTickOption~=0 then mesh.VisibilityBasedAnimTickOption=0 end
+   end
+   -- Tras golpear la caja, el juego retira el arma a quien golpea, pero a P2
+   -- no: P2 seguía «sujetando» el arma, sin animación de andar (en T) y al
+   -- caer de un salto repetía el golpe. Se suelta el arma de P2.
+   pcall(function()
+    local interface=pawn:GetPlayerPickupInterface()
+    local pickup=live(interface) and interface:GetCurrentlyHeldPickup() or nil
+    log('Caja musical: arma de P2 '..(live(pickup) and pickup:GetFullName() or 'ninguna')
+     ..(live(pickup) and (' sujeta='..tostring(same(pickup:GetHolderIfHeld(),pawn))) or ''))
+    if live(pickup) then
+     pickup:ForceDrop(false)
+     log('Caja musical: P2 suelta el arma tras su golpe')
+    end
+    if not MusicBox.p2Wake.dumped then
+     MusicBox.p2Wake.dumped=true
+     pcall(events.dumpObject,events,'Caja musical: recogida de P2',interface)
+    end
+   end)
+   local okRestart,restarted=MusicBox.p2Wake.recreate(pawn,'Caja musical')
+   if okRestart and restarted then return end
+   local movement=pawn.CharacterMovement
+   if live(movement) and movement.MovementMode==0 then movement:SetMovementMode(1,0) end
+   local pc=pawn.Controller
+   if live(pc) and pc:IsMoveInputIgnored() then pc:ResetIgnoreMoveInput() end
+   local asset=StaticFindObject(MusicBox.p2Wake.path)
+   if not live(asset) then LoadAsset(MusicBox.p2Wake.path);asset=StaticFindObject(MusicBox.p2Wake.path) end
+   if live(asset) and live(pawn.mAnimationOverrideComponent) then
+    pawn.mAnimationOverrideComponent:PlayAnimationSequenceOverride2(asset,1,false,0,.05,.15)
+    log('Caja musical: P2 se despierta en la sala nueva ('..before..')')
+   else
+    log('Caja musical: falta el despertar de P2 ('..before..')')
+   end
+   -- Dark Six es otra malla que copia la pose de la de Mono; tras la caja
+   -- quedaba en T: se vuelve a enlazar a la pose de P2.
+   if state.playAsSix then
+    local ok,result=pcall(sixAppearance.refreshPose,sixAppearance,pawn)
+    log('Caja musical: pose de Dark Six '..(ok and tostring(result) or ('error: '..tostring(result))))
+   end
+   MusicBox.p2Wake.pawn,MusicBox.p2Wake.checkAt=pawn,nil
+  end})
  local function heldAtTowerDoor(pawn)
   return events:heldActor(pawn,pawn:GetPlayerPickupInterface())
  end
  local towerAxe=TowerAxe.new({same=same,log=log,held=heldAtTowerDoor,
+  secondCrossed=function(pawn)MusicBox.p2Wake.recreate(pawn,'Puerta del hacha')end,
+  trace=function(first,second,a,b)
+   local function anim(pawn)
+    local control=pawn.mAnimationControlComponent
+    local asset=live(control) and control:IsPlayingOverrideAnimation() and control.mCurrentAnimStateAsset
+    return live(asset) and asset:GetFullName():match('%.([^%.]+)$') or '-'
+   end
+   local function axe(pawn) return TowerAxe.isAxe(heldAtTowerDoor(pawn)) and ' con hacha' or '' end
+   log(string.format('Puerta del hacha: P1 (%.0f, %.0f, %.0f) %s%s vivo=%s | P2 (%.0f, %.0f, %.0f) %s%s vivo=%s',
+    a.X,a.Y,a.Z,anim(first),axe(first),tostring(first:IsAlive()),b.X,b.Y,b.Z,anim(second),axe(second),tostring(second:IsAlive())))
+  end,
   grounded=function(pawn)return live(pawn.CharacterMovement) and pawn.CharacterMovement.MovementMode==1 end,
   canMove=function(pawn)
    if not TowerAxe.isAxe(heldAtTowerDoor(pawn)) then return tpNative:blocked(pawn)==nil end
@@ -742,7 +849,8 @@ local finaleNative=FinaleNative.new({UE=UE,p1=p1,live=live,same=same,world=world
  stopPose=function(pawn,clip)cinematicNative:stopLocalPose(pawn,clip,true)end})
 local finaleApi=finaleNative:api()
 local finale=Finale.new(finaleApi)
-local secretEnding=SecretEnding.new({live=live,same=same,log=log,
+-- El final oculto «Tú y yo» queda fuera de la Beta 1 hasta pulirlo.
+local secretEnding=SecretEnding.new({disabled=true,live=live,same=same,log=log,
  animation=function(p)return finaleNative:animation(p)end,
  holdsWeapon=function(p)return finaleNative:holdsWeapon(p)end,
  p2Swing=function()return events and events.box=='golpe' end,
@@ -1760,9 +1868,31 @@ LoopInGameThreadWithDelay(16,safe(function()
  local musicBoxRecovering=musicBox:update(pc and pc.Pawn,driver.pawn,boxTime or 0,
   watchBox,watchBox,eventsPaused,state.eventRedirect)
   towerAxe:update(pc and pc.Pawn,driver.pawn,boxTime or 0,watchBox,eventsPaused)
+ -- Registro: cómo queda P2 unos segundos después de despertar tras la caja.
+ if MusicBox.p2Wake.pawn then
+  MusicBox.p2Wake.checkAt=MusicBox.p2Wake.checkAt or now+4
+  if now>=MusicBox.p2Wake.checkAt then
+   local pawn=MusicBox.p2Wake.pawn;MusicBox.p2Wake.pawn=nil
+   if live(pawn) then
+    local ok,text=pcall(MusicBox.p2Wake.state,pawn)
+    log('Caja musical: P2 tras despertar ('..(ok and text or tostring(text))..')')
+    pcall(function()
+     if live(pawn.Mesh) and pawn.Mesh.AnimationMode~=0 then
+      pawn.Mesh:SetAnimationMode(0)
+      log('Caja musical: P2 vuelve al modo de animación normal al comprobar')
+     end
+    end)
+    if state.playAsSix then
+     local okPose,result=pcall(sixAppearance.refreshPose,sixAppearance,pawn)
+     log('Caja musical: pose de Dark Six al comprobar '..(okPose and tostring(result) or ('error: '..tostring(result))))
+    end
+   end
+  end
+ end
  local musicBoxLocked=musicBoxRecovering and musicBox.hit.fromSecond and not musicBox.hit.nativeSecond
  events:setEnabled(not not (eventPair and playing and state.eventRedirect and not eventsPaused and not musicBoxLocked))
  if events.enabled then events:interact(boxTime,musicBox.hit,now) end
+ if events.enabled then events:doorRoute(watchBox and towerAxe:secondBreaks(boxTime or 0)) end
  if eventPair and playing then
   bullyHead:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)
   bullyRules:update(pc.Pawn,driver.pawn,firstPath,now,events.enabled)

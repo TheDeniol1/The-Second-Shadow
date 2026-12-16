@@ -29,7 +29,9 @@ local first,second=pawn(0),pawn(25)
 local nativeArrival
 local safe,acceptMove,canMove,moved=true,true,true,0
 local logs={}
+local woke={}
 local box=MusicBox.new({
+ wake=function(p)woke[#woke+1]=p end,
  live=function(o)return o~=nil end,same=function(a,b)return a~=nil and a==b end,
  log=function(msg)logs[#logs+1]=msg end,
  canMove=function(p)assert(p==(nativeArrival and first or second));return canMove end,
@@ -63,6 +65,7 @@ safe=true
 assert(not tick(10.8,false) and moved==1 and second.stops==1 and first.stops==0,
  'an in-flight recovery can finish after the preference is toggled')
 assert(second.at.X==6570 and first.mAnimationControlComponent.mCurrentAnimStateAsset==clip(wake))
+assert(#woke==1 and woke[1]==second,'P2 wakes up in the new room after its cut hit, instead of freezing')
 assert(not tick(11) and moved==1,'the same transition cannot repeat')
 
 box:reset()
@@ -77,6 +80,7 @@ second:setClip(long)
 assert(not tick(60))
 first.at={X=15000,Y=0,Z=15300}
 assert(not tick(60.25) and moved==2 and second.stops==2,'abrupt native transport is also recognized')
+
 
 second:setClip(long);assert(not tick(70))
 second:setClip(other);first:setClip(wake)
@@ -164,6 +168,41 @@ second:setClip(recoil);clip(recoil).SequenceLength=2
 assert(not update(170,true) and box.hit.fromSecond)
 assert(not update(180.1,true) and box.hit.endedAt and second.stops==stops+2,
  'release a stuck P2 recoil even if the scene does not move rooms')
+
+-- Golpe de P2 cuyo clip ya terminó cuando llega P1: P2 también se despierta.
+do
+ local a,b=pawn(0),pawn(25)
+ local woken={}
+ local fresh=MusicBox.new({live=function(o)return o~=nil end,same=function(x,y)return x~=nil and x==y end,
+  log=function()end,canMove=function()return true end,
+  destination=function(_,_,at)return {X=at.X+70,Y=at.Y,Z=at.Z} end,
+  move=function(p,at)p.at=at;return true end,wake=function(p)woken[#woken+1]=p end})
+ b:setClip(long)
+ assert(not fresh:update(a,b,0,true,true,false))
+ b:setClip(nil)
+ a.at={X=30000,Y=0,Z=15300};a:setClip(wake)
+ fresh:update(a,b,.25,true,true,false);fresh:update(a,b,.5,true,true,false)
+ assert(#woken==1 and woken[1]==b and b.at.X==30070,'P2 wakes up even when its hit clip ended before the reunion')
+end
+
+-- Combate con Six: el juego traslada a P2 tras su golpe; P1 va con él y P2 se despierta.
+do
+ local a,b=pawn(0),pawn(25)
+ local woken,movedPawn={},nil
+ local fresh=MusicBox.new({live=function(o)return o~=nil end,same=function(x,y)return x~=nil and x==y end,
+  log=function()end,canMove=function()return true end,
+  destination=function(anchor,_,at)assert(anchor==b);return {X=at.X+70,Y=at.Y,Z=at.Z} end,
+  move=function(p,at)movedPawn=p;p.at=at;return true end,wake=function(p)woken[#woken+1]=p end})
+ b:setClip(recoil)
+ assert(not fresh:update(a,b,0,true,true,false) and fresh.hit)
+ fresh:update(a,b,.2,true,true,false)
+ b.at={X=-2500,Y=-10600,Z=18270}
+ assert(fresh:update(a,b,.4,true,true,false) and fresh.hit.secondJumped,'a far jump of the P2 hitter is its native arrival')
+ assert(fresh:update(a,b,.7,true,true,false) and not movedPawn,'wait while P2 still plays its hit')
+ b:setClip(nil)
+ fresh:update(a,b,1,true,true,false)
+ assert(movedPawn==a and a.at.X==-2430 and #woken==1 and woken[1]==b,'P1 joins P2 and P2 wakes up')
+end
 print('PASS: P2 music-box handoff, native arrival, safe placement, ordinary recoil, replacement and bounded recovery.')
 print('PASS: P1 music-box handoff, separation, pause, stale signals, foreign overrides and the observed void return.')
 print('PASS: the final wake stays on its native P2 owner and only lingering encounter clips are released.')

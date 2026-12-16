@@ -21,6 +21,25 @@ function Door:reset()
  self.track=nil
 end
 
+-- Mientras P2 lleva el hacha de la puerta (y 10 s después), el juego debe
+-- tratar a P2 como «el jugador»: si no, al romper P2 la puerta no había
+-- escena ni cambio de sala, P2 la cruzaba y caía al vacío.
+function Door:secondBreaks(now)
+ local track=self.track
+ return track~=nil and not track.arrivedAt and not track.finished and track.holder==2
+  and track.armedUntil~=nil and now<=track.armedUntil
+end
+
+-- Si P2 rompió la puerta (el juego lo trasladó a él), P2 queda con el hacha
+-- en T al otro lado: se avisa para recrear su cuerpo.
+function Door:afterCross(second)
+ local track=self.track
+ if track and track.role==2 and track.holder==2 and self.api.secondCrossed then
+  local ok,err=pcall(self.api.secondCrossed,second)
+  if not ok then self.api.log('Puerta del hacha: '..tostring(err)) end
+ end
+end
+
 function Door:protectsSeparation()
  return self.track~=nil and self.track.arrivedAt~=nil and not self.track.finished
 end
@@ -43,9 +62,16 @@ function Door:update(first,second,now,ready,paused)
  end
  if not track.arrivedAt then
   -- A hit can release the axe before the level script transfers the attacker.
-  if (inApproach(a) and Door.isAxe(api.held(first))) or (inApproach(b) and Door.isAxe(api.held(second))) then
+  local firstAxe=inApproach(a) and Door.isAxe(api.held(first))
+  local secondAxe=inApproach(b) and Door.isAxe(api.held(second))
+  if firstAxe or secondAxe then
    if not track.armedUntil then api.log('Puerta del hacha: vigilando el traslado con el hacha de este tramo') end
    track.armedUntil=now+10
+   local holder=secondAxe and not firstAxe and 2 or 1
+   if holder~=track.holder then
+    track.holder=holder
+    api.log('Puerta del hacha: lleva el hacha P'..holder)
+   end
   end
   if wasArmed and now-track.sampleAt<=.35 then
    local leftFirst=inApproach(track.a) and apart(a,track.a,900,780)
@@ -65,12 +91,22 @@ function Door:update(first,second,now,ready,paused)
    or track.role==2 and inApproach(track.a) and apart(a,track.a,900,780)
   if movedOther then track.bothArrived=true end
  end
+ -- Registro mientras se vigila el hacha: dónde está cada uno (si se movieron
+ -- más de 1 m) para ver qué hace el juego cuando la puerta la rompe P2.
+ if track.armedUntil and now<=track.armedUntil+5 and api.trace then
+  local last=track.traced
+  if not last or (a.X-last[1])^2+(a.Y-last[2])^2+(a.Z-last[3])^2+(b.X-last[4])^2+(b.Y-last[5])^2+(b.Z-last[6])^2>=100^2 then
+   track.traced={a.X,a.Y,a.Z,b.X,b.Y,b.Z}
+   pcall(api.trace,first,second,a,b)
+  end
+ end
  track.a,track.b,track.sampleAt=a,b,now
  if not track.arrivedAt then return end
 
  if not apart(a,b,240,65) then
   track.finished=true
   api.log('Puerta del hacha: ambos jugadores llegaron')
+  self:afterCross(second)
   return
  end
  if now-track.arrivedAt>=12 then
@@ -87,6 +123,7 @@ function Door:update(first,second,now,ready,paused)
  if destination and api.move(follower,destination) then
   track.finished=true
   api.log('Puerta del hacha: P'..(3-track.role)..' reunido al otro lado del paso')
+  self:afterCross(second)
  end
 end
 
