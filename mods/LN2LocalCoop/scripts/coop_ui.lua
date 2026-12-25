@@ -43,7 +43,9 @@ end
 
 function UI:menuPointer(pc,state,pressed,focused,readPointer)
  local targets=self.menuTargets
- if not (state.menu and focused and targets and targets.page==state.menuPage) then
+ -- Con la página nativa el ratón es del juego.
+ local native=state.native and state.native:covers()
+ if native or not (state.menu and focused and targets and targets.page==state.menuPage) then
   self.pointerDown,self.pointerTarget,state.menuHover=nil,nil,nil
   self:showPointer()
   return
@@ -307,7 +309,8 @@ function UI:sync(pc,state,preset,first,second)
    tostring(tp.effects),tp.notice or '',tp.flashFrame or '',pad.owner or 1,tostring(pad.slot),tostring(pad.routed),
    state.hats and state.hats.revision or 0,tostring(state.separation.mode),tostring(state.separation.tolerance),
    tostring(state.separation.notice),tostring(state.separation.tv),state.status,tostring(state.enabled),
-   preset.name,tostring(state.showStatus),tostring(state.airRescue),tostring(state.jumpAssist),tostring(state.eventRedirect),
+   preset.name,tostring(state.showStatus),tostring(state.airRescue),tostring(state.jumpAssist),tostring(state.eventRedirect),tostring(state.quickSpawn),
+   tostring(state.nativeMenu),tostring(state.native and state.native:covers()),
    tostring(state.sixLocked),tostring(state.playAsSix),tostring(state.sixAppearanceFailed),
    tostring(state.appearance and state.appearance.sixLook),tostring(state.appearance and state.appearance.sixOutfit),state.menuHover or '',state.menuCursor or 1,state.language or 'es',size},'|')
  else

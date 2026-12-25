@@ -3,6 +3,12 @@ local N={};N.__index=N
 local checkpointEvent='/Game/GameplayLogic/Spawn/BP_HeliosPlayerStart.BP_HeliosPlayerStart_C:EventPlayerSpawned'
 local spawnDirections={{0,1},{0,-1},{-1,0},{1,0},{-.8,.8},{-.8,-.8}}
 local sameSpot={{0,0}}
+-- Aparición rápida: el camino de P1 a P2 también vale por encima de un desnivel que
+-- un Mono sube andando. En los registros, con P1 tumbado ningún lado valía hasta que
+-- se incorporaba y su posición subía 21 unidades: a ras de suelo el camino se tapa.
+local stepUp=30
+-- Cada cuánto se busca suelo y cuándo se avisa a P1 de que hace falta sitio.
+local quickProbe,floatNotice=.1,2
 function N.new(context)return setmetatable({c=context},N)end
 function N:installCheckpointWatch(now,confirm)
  local c=self.c
@@ -104,35 +110,33 @@ function N:prepareJoin(pc,pawn,primary)
   end
   return true
  end
- local spacing=math.max(100,first.CapsuleComponent:GetScaledCapsuleRadius()+pawn.CapsuleComponent:GetScaledCapsuleRadius()+12)
- local from={X=origin.X,Y=origin.Y,Z=origin.Z+4}
- local function clearPath(at)return c.clear(pawn,first,from,at)end
- local function supportedPosition()
-  local current=pawn:K2_GetActorLocation()
-  local d=(current.X-origin.X)^2+(current.Y-origin.Y)^2
-  if d<(spacing-12)^2 or d>260^2 or math.abs(current.Z-origin.Z)>70 then return end
-  return c.landing(first,pawn,current,function(at)
-   return math.abs(at.Z-current.Z)<=12 and clearPath(at)
-  end,sameSpot,pawn.CharacterMovement)
- end
+ local place=self:surroundings(primary,first,pawn,origin)
  if c.same(attempt.placed,pawn) and pawn:IsAlive() and now>=attempt.placedAt then
+  -- Aparición rápida: P2 ya está a la vista; el suelo se confirma mientras duerme.
+  if self.quick then return true end
   if now-attempt.placedAt<.2 then return false end
-  if supportedPosition() then return true end
+  if place.supported() then return true end
   attempt.placed=nil
  end
  if attempt.nextProbe and now>=attempt.nextProbe-.25 and now<attempt.nextProbe then return false end
- attempt.nextProbe=now+.25
- local yaw=math.rad(primary.PlayerCameraManager:GetCameraRotation().Yaw)
- local x,y=math.cos(yaw)*spacing,math.sin(yaw)*spacing
- local lanes={}
- for _,direction in ipairs(spawnDirections) do
-  local forward,right=direction[1],direction[2]
-  lanes[#lanes+1]={forward*x-right*y,forward*y+right*x}
- end
- local destination=c.landing(first,pawn,origin,clearPath,lanes)
- local stays=not destination and pawn:IsAlive() and supportedPosition()
+ attempt.nextProbe=now+(self.quick and quickProbe or .25)
+ local destination=place.floor(not c.same(self.joinHiddenPawn,pawn))
+ local stays=not destination and pawn:IsAlive() and place.supported()
  if not (destination or stays) then
-  if not attempt.reported then c.log('Aparicion de P2: esperando suelo libre cerca de P1');attempt.reported=true end
+  if not attempt.reported then
+   c.log('Aparicion de P2: esperando suelo libre cerca de P1');attempt.reported=true;attempt.reportedAt=now
+   self:explainGround(first,pawn,origin,place)
+  end
+  if self.quick and pawn:IsAlive() then
+   local beside=place.beside()
+   if beside and pawn:K2_SetActorLocation(beside,false,{},true)~=false then
+    -- Sin suelo todavía: P2 espera al lado de P1, a su altura y sin caer.
+    self:hold(pawn);self:joinHidden(pawn,false)
+    attempt.placed,attempt.placedAt,attempt.floating=pawn,now,now
+    c.log(string.format('Aparicion rapida de P2: al lado de P1 en %.0f %.0f %.0f, sujeto hasta confirmar el suelo',beside.X,beside.Y,beside.Z))
+    return true
+   end
+  end
   -- Mientras P1 busca sitio, P2 no se ve ni choca: no se solapa con P1 y no se
   -- llega a ver el modelo de Mono antes de aplicar el aspecto de Six.
   self:joinHidden(pawn,true)
@@ -147,7 +151,128 @@ function N:prepareJoin(pc,pawn,primary)
  if not stays and pawn:K2_SetActorLocation(destination,false,{},true)==false then return false end
  self:joinHidden(pawn,false)
  attempt.placed,attempt.placedAt=pawn,now
- c.log('Aparicion de P2: sitio libre junto a P1 verificado')
+ c.log((self.quick and 'Aparicion rapida de P2: sitio libre junto a P1' or 'Aparicion de P2: sitio libre junto a P1 verificado')
+  ..(attempt.reportedAt and string.format(' tras %.2f s de espera',now-attempt.reportedAt) or ''))
+ return self.quick==true
+end
+-- Sitios alrededor de P1, vistos con la cámara: primero a su derecha.
+function N:surroundings(primary,first,pawn,origin)
+ local c=self.c
+ local place={}
+ local spacing=math.max(100,first.CapsuleComponent:GetScaledCapsuleRadius()+pawn.CapsuleComponent:GetScaledCapsuleRadius()+12)
+ local from={X=origin.X,Y=origin.Y,Z=origin.Z+4}
+ function place.path(at)return c.clear(pawn,first,from,at)end
+ function place.pathOver(at)
+  return c.clear(pawn,first,{X=origin.X,Y=origin.Y,Z=origin.Z+stepUp},{X=at.X,Y=at.Y,Z=at.Z+stepUp})
+ end
+ local function reachable(at)return place.path(at) or self.quick and place.pathOver(at) or false end
+ -- P2 está de pie en suelo firme, cerca de P1 y sin una pared entre los dos.
+ function place.supported()
+  local current=pawn:K2_GetActorLocation()
+  local d=(current.X-origin.X)^2+(current.Y-origin.Y)^2
+  if d<(spacing-12)^2 or d>260^2 or math.abs(current.Z-origin.Z)>70 then return end
+  return c.landing(first,pawn,current,function(at)
+   return math.abs(at.Z-current.Z)<=(self.quick and stepUp or 12) and reachable(at)
+  end,sameSpot,pawn.CharacterMovement)
+ end
+ local yaw=math.rad(primary.PlayerCameraManager:GetCameraRotation().Yaw)
+ local x,y=math.cos(yaw)*spacing,math.sin(yaw)*spacing
+ place.lanes={}
+ for _,direction in ipairs(spawnDirections) do
+  local forward,right=direction[1],direction[2]
+  place.lanes[#place.lanes+1]={forward*x-right*y,forward*y+right*x}
+ end
+ function place.floor(ownMovement)
+  local at=c.landing(first,pawn,origin,reachable,place.lanes)
+  -- El suelo se mide con P1; si P1 no puede medirlo ahora, lo mide P2.
+  if not at and self.quick and ownMovement then
+   at=c.landing(first,pawn,origin,reachable,place.lanes,pawn.CharacterMovement)
+  end
+  return at
+ end
+ -- Sin suelo verificado: al lado de P1 y a su altura, si la cápsula cabe.
+ function place.beside()
+  for _,rise in ipairs({4,stepUp})do
+   for _,lane in ipairs(place.lanes)do
+    local at={X=origin.X+lane[1],Y=origin.Y+lane[2],Z=origin.Z+rise}
+    if c.clear(pawn,first,at) and reachable(at) then return at end
+   end
+  end
+ end
+ return place
+end
+-- Una línea por espera con lo que ve cada lado: hasta ahora el registro decía que
+-- P2 esperaba, pero no si faltaba el suelo o si algo tapaba el camino.
+function N:explainGround(first,pawn,origin,place)
+ local c=self.c
+ local ok,text=pcall(function()
+  local function capsule(p)return string.format('%.0fx%.0f',p.CapsuleComponent:GetScaledCapsuleRadius(),p.CapsuleComponent:GetScaledCapsuleHalfHeight())end
+  local function floor(p,at)
+   local found={}
+   p.CharacterMovement:K2_FindFloor(at,found)
+   local distance=found.bLineTrace and found.LineDist or found.FloorDist
+   if not found.bBlockingHit then return 'no' end
+   return string.format('%s%.0f',found.bWalkableFloor and '' or 'inclinado ',type(distance)=='number' and distance or -999)
+  end
+  local parts={string.format('P1 en %.0f %.0f %.0f, capsula %s, movimiento %s, colision %s; capsula P2 %s',origin.X,origin.Y,origin.Z,
+   capsule(first),tostring(first.CharacterMovement.MovementMode),tostring(first:GetActorEnableCollision()),capsule(pawn))}
+  for i,lane in ipairs(place.lanes)do
+   local at={X=origin.X+lane[1],Y=origin.Y+lane[2],Z=origin.Z+24}
+   parts[#parts+1]=string.format('%d: suelo P1 %s, suelo P2 %s, hueco %s, camino %s, por encima %s',i,floor(first,at),floor(pawn,at),
+    c.clear(pawn,first,at) and 'libre' or 'tapado',place.path(at) and 'libre' or 'tapado',place.pathOver(at) and 'libre' or 'tapado')
+  end
+  return table.concat(parts,' | ')
+ end)
+ c.log('Aparicion de P2, por que espera: '..tostring(text))
+end
+-- P2 se queda quieto en el aire, sin gravedad, hasta que hay suelo donde ponerlo.
+function N:hold(pawn)
+ self.held=pawn
+ pawn.CharacterMovement:StopMovementImmediately()
+ pawn.CharacterMovement:SetMovementMode(0,0)
+end
+function N:release()
+ local pawn=self.held;self.held=nil
+ if self.c.live(pawn) and self.c.live(pawn.CharacterMovement) then pawn.CharacterMovement:SetMovementMode(1,0) end
+end
+-- Aparición rápida: P2 ya se ve; aquí se confirma que pisa suelo y, si no, se le
+-- busca. Hasta que devuelve true, P2 ni se levanta ni recibe los controles.
+function N:settled(first,now)
+ local c=self.c
+ local attempt,pawn,primary=self.joinAttempt,c.driver.pawn,c.p1()
+ if not attempt or not c.live(pawn) or not c.same(attempt.placed,pawn) or attempt.settled then return true end
+ if not (primary and c.same(primary.Pawn,first) and c.live(first.CharacterMovement) and c.live(first.CapsuleComponent)
+  and c.live(pawn.CharacterMovement) and c.live(pawn.CapsuleComponent) and c.live(primary.PlayerCameraManager)) then return false end
+ if not attempt.floating and now-attempt.placedAt<.2 then return false end
+ if attempt.nextProbe and now<attempt.nextProbe and now>=attempt.nextProbe-.25 then return false end
+ attempt.nextProbe=now+quickProbe
+ local place=self:surroundings(primary,first,pawn,first:K2_GetActorLocation())
+ if not attempt.floating then
+  -- Dormido, la cápsula de P2 cambia y la comprobación puede fallar con el suelo
+  -- debajo: tras recolocarlo una vez basta con que siga a la altura de P1.
+  local fell=math.abs(pawn:K2_GetActorLocation().Z-first:K2_GetActorLocation().Z)>70
+  if place.supported() or (attempt.replaced and not fell) then
+   attempt.settled=true
+   c.log('Aparicion rapida de P2: suelo confirmado')
+   return true
+  end
+  attempt.replaced=true
+  c.log('Aparicion rapida de P2: sin suelo firme en su sitio; se busca otro')
+  attempt.floating=now
+  self:hold(pawn)
+ end
+ local at=place.floor(not c.same(self.joinHiddenPawn,pawn))
+ if not at or pawn:K2_SetActorLocation(at,false,{},true)==false then
+  -- P1 ya anda y aquí no hay suelo (una cama, un estante): P2 no se queda flotando
+  -- a la vista. Aparece con el efecto de TV donde P1 encuentre sitio.
+  local control=first.mAnimationControlComponent
+  if now-attempt.floating>=floatNotice and c.live(control) and not control:IsPlayingOverrideAnimation() then self:joinHidden(pawn,true) end
+  return false
+ end
+ self:release()
+ self:joinHidden(pawn,false)
+ c.log(string.format('Aparicion rapida de P2: suelo encontrado tras %.2f s',now-attempt.floating))
+ attempt.floating,attempt.placedAt=nil,now
  return false
 end
 function N:joinHidden(pawn,hidden)
@@ -199,11 +324,25 @@ function N:posePlan(first,early)
   end
  end
 end
+-- 'asleep', 'waking', 'up' (sin animación impuesta) u 'other' (otra escena).
+function N:primaryPose(first,plan)
+ local c=self.c
+ local control=first.mAnimationControlComponent
+ if not c.live(control) then return 'other' end
+ local asset=control:IsPlayingOverrideAnimation() and control.mCurrentAnimStateAsset or nil
+ if not c.live(asset) then return 'up' end
+ if c.same(asset,plan.wake) then return 'waking' end
+ if c.same(asset,plan.sleep) then return 'asleep' end
+ local name=asset:GetFullName()
+ if name:find('ANIM_Player_SleepingAwakening',1,true) then return 'waking' end
+ if name:find('ANIM_Player_SleepingIdle',1,true) then return 'asleep' end
+ return 'other'
+end
 function N:plan(first,early,now)
  local c=self.c
  if c.storySix and c.storySix(first) then return end
  now=now or 0
- if self.searchedAt and now-self.searchedAt<0.25 then return self.cachedPlan end
+ if self.searchedAt and now-self.searchedAt<(self.quick and quickProbe or 0.25) then return self.cachedPlan end
  self.searchedAt=now;self.searchSince=self.searchSince or now
  self.cachedPlan=nil
  local selected,nearest,distance
@@ -238,7 +377,10 @@ function N:plan(first,early,now)
     c.log('Reaparicion P2: '..data:GetFullName()..(intro and ' | introduccion en orden' or ''))
     self.cachedPlan=plan;return plan
    end
-   return nil
+   -- Con la aparición rápida se pregunta antes: si los datos del punto de control
+   -- aún no están pero P1 ya duerme, P2 duerme como él.
+   if self.quick then self.cachedPlan=self:posePlan(first,early)end
+   return self.cachedPlan
  end
  local pose=self:posePlan(first,early)
  if pose then self.cachedPlan=pose;return pose end
@@ -246,7 +388,8 @@ function N:plan(first,early,now)
  -- the checkpoint actor itself is not loaded yet, wait rather than guessing.
  -- A new game spends a while in the nightmare hallway and the TV intro before
  -- P1 lies down in the Wilderness: wait for that pose instead of giving up.
- local limit=3
+ -- Con la aparición rápida basta con ver a P1 de pie: si durmiera, ya se sabría.
+ local limit=self.quick and .5 or 3
  if early then
   local okN,full=pcall(function() return first:GetFullName() end)
   if okN and type(full)=='string' and full:find('/Game/Levels/Wilderness/',1,true) then limit=90 end
@@ -316,6 +459,7 @@ function N:cancel()
   if self:ownsPose(p) then p.mAnimationOverrideComponent:StopAnimationSequenceOverride(true)end
  end
  self:joinHidden(nil,false)
+ self:release()
  self.owned=nil
  self.joinAttempt=nil
 end
@@ -339,8 +483,21 @@ function N:api()
   invalidate=function()self.checkpoint=nil end,
   waitingForRoom=function()
    local attempt=self.joinAttempt
-   return attempt and attempt.reported and not attempt.placed
+   if not attempt then return end
+   if attempt.floating then
+    local pc=c.p1()
+    return pc and c.clock(pc)-attempt.floating>=floatNotice
+   end
+   return attempt.reported and not attempt.placed
   end,
+  -- Con Jugar como Six la aparición sigue como estaba: la Six de la historia tiene
+  -- sus propios tiempos y P2 ya no espera suelo para tomarla.
+  quick=function()return c.session.quickSpawn==true and not c.session.playAsSix end,
+  hurry=function(quick)self.quick=quick==true end,
+  level=function(first)return first:GetFullName():match('(/Game/Levels/[^%.]+)%.')end,
+  position=function(first)return first:K2_GetActorLocation()end,
+  primaryPose=function(first,plan)return self:primaryPose(first,plan)end,
+  settled=function(first,now)return self:settled(first,now)end,
   cleanup=function()self:cancel();c.driver:stop();c.driver:remove()end,
   ensure=function()local pc=c.p1();return pc and c.driver:ensure(pc)end,
   present=function()return c.live(c.driver.pawn)and c.live(c.driver.pc)

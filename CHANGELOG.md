@@ -62,11 +62,17 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 ## Puntos de control
 
+- **Aparición rápida de P2.** Al volver a un punto de control, P2 aparece junto a P1 en cuanto P1 está en la partida y se levanta a la vez que él, sin tener que pulsar nada (con una tecla suya puede levantarse antes). Antes P2 esperaba suelo libre, que casi siempre llegaba cuando P1 ya se estaba incorporando, y luego había que pulsar una tecla: entre 5,5 y 8 segundos en los registros. Si el suelo todavía no está, P2 espera sujeto al lado de P1 y no se levanta hasta pisarlo.
+- Se apaga en **Multijugador → 4 → 7 · Aparición rápida de P2** (`spawn.quick` en `preferences.ini`). Al llegar a otra zona, en una partida nueva y con Jugar como Six la espera es la de antes.
+- Cuando P2 no encuentra sitio, el registro dice qué ve en cada lado de P1 (línea «Aparicion de P2, por que espera»).
 - Si alguien muere mientras P2 lleva un objeto, P2 lo suelta antes de volver al punto de control. Antes el objeto quedaba enganchado al cuerpo retirado de P2: no se podía volver a coger y un jugador quedaba en T-pose.
 - Las copias de objetos que usa P2 se borran en cada muerte y se vuelven a crear, para que ninguna quede enganchada tras el punto de control. El registro dice qué llevaba P2 al morir.
 
 ## Menú
 
+- **Menús nativos.** El menú **Multijugador** entero está hecho con los botones del propio juego y se abre como una pantalla más, con su mismo fundido, encima del menú principal o del de pausa. El foco, las flechas, la cruceta, el mouse y los sonidos son los del juego. **Izquierda** y **Derecha** también cambian el valor de la fila elegida, debajo de la lista se lee para qué sirve, y hay una fila **Atrás** para volver con el mouse. Al volver de una página, el foco queda en la opción de la que saliste.
+- Los sombreros y los logros se abren encima del menú y al cerrarlos se vuelve a la misma fila, sin cerrar y abrir Multijugador.
+- Si la pantalla no se muestra o sus botones no reciben el foco, vuelve sola la versión dibujada por el mod y el registro dice por qué (líneas «Página nativa»). También se puede apagar en **Multijugador → 4 → 4 → 2 · Menús nativos** (`menu.native` en `preferences.ini`).
 - El botón Multijugador aparece en el menú de pausa y en el principal en cuanto el juego termina de poner sus botones, en lugar de esperar siempre 1,5 segundos.
 
 ## Pruebas
