@@ -262,10 +262,12 @@ local okAchievements,errAchievements=pcall(function()
    back=function()
     if not state.menu or state.menuPage=='home' or state.menuPage=='hatsGame' or state.menuPage=='achievements' then return false end
     controls.capture=nil;if tpControls then tpControls.capture=nil end
+    if state.padControls then state.padControls.capture=nil end
     state.menuPage=Menu.parentPage(state.menuPage)
     return true
    end,
-   capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)end,
+   capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)
+    or (state.padControls~=nil and state.padControls.capture~=nil)end,
    busy=function()return state.menu==true and (state.menuPage=='hatsGame' or state.menuPage=='achievements' or (state.native~=nil and state.native:busy()))end,
    achievementsClosed=function()if state.menu and state.menuPage=='achievements' then state.menuPage='home' end end},
   keyDown=function(key)local code=RescueInput.code(key)return code and native.api and native.api.key_down and native.api.key_down(code)or false end,
@@ -1100,7 +1102,7 @@ local function pullBack(leash,now,out,first,partner,what)
  return back
 end
 local function trigger(name,fn)
- if not native:foreground() then return end
+ if not native:foreground() or (state.native and state.native:moving()) then return end
  local pc=p1()
  local level=pc and pc:GetWorld()
  local address=live(level) and level:GetAddress() or nil
@@ -1330,12 +1332,38 @@ local function menuClick(action,config,pc)
   hats.revision=hats.revision+1
  elseif keys[action] then keys[action]() end
 end
--- Extras y Compatibilidad con los botones del propio juego (native_page). Usan las mismas
--- filas y acciones que la página dibujada. Sin local nuevo: main.lua está en el límite.
+-- Lo que comparten el menú dibujado y el nativo. Sin local nuevo: main.lua está en el límite.
+-- Teclas o botones que se asignan en la página abierta.
+state.bindingPage=function()
+ if state.menuPage=='controls' then return state.controlsPad and padControls or controls end
+ return state.menuPage=='teleport' and tpControls or nil
+end
+-- «Controles del jugador 2»: botones si P2 tiene mando y teclas si no. Se revisa al entrar y
+-- si el mando se conecta o desconecta con la página abierta.
+state.syncControls=function(pc)
+ local slot=state.menu and state.menuPage=='controls' and gamepad:p2Slot() or nil
+ state.controlsSlot=slot
+ if not (state.menu and state.menuPage=='controls') or state.controlsPad==(slot~=nil) then return end
+ state.controlsPad=slot~=nil
+ controls.capture,padControls.capture=nil,nil
+ local function key(name)return menuKey(pc,name)end
+ if state.controlsPad then padControls:open(key,gamepad:raw(slot)) else controls:open(key) end
+end
+-- Izquierda / derecha en una fila que se ajusta poco a poco, sin dar la vuelta.
+state.adjustRow=function(turn)
+ if state.menuPage=='separation' then separation:adjustTolerance(turn,false);clearSeparation();save()
+ elseif state.menuPage=='firstPerson' then camera.firstPerson:adjustFov(turn,false);save() end
+end
+-- El menú Multijugador con los botones del propio juego (native_page): las mismas filas y
+-- acciones que el dibujado.
 if gameMenu then
  state.native=require('native_page').new({kit=gameMenu,state=state,live=live,log=log,version=Menu.version,
-  rows=Menu.rows,title=Menu.title,down=menuDown,
-  choose=function(action,pc)menuClick(action,nil,pc)end,focused=function()return native:foreground()end})
+  rows=Menu.rows,title=Menu.title,extra=Menu.extra,help=Menu.help,parent=Menu.parentPage,
+  down=function(pc,name)return menuDown(pc,name) or gamepad:menuDown(name)end,
+  pad=function(name)return state.menuPage=='controls' and state.controlsPad==true and gamepad:p2MenuDown(name)end,
+  choose=function(action,pc)menuClick(action,state.bindingPage(),pc);state.syncControls(pc)end,adjust=state.adjustRow,
+  capturing=function()return (controls.capture or tpControls.capture or padControls.capture)~=nil end,
+  focused=function()return native:foreground()end})
 end
 local trial={peakZ=-math.huge,peakP1Z=-math.huge,frames=0,jumpFrames=0,grabFrames=0}
 local function inputState()
@@ -1621,10 +1649,13 @@ LoopInGameThreadWithDelay(16,safe(function()
  if pc then
   for name,fn in pairs(keys) do
    -- Con la pantalla de sombreros o de logros abierta, las teclas son del juego.
-   local pressed=(state.menuPage=='hatsGame' or state.menuPage=='achievements') and state.menu and false or ((state.menu or name=='F6') and menuDown or down)(pc,name)
+   local away=state.menu and (state.menuPage=='hatsGame' or state.menuPage=='achievements')
+   local pressed=not away and ((state.menu or name=='F6') and menuDown or down)(pc,name)
    if pressed and not held[name] then trigger(name,fn) end; held[name]=pressed
   end
   local page=state.menuPage
+  -- La página nativa se ocupa de las flechas, Enter, el ratón y los sonidos.
+  local nativePage=state.native and state.native:covers()
   local choice=ui:menuPointer(pc,state,state.menu and menuDown(pc,'LeftMouseButton'),fg,native.api and native.api.menu_pointer)
   if state.menu and page~=lastMenuPage then
    -- Al volver a la primera página se recupera la opción de la que se salió.
@@ -1632,7 +1663,7 @@ LoopInGameThreadWithDelay(16,safe(function()
    state.menuCursor=page=='home' and homeCursor or 1
    lastMenuPage=page
   elseif not state.menu then lastMenuPage,homeCursor=nil,1 end
-  if state.menu and fg and Menu.cursorPages[page] and not (state.native and state.native:covers()) then
+  if state.menu and fg and Menu.cursorPages[page] and not nativePage then
    -- Arriba / abajo y Enter (o cruceta / palanca y A), como en el menú del juego.
    local rows=Menu.rows(state)
    if state.menuHover then
@@ -1656,28 +1687,16 @@ LoopInGameThreadWithDelay(16,safe(function()
    -- Izquierda / derecha cambian la tolerancia sin dar la vuelta.
    local turn=(edge('right',any('Right','Gamepad_DPad_Right','Gamepad_LeftStick_Right')) and 1 or 0)
     -(edge('left',any('Left','Gamepad_DPad_Left','Gamepad_LeftStick_Left')) and 1 or 0)
-   if turn~=0 and page=='separation' and rows[cursor] and rows[cursor].adjust and not rows[cursor].disabled then
-    separation:adjustTolerance(turn,false);clearSeparation();save()
-   elseif turn~=0 and page=='firstPerson' and rows[cursor] and rows[cursor].adjust then
-    camera.firstPerson:adjustFov(turn,false);save()
-   end
+   if turn~=0 and rows[cursor] and rows[cursor].adjust and not rows[cursor].disabled then state.adjustRow(turn) end
    if edge('confirm',any('Enter','Gamepad_FaceButton_Bottom')) and not choice then
     local row=rows[cursor]
     if row and not row.disabled then choice=row.action end
    end
   end
-  local padSlot=state.menu and state.menuPage=='controls' and gamepad:p2Slot()
-  if state.menu and state.menuPage=='controls' and state.controlsPad~=(padSlot~=nil) then
-   -- Al entrar, o si se conecta o desconecta el mando de P2 con la página abierta.
-   state.controlsPad=padSlot~=nil
-   controls.capture,padControls.capture=nil,nil
-   if state.controlsPad then
-    padControls:open(function(name)return menuKey(pc,name)end,gamepad:raw(padSlot))
-   else controls:open(function(name)return menuKey(pc,name)end) end
-  end
-  state.controlsSlot=padSlot
-  local config=state.menuPage=='controls'and (state.controlsPad and padControls or controls) or state.menuPage=='teleport'and tpControls
-  if state.menu and config and fg then
+  state.syncControls(pc)
+  local config=state.bindingPage()
+  -- Con la página nativa solo queda aquí la espera de la tecla o el botón nuevo.
+  if state.menu and config and fg and (config.capture or not nativePage) then
    -- La fila bajo el mouse queda elegida al momento, como en las demás páginas.
    local hover=state.menuHover
    if type(hover)=='number' and not config.capture and hover<=(config.rowCount and config:rowCount() or #config.actions)
@@ -1685,16 +1704,17 @@ LoopInGameThreadWithDelay(16,safe(function()
     config.selected=hover;config.revision=config.revision+1
    end
    local function keyDown(name)
-    if name=='LeftMouseButton' and (state.menuHover=='back' or state.menuHover=='close') then return false end
+    if name=='LeftMouseButton' and (state.menuHover=='back' or state.menuHover=='close'
+     or (nativePage and state.native:overBack())) then return false end
     return menuKey(pc,name,config.capture~=nil)
    end
    local result
-   if config==padControls then result=config:tick(keyDown,gamepad:raw(padSlot))
+   if config==padControls then result=config:tick(keyDown,gamepad:raw(state.controlsSlot))
    else result=config:tick(keyDown) end
    if result=='saved' then save()
    elseif result=='back' then state.menuPage='home' end
   end
-  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or compatMenu() or sixStyleMenu() or separationMenu() or state.menuPage=='firstPerson') and fg and not (state.native and state.native:covers()) and menuDown(pc,'BackSpace') then
+  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or compatMenu() or sixStyleMenu() or separationMenu() or state.menuPage=='firstPerson') and fg and not nativePage and menuDown(pc,'BackSpace') then
    state.menuPage=Menu.parentPage(state.menuPage)
   end
   if state.menu and state.menuPage=='online' and fg
@@ -1726,7 +1746,7 @@ LoopInGameThreadWithDelay(16,safe(function()
    -- Menú cerrado con la pantalla abierta: se devuelve a P1 su sombrero.
    hatsMenu:restore();hatsMenu.session=nil
   end
-  if state.menu and state.menuPage=='hats' and fg then
+  if state.menu and state.menuPage=='hats' and fg and not nativePage then
    local result=hats:tick(function(key) return menuKey(pc,key) end)
    if result=='back' then state.menuPage='home'
    elseif result=='apply' and hats:choose(driver.pc,driver.pawn,pc) then save() end
@@ -1736,7 +1756,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   local sPage=state.menu and state.menuPage or nil
   local sSel=sPage and table.concat({tostring(state.menuCursor),tostring(hats.cursor),tostring(controls.selected),
    tostring(tpControls and tpControls.selected),tostring(padControls.selected)},'|')
-  if sPage and sPage==soundState.page and fg then
+  if sPage and sPage==soundState.page and fg and not nativePage then
    local hover=state.menuHover
    if (hover and hover~=soundState.hover) or (not hover and not soundState.hover and sSel~=soundState.sel) then
     uiSound:play('focus',pc)

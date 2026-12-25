@@ -403,6 +403,29 @@ pressed.Enter=true;loop();pressed={};loop();pressed.Down=true;loop();pressed={};
 assert(view.menuPage=='extras' and view.menuCursor==1 and synced==6,'arrows, Enter and Backspace belong to the native page')
 page.o.choose('One',pc);assert(not view.showStatus and saved:find('showStatus=0',1,true),'its rows run the same actions')
 page.o.choose('back',pc);assert(view.menuPage=='home','and its Back goes up one level')
+-- P2 keys on the native page: only the wait for the new key stays in main.
+clock=clock+1;keys.FIVE();loop()
+assert(view.menuPage=='controls' and view.controlsPad==false and not view.controls.capture,'P2 controls open on the keyboard page')
+pressed.Down=true;loop();pressed={};loop()
+assert(view.controls.selected==1 and view.menuPage=='controls','the drawn list no longer moves')
+page.o.choose(5,pc)
+assert(page.o.capturing() and view.controls.capture=='jump' and menuOptions.multiplayer.capturing(),'choosing a row waits for a key')
+loop();pressed.X=true;loop();pressed={};loop()
+assert(not page.o.capturing() and view.controls.bindings.jump=='X' and saved:find('bind.jump=X',1,true),'the next key is assigned and saved')
+page.o.choose(5,pc);loop();view.native.overBack=function()return true end
+pressed.LeftMouseButton=true;loop();pressed={};loop()
+assert(page.o.capturing() and view.controls.bindings.jump=='X','a click on Back is not taken as the new key')
+page.o.choose('back',pc)
+assert(view.menuPage=='home' and not page.o.capturing(),'it leaves the page')
+clock=clock+1;keys.EIGHT();loop();page.o.choose('One',pc)
+local tolerance=view.separation.tolerance
+page.o.adjust(1,pc);assert(view.separation.tolerance==tolerance+1 and saved:find('separation.tolerance='..(tolerance+1),1,true),'left and right adjust the tolerance')
+page.o.choose('back',pc)
+view.native.moving=function()return true end
+clock=clock+1;keys.TWO();loop();assert(view.menuPage=='home','number keys wait while the page comes and goes')
+view.native.moving=nil
+clock=clock+1;keys.TWO();loop();assert(view.menuPage=='camera','and work once it is still')
+page.o.choose('back',pc)
 view.native=page;loop()
 -- Settings from 0.9.0 kept partner boost and P2 events off as experiments: turn them on once.
 saved='preset=1\nrescue.air=1\nrescue.jump=0\nevents.redirect=0\ncoop.enabled=1\n'

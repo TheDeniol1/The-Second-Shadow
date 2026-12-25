@@ -43,7 +43,9 @@ end
 
 function UI:menuPointer(pc,state,pressed,focused,readPointer)
  local targets=self.menuTargets
- if not (state.menu and focused and targets and targets.page==state.menuPage) then
+ -- Con la página nativa el ratón es del juego.
+ local native=state.native and state.native:covers()
+ if native or not (state.menu and focused and targets and targets.page==state.menuPage) then
   self.pointerDown,self.pointerTarget,state.menuHover=nil,nil,nil
   self:showPointer()
   return

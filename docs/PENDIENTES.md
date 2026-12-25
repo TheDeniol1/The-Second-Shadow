@@ -25,7 +25,7 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 | Ciudad Pálida | Dos Monos: si P2 muere con un arma en la mano, al volver al punto de control el arma ya no se puede usar. | Leve, se puede jugar así |
 | Trampa de la jaula | La trampa puede asignarse al jugador equivocado al cruzar la cuerda después de cargar la zona. | Corrección incluida, falta comprobarla en partida |
 | Puntos de control | P2 tarda entre 5 y 8 segundos en tener el control después de morir: esperaba suelo libre hasta que P1 se incorporaba. | Corregido (Aparición rápida de P2, Extras → 7) y comprobado en partida |
-| Menú | Extras y Compatibilidad usan los botones del propio juego (Menús nativos). | Prueba incluida, falta comprobarla en partida antes de pasar las demás páginas |
+| Menú | Todo el menú Multijugador usa los botones del propio juego (Menús nativos). | Extras y Compatibilidad comprobadas en el menú principal; el resto de las páginas y el menú de pausa, falta comprobarlos en partida |
 | Puntos de control | Si el mod no encuentra la animación de despertar, P2 aparece de pie junto a P1 en lugar de sentado. | Pendiente de localizar dónde ocurre |
 | Pantalla dividida | Algunos cruces entre planos o recargas con los jugadores en tramos distintos no están revisados. | En pruebas |
 | Mandos | Jugar con dos mandos a la vez solo está probado en simulación. | Falta probar con dos mandos físicos |

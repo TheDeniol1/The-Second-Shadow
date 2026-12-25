@@ -40,9 +40,9 @@ Con mando, P2 se mueve con la palanca izquierda y usa por defecto **A** saltar, 
 | **8** | **Distancia entre jugadores.** **1 · Al separarse**: *Desactivado*, *Reiniciar al checkpoint* o *Reagrupar*. **2 · Tolerancia**: segundos fuera de cámara antes de actuar, de 3 a 30 (**Izquierda** / **Derecha** o la cruceta para ajustar). **3 · Aviso en pantalla**: cuenta atrás antes de actuar. **4 · Efecto de TV** al reagrupar. |
 | **9** | Ver los logros: tus logros de Steam (solo lectura) y los logros propios de The Second Shadow. **Q** / **E** o **LB** / **RB** cambian de pestaña; **Esc** o **B** vuelven al menú Multijugador. |
 
-**Retroceso** vuelve a la primera página desde un submenú. **Esc** o **B** regresan al menú del juego. Las preferencias se guardan en `scripts/preferences.ini`. **F8** escribe un diagnóstico en el registro del mod.
+El menú está hecho con los botones del propio juego: flechas o cruceta para moverse, **Enter** o **A** para confirmar, y **Izquierda** / **Derecha** para cambiar el valor de la fila elegida. Los números de la tabla también funcionan. **Esc**, **B** o **Retroceso** vuelven un nivel y, desde la primera página, al menú del juego. Las preferencias se guardan en `scripts/preferences.ini`. **F8** escribe un diagnóstico en el registro del mod.
 
-Extras y Compatibilidad están hechos con los botones del propio juego, como prueba para pasar después el resto del menú. **Izquierda** y **Derecha** también cambian el valor de la fila elegida. Si algo no responde, los números siguen funcionando: desde Extras, **4** y luego **2** apagan los **Menús nativos** y esas dos páginas vuelven a dibujarse como las demás.
+Si algo del menú no responde, los números siguen funcionando: **4**, **4** y **2** apagan los **Menús nativos** y el mod vuelve a dibujar el menú él mismo.
 
 El idioma elegido se aplica al menú Multijugador y a los avisos del mod. Para volver al español desde inglés, abre **Multijugador → 4 → 6 · Language**.
 

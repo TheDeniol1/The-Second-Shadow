@@ -1,31 +1,37 @@
--- Páginas del menú Multijugador hechas con los botones del propio juego.
--- Prueba: Extras y su submenú Compatibilidad. Las demás páginas las dibuja coop_ui.
+-- El menú Multijugador con los botones del propio juego.
 --
--- La página es un HeliosMenuWidget con HeliosButtons, apilado en el gestor de menús del
--- juego encima de la pantalla vacía de Multijugador (game_menu, buildShield). El fundido,
--- el foco, las flechas, la cruceta, el ratón y los sonidos son los del juego. Lo que dice
--- cada fila y lo que hace sale de coop_menu.rows y de las mismas acciones que la página
--- dibujada. Si algo falla, la página dibujada vuelve sola.
+-- Es un solo HeliosMenuWidget con HeliosButtons, apilado en el gestor de menús del juego
+-- encima del menú principal o del de pausa. El fundido, el foco, las flechas, la cruceta, el
+-- ratón y los sonidos son los del juego. Las páginas comparten esa pantalla: al pasar de una
+-- a otra solo cambian los textos. Lo que dice cada fila y lo que hace sale de coop_menu y de
+-- las mismas acciones que la página dibujada (coop_ui), que vuelve sola si algo falla.
 local Locale=require('coop_locale')
 local Page={}
 Page.__index=Page
 
-Page.pages={extras=true,compat=true}
-local POOL=9 -- filas de la página más larga del menú
+-- En línea se queda en la página dibujada.
+Page.pages={home=true,play=true,camera=true,firstPerson=true,extras=true,compat=true,sixStyle=true,
+ separation=true,gamepad=true,hats=true,teleport=true,controls=true}
+-- Pantallas del juego que se abren encima. La página espera debajo, en la pila del juego.
+local ABOVE={hatsGame=true,achievements=true}
+local POOL=16 -- filas de la página más larga: las teclas de P2
 local VISIBLE,COLLAPSED=0,1
 local LEFT,CENTER,RIGHT=1,2,3               -- EHorizontalAlignment
 local NAV_LEFT,NAV_RIGHT,NAV_UP,NAV_DOWN=0,1,2,3 -- EUINavigation
 local STOP=3                                -- EUINavigationRule
-local SIDE=640                              -- ancho de cada mitad de una fila
+local SIDE=720                              -- ancho de cada mitad de una fila
 local ROW_SIZE=42                           -- letra de las filas: la del botón del juego, si no es mayor
+local TOP=.195                              -- dónde empieza la lista, en altos de pantalla
 local OPEN_LIMIT,CLOSE_LIMIT,SETTLE_LIMIT,FOCUS_LIMIT=1.5,1.5,1,2.5
 -- Valores del menú del juego del que se viene: así la página se comporta igual.
 local MENU_FIELDS={'mFadeTime','mShowMouseCursor','mShouldPlayBackSound','mForceFocusOnButtonPanel','mFlowDirection'}
 local BUTTON_FIELDS={'mFadeTime','mMinScale','mMaxScale','mPressedScale','mPressedFadeTime','mMinOpacity','mMaxOpacity',
  'mShouldPlayClickSound'}
 
--- o: kit (game_menu), state, live, log, rows(state), title(page), choose(accion,pc),
---    down(pc,tecla), focused(), version, clock
+-- o: kit (game_menu), state, live, log, version, clock, focused()
+--    rows(state), title(page), extra(state), help(state), parent(page): lo que se muestra
+--    choose(accion,pc), adjust(sentido,pc), capturing(): lo que hace
+--    down(pc,tecla), pad(boton): teclas y mando de P1, y mando de P2 donde también vale
 function Page.new(o)
  return setmetatable({o=o,kit=o.kit,state=o.state,live=o.live,log=o.log or function()end,
   clock=o.clock or os.clock,held={},memory={},lost=0},Page)
@@ -37,23 +43,47 @@ local function ask(object,method)
 end
 
 -------------------------------------------------------------------- Estado
+-- El menú Multijugador se puede abrir directamente con esta página.
+function Page:ready() return self.state.nativeMenu==true and not self.failed end
+
 -- Página que toca mostrar con botones del juego, o nil.
 function Page:wanted()
  local s=self.state
- if not (s.menu and s.nativeMenu and not self.failed and Page.pages[s.menuPage]) then return nil end
- -- Sin la pantalla de Multijugador apilada en el menú del juego no hay dónde ponerla.
+ if not (s.menu and self:ready() and Page.pages[s.menuPage]) then return nil end
+ -- Abierto sin pasar por el menú del juego no hay dónde apilarla.
  local multi=self.kit.multi
  if not multi or multi.failed or multi.overlay then return nil end
  return s.menuPage
 end
 
--- Hay una página nativa en marcha: game_menu espera antes de tocar su pila.
+-- Los sombreros o los logros del juego están encima.
+function Page:away() return self.state.menu==true and ABOVE[self.state.menuPage]==true end
+
+-- Hay una página nativa en marcha: game_menu espera antes de tocar la pila del juego.
 function Page:busy() return self.phase~=nil end
+
+-- Entrando o saliendo: las teclas de número esperan, para no apilar dos cosas a la vez.
+function Page:moving() return self.phase~=nil and self.phase~='open' and self.phase~='parked' end
 
 -- coop_ui no dibuja y main no lee flechas ni Enter mientras la página nativa manda.
 function Page:covers()
- if self.phase=='settling' then return self:wanted()~=nil end
- return self.phase~=nil
+ if self.phase==nil or self.phase=='settling' then return self:wanted()~=nil end
+ return true
+end
+
+function Page:capturing() return self.o.capturing~=nil and self.o.capturing()==true end
+
+-- El ratón está sobre Atrás: ese clic no es la tecla nueva que se está asignando.
+function Page:overBack() return self.screen~=nil and self.lastHover==self.screen.back end
+
+-- Pantalla que queda debajo de la página: el menú del juego o, si Multijugador se abrió con
+-- la página dibujada, su pantalla vacía (game_menu, buildShield).
+function Page:under()
+ local kit=self.kit
+ local multi=kit.multi
+ if not multi then return nil,false end
+ if multi.native then return multi.host,true end
+ return kit.shield and kit.shield.widget,false
 end
 
 function Page:shown()
@@ -76,6 +106,15 @@ function Page:onTop()
 end
 
 -------------------------------------------------------------------- Construcción
+-- Alto de la pantalla en las unidades de la interfaz del juego.
+local function screenHeight(pc)
+ local ok,height=pcall(function()
+  local layout=StaticFindObject('/Script/UMG.Default__WidgetLayoutLibrary')
+  return layout:GetViewportSize(pc).Y/layout:GetViewportScale(pc)
+ end)
+ return ok and height>400 and height<10000 and height or 1080
+end
+
 local function copy(from,to,fields)
  local parts={}
  for _,name in ipairs(fields)do
@@ -106,10 +145,10 @@ function Page:build(pc)
  local root=new('CanvasPanel')
  tree.RootWidget=root
  -- Un elemento suelto en el lienzo: punto de la pantalla (0 a 1) y lado por el que se ancla.
- local function pin(widget,x,y,align)
+ local function pin(widget,x,y,align,bottom)
   local slot=root:AddChildToCanvas(widget)
   slot:SetAnchors({Minimum={X=x,Y=y},Maximum={X=x,Y=y}})
-  slot:SetAlignment({X=align,Y=0})
+  slot:SetAlignment({X=align,Y=bottom and 1 or 0})
   slot:SetAutoSize(true)
   return slot
  end
@@ -130,15 +169,25 @@ function Page:build(pc)
  version:SetText(FText(self.o.version or ''))
  pin(version,.97,.03,1)
  -- La nota va debajo de la lista, en la misma columna: así nunca se pisan. En la lista solo
- -- hay botones, porque es el ButtonPanel que recorre el juego.
- local column,list=new('VerticalBox'),new('VerticalBox')
- pin(column,.5,.195,.5)
- column:AddChildToVerticalBox(list):SetHorizontalAlignment(CENTER)
- screen.list=list
+ -- hay botones, porque es el ButtonPanel que recorre el juego. Una lista más alta que su
+ -- marco se encoge hasta caber.
+ local column,frame,scale,list=new('VerticalBox'),new('SizeBox'),new('ScaleBox'),new('VerticalBox')
+ pin(column,.5,TOP,.5)
+ column:AddChildToVerticalBox(frame):SetHorizontalAlignment(CENTER)
+ frame:AddChild(scale)
+ scale:SetStretch(2)          -- EStretch::ScaleToFit
+ scale:SetStretchDirection(1) -- EStretchDirection::DownOnly
+ local fitted=scale:AddChild(list)
+ pcall(function() fitted:SetHorizontalAlignment(CENTER) end)
+ pcall(function() fitted:SetVerticalAlignment(1) end) -- arriba
+ screen.list,screen.frame=list,frame
  screen.note=text(28,.55)
+ pcall(function() screen.note:SetJustification(1) end) -- centrada
  local below=column:AddChildToVerticalBox(screen.note)
  below:SetHorizontalAlignment(CENTER)
  below:SetPadding({Left=0,Top=18,Right=0,Bottom=0})
+ screen.help=text(24,.5)
+ pin(screen.help,.045,.965,0,true)
  screen.hint=text(28,.85)
  pin(screen.hint,.955,.915,1)
 
@@ -180,7 +229,8 @@ function Page:build(pc)
  local from=self.live(host) and copy(host,w,MENU_FIELDS) or ''
  pcall(function() screen.fadeTime=w.mFadeTime end)
  self.screen=screen
- self.log('Página nativa: creada; menú del juego: '..from..'; botón del juego: '..look)
+ self.log(string.format('Página nativa: creada; menú del juego: %s; botón del juego: %s; letra %s; alto %.0f',
+  from,look,tostring(base),screenHeight(pc)))
  return screen
 end
 
@@ -212,11 +262,24 @@ function Page:fill(r,data,label,value)
  if not r.on then r.on=true;r.button:SetVisibility(VISIBLE) end
 end
 
+-- Alto que puede ocupar la lista sin llegar a la nota, a los controles ni a las indicaciones.
+function Page:fit(notes,help)
+ local s,height=self.screen,self.height or 1080
+ local bottom=height*.905
+ if help>0 then bottom=math.min(bottom,height*.965-help*42-10) end
+ local room=math.floor(bottom-height*TOP-26-notes*45)
+ if s.room~=room then s.room=room;s.frame:SetMaxDesiredHeight(room) end
+end
+
 function Page:refresh()
  local s,o=self.screen,self.o
  local language=self.state.language
  local function tr(message) return Locale.text(language,message) end
  local rows=o.rows(self.state)
+ if #rows>POOL and not self.longWarned then
+  self.longWarned=true
+  self.log('Página nativa: '..tostring(self.page)..' tiene '..#rows..' filas y caben '..POOL)
+ end
  for i=1,POOL do
   local r,data=s.rows[i],rows[i]
   if data then self:fill(r,data,tr(data.label)..(data.chosen and '  ·' or ''),data.value)
@@ -225,9 +288,15 @@ function Page:refresh()
  self:fill(s.back,s.back.data,tr('Atrás'))
  put(s.title,s,'titleText',tr(o.title(self.page)))
  put(s.hint,s,'hintText','Enter / A  '..tr('Confirmar')..'      Esc / B  '..tr('Atrás'))
- local chosen=self.selected
- local note=chosen and chosen.on and chosen.data.note
- put(s.note,s,'noteText',note and Locale.notice(language,note) or '')
+ -- La fila elegida puede desaparecer: al conectar el mando de P2 hay menos botones que teclas.
+ if self.selected and not self.selected.on then self:focus(s.rows[1]) end
+ local extra,help=o.extra and o.extra(self.state) or {},o.help and o.help(self.state) or {}
+ local note=self.selected and self.selected.data and self.selected.data.note
+ local lines={note and Locale.notice(language,note) or ''}
+ for _,line in ipairs(extra)do lines[#lines+1]=line end
+ put(s.note,s,'noteText',table.concat(lines,'\n'))
+ put(s.help,s,'helpText',table.concat(help,'\n'))
+ self:fit(#lines,#help)
  if s.count~=#rows then s.count=#rows;self:link() end
 end
 
@@ -263,36 +332,68 @@ function Page:focus(r)
  pcall(function() r.button:SetKeyboardFocus() end)
 end
 
--- Cambia de página sin tocar la pila del juego (Extras y Compatibilidad comparten pantalla).
+-- Cambia de página sin tocar la pila del juego. Al volver, el foco queda en la fila de la que
+-- se salió; al entrar, en la opción que está puesta o en la primera que se puede usar.
 function Page:turn(page)
- if self.page and self.selected then self.memory[self.page]=self.selected.index end
+ local from=self.page
+ if from and self.selected then self.memory[from]=self.selected.index end
+ local returning=from==page or (from~=nil and self.o.parent~=nil and self.o.parent(from)==page)
  self.page=page
- self.armed,self.pick,self.lastHover,self.lastFocus=false,nil,nil,nil
+ self.armed,self.pick,self.lastHover,self.lastFocus,self.captured=false,nil,nil,nil,nil
  local s=self.screen
  self.selected=nil
  self:refresh()
- local start=s.rows[self.memory[page] or 1]
- if not (start and start.on) then start=s.rows[1] end
- self:focus(start)
+ local start=returning and s.rows[self.memory[page] or 0]
+ if not (start and start.on) then
+  start=nil
+  for _,r in ipairs(s.rows)do
+   if r.on and r.data.chosen then start=r break end
+   if r.on and not r.data.disabled then start=start or r end
+  end
+ end
+ self:focus(start or s.rows[1])
 end
 
 -------------------------------------------------------------------- Abrir y cerrar
-function Page:open(pc,page)
- local now=self.clock()
- if not (self.screen and self.live(self.screen.widget)) then self:build(pc) end
- local w=self.screen.widget
- self.phase,self.openedAt,self.world='opening',now,pc:GetWorld()
- self.backAt,self.lostAt,self.hadFocus,self.tries,self.ticks,self.relinked,self.steady=nil,nil,false,0,0,false,nil
+-- La pantalla está por aparecer: por primera vez, o al cerrarse la que tenía encima.
+function Page:appear(now,held)
+ self.phase,self.openedAt,self.ticks,self.held='opening',now,0,held
+ self.backAt,self.lostAt,self.hadFocus,self.tries,self.relinked,self.steady=nil,nil,false,0,false,nil
  self.fade,self.fadeAt=nil,now
- self.held={back=self:backDown(pc)}
+ self.armed,self.pick=false,nil
+end
+
+function Page:startAt(r)
+ pcall(function() self.screen.widget.mInitialFocusedItem=r.button:GetFName() end)
+end
+
+function Page:open(pc,page)
+ self.stray=nil
+ if not (self.screen and self.live(self.screen.widget)) then self:build(pc) end
+ self.world,self.height,self.resumed=pc:GetWorld(),screenHeight(pc),false
+ self:appear(self.clock(),{back=self:backDown(pc)})
  self:turn(page)
  self:link()
- pcall(function() w.mInitialFocusedItem=self.selected.button:GetFName() end)
+ self:startAt(self.selected)
+ local under,direct=self:under()
  -- La pantalla vacía de Multijugador no se ve: que no retrase la entrada de la página.
- pcall(function() self.kit.shield.widget.mFadeTime=.05 end)
+ if not direct then pcall(function() under.mFadeTime=.05 end) end
  local manager=self.kit:widgetManager()
  assert(manager,'sin WidgetManager')
- manager:PushMenuWidget(w)
+ manager:PushMenuWidget(self.screen.widget)
+end
+
+-- El juego puso otra pantalla encima: al cerrarla, esta vuelve por la misma fila.
+function Page:park()
+ self.phase='parked'
+ self:startAt(self.selected or self.screen.rows[1])
+ self.log('Página nativa: espera debajo de '..tostring(self.state.menuPage))
+end
+
+function Page:resume(now)
+ self.resumed=true
+ self:appear(now,{back=true,left=true,right=true})
+ self:refresh()
 end
 
 -- La desapila el gestor del juego, solo si es la de arriba: así nunca se quita otra.
@@ -310,8 +411,10 @@ function Page:fail(why)
  local s=self.screen
  if s and self.live(s.widget) and not self:pop() then pcall(function() s.widget:RemoveFromParent() end) end
  self.screen=nil
- if self.phase then self.phase,self.closingAt='settling',self.clock() end
+ if self.phase then self:settleDown(self.clock()) end
 end
+
+function Page:settleDown(now) self.phase,self.closingAt,self.backShown='settling',now,nil end
 
 -- Quita la página. Con byGame la está quitando ya el juego con su propio «volver».
 function Page:leave(byGame)
@@ -319,7 +422,27 @@ function Page:leave(byGame)
  -- Si no se pudo desapilar, puede que el juego ya la esté fundiendo: se espera a que
  -- desaparezca y solo se arranca a la fuerza al pasar CLOSE_LIMIT.
  if not byGame then byGame=not self:pop() end
+ -- Al cerrar el menú Multijugador, el foco vuelve al menú del juego.
+ local under,direct=self:under()
+ if direct and not self.state.menu and self.live(under) then pcall(function() under:SetKeyboardFocus() end) end
  self.log('Página nativa: '..tostring(self.page)..' cerrada '..(byGame and 'por el juego' or 'por el mod'))
+end
+
+-- Hasta que vuelve la pantalla de debajo no se toca la pila del juego.
+function Page:rest(pc,now)
+ local under,direct=self:under()
+ local back=self.live(under) and self.kit.shown(under)
+ self.backShown=back and (self.backShown or now) or nil
+ if back then
+  if now-self.backShown>=.1 or (direct and not self.state.menu) then self.phase=nil end
+  return
+ end
+ if now-self.closingAt<=SETTLE_LIMIT then return end
+ self.phase=nil
+ if direct and self.state.menu then
+  self.log('Página nativa: el juego cerró su menú, se cierra Multijugador')
+  self.o.choose('close',pc)
+ end
 end
 
 -------------------------------------------------------------------- Entrada
@@ -329,7 +452,8 @@ function Page:any(pc,names)
 end
 local BACK={'Escape','BackSpace','Gamepad_FaceButton_Right'}
 local ACCEPT={'Enter','SpaceBar','LeftMouseButton','Gamepad_FaceButton_Bottom'}
-local SIDES={'Left','Right','Gamepad_DPad_Left','Gamepad_DPad_Right','Gamepad_LeftStick_Left','Gamepad_LeftStick_Right'}
+local LESS={'Left','Gamepad_DPad_Left','Gamepad_LeftStick_Left'}
+local MORE={'Right','Gamepad_DPad_Right','Gamepad_LeftStick_Right'}
 function Page:backDown(pc) return self:any(pc,BACK) end
 
 function Page:edge(name,now)
@@ -340,7 +464,8 @@ end
 
 -- Aviso del gancho de HeliosButton:Clicked (game_menu). Devuelve true si el botón es de aquí.
 function Page:clicked(address)
- local r=self.screen and self.screen.byAddress[address]
+ -- Cerrada, sus direcciones pueden ser ya de otro botón del juego.
+ local r=self.phase and self.screen and self.screen.byAddress[address]
  if not r then return false end
  if not self.hooked then self.hooked=true;self.log('Página nativa: los clics llegan por el botón del juego') end
  self.pick=r
@@ -351,6 +476,23 @@ function Page:choose(r,pc)
  self.selected=r
  if r.data.disabled then return end
  self.o.choose(r.data.action,pc)
+ -- Empezó a asignarse una tecla: al terminar, el foco vuelve a esta fila.
+ if self:capturing() then self.captured=r end
+end
+
+-- Mando de P2 en su página de controles, cuando el juego no se lo da a los menús.
+function Page:second()
+ local pad=self.o.pad or function() return false end
+ local step=(self:edge('padDown',pad('Gamepad_DPad_Down') or pad('Gamepad_LeftStick_Down')) and 1 or 0)
+  -(self:edge('padUp',pad('Gamepad_DPad_Up') or pad('Gamepad_LeftStick_Up')) and 1 or 0)
+ return step,self:edge('padAccept',pad('Gamepad_FaceButton_Bottom')),self:edge('padBack',pad('Gamepad_FaceButton_Right'))
+end
+
+function Page:move(step)
+ local list=self:order()
+ for i,r in ipairs(list)do
+  if r==self.selected then self:focus(list[(i-1+step)%#list+1]) return end
+ end
 end
 
 -- Fila elegida: la última que tomó el foco o la que se acaba de señalar con el ratón.
@@ -382,20 +524,40 @@ end
 function Page:input(pc,now,fg)
  local accept=self:any(pc,ACCEPT)
  local back=self:edge('back',self:backDown(pc))
- local side=self:edge('side',self:any(pc,SIDES))
+ local less,more=self:edge('left',self:any(pc,LESS)),self:edge('right',self:any(pc,MORE))
+ local step,padAccept,padBack=self:second()
  local pick=self.pick
  self.pick=nil
  if not fg then return end
- if back and not self.backAt then self.backAt,self.backTicks=now,0 end
+ if self:capturing() then
+  -- Se asigna una tecla: todo lo que se pulse es para ella, menos el clic en Atrás.
+  self.captured,self.armed=self.captured or self.selected,false
+  if pick and pick==self.screen.back and self:overBack() then self:choose(pick,pc) end
+  return
+ end
+ if self.captured then
+  -- La tecla recién asignada no puede además mover, activar ni cerrar nada.
+  self:focus(self.captured)
+  self.captured=nil
+  return
+ end
+ if (back or padBack) and not self.backAt then self.backAt,self.backTicks=now,0 end
  if not self.armed then
   -- El Enter o el clic que abrió la página no puede activar su primera fila.
   self.armed=not accept and now-self.shownAt>.1
   return
  end
  if self.backAt then return end
+ if step~=0 then self:move(step) return end
+ if padAccept then pick=pick or self.selected end
  -- Izquierda y derecha actúan sobre la fila con el foco, no sobre la que señala el ratón.
  local focus=self.lastFocus
- if not pick and side and focus and focus.data.value and not focus.data.adjust then pick=focus end
+ if not pick and (less or more) and focus and focus.data.value and not focus.data.disabled then
+  local data=focus.data
+  if data.adjust then
+   if self.o.adjust then self.o.adjust(more and 1 or -1,pc) end
+  elseif type(data.action)=='string' and not data.opens then pick=focus end
+ end
  if pick then self:choose(pick,pc) end
 end
 
@@ -406,7 +568,7 @@ function Page:back(pc,now)
  local fade=ask(self.screen.widget,'GetFadeState')
  local byGame=self.steady~=nil and fade~=nil and fade~=self.steady
  -- El mod puede ver la tecla un fotograma antes que el juego: se le dan varios.
- if not byGame and (self.backTicks<4 or waited<(self.steady~=nil and .05 or .2)) then return end
+ if not byGame and (self.backTicks<4 or waited<(self.steady~=nil and .05 or .1)) then return end
  self.backAt=nil
  self.o.choose('back',pc)
  if byGame then self:leave(true) end
@@ -426,18 +588,21 @@ function Page:step(pc)
  local want=self:wanted()
  local phase=self.phase
  if not phase then
-  if want then self:open(pc,want) else self.memory={} end
+  if want then
+   -- Encima de la pantalla vacía solo cuando el juego ya la mostró.
+   local under,direct=self:under()
+   if direct or (self.live(under) and self.kit.shown(under)) then self:open(pc,want) end
+  elseif self.stray and self:shown() then
+   -- Quedó en la pila debajo de otra pantalla cuando se cerró el menú: se quita al volver.
+   self.stray=nil
+   self:leave(false)
+  else self.memory,self.page={},nil end
   return
  end
- if phase=='settling' then
-  -- Hasta que vuelve la pantalla de Multijugador no se toca la pila del juego.
-  local shield=self.kit.shield and self.kit.shield.widget
-  if now-self.closingAt>SETTLE_LIMIT or (self.live(shield) and self.kit.shown(shield)) then self.phase=nil end
-  return
- end
+ if phase=='settling' then self:rest(pc,now) return end
  if not self.live(self.screen and self.screen.widget) then
   self.screen=nil
-  if phase=='closing' then self.phase,self.closingAt='settling',now return end
+  if phase=='closing' then self:settleDown(now) return end
   -- Cambio de nivel con la página abierta: el juego la destruyó.
   self.phase=nil
   self.lost=self.lost+1
@@ -446,18 +611,29 @@ function Page:step(pc)
  end
  local shown=self:shown()
  if phase=='closing' then
-  if not shown then self.phase,self.closingAt='settling',now
+  if not shown then self:settleDown(now)
   elseif now-self.closingAt>CLOSE_LIMIT then
    self.closingAt=now
    if self.forced or not self:pop() then
     pcall(function() self.screen.widget:RemoveFromParent() end)
-    self.phase='settling'
+    self:settleDown(now)
    end
    self.log('Página nativa: seguía visible al cerrarla, se quita')
    self.forced=true
   end
   return
  end
+ if phase=='parked' then
+  if self:away() then self.awayAt=now return end
+  -- Si además se cerró el menú, se espera a que se vaya lo de encima para quitar la página.
+  if not self.state.menu and not shown then
+   if now-(self.awayAt or now)>5 then self.phase,self.stray=nil,true end
+   return
+  end
+  self:resume(now)
+  return
+ end
+ if self:away() then self.awayAt=now;self:park() return end
  local fg=not self.o.focused or self.o.focused()
  if phase=='opening' then
   self.ticks=self.ticks+1
@@ -470,6 +646,7 @@ function Page:step(pc)
   elseif now-self.openedAt>OPEN_LIMIT and self.ticks>30 then
    if not want then self:leave(true)
    elseif self.backAt then self.o.choose('back',pc);self:leave(true)
+   elseif self.resumed and self.lost<3 then self.lost=self.lost+1;self:leave(true)
    else self:fail('el juego no la mostró') end
   end
   return

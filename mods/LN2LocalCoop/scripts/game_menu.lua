@@ -733,8 +733,19 @@ end
 -- Multijugador (se desapila su pantalla), así la de logros queda directamente encima
 -- del menú del juego, como cuando tenía su propio botón. Al cerrarla se vuelve a abrir
 -- el menú Multijugador sobre el mismo menú del juego.
+-- Con la página nativa no hace falta cerrar nada: espera debajo y vuelve por la misma fila.
 function M:openFromMultiplayer(pc)
  local host=(self.multi and self.multi.host) or self.lastHost
+ local page=self.state.native
+ if self.multi and page and page:busy() then
+  if page.phase~='open' then return false end
+  self.lastHost=host
+  self:openScreen(pc)
+  if not self.open then return false end
+  self.fromMulti={host=host,parked=true}
+  self.state.menuPage='achievements'
+  return true
+ end
  if self.multi then self:closeMultiplayer() end
  self.lastHost=host
  self:openScreen(pc)
@@ -768,7 +779,9 @@ end
 
 -- Si el juego no mostró la pantalla al apilarla, se muestra encima del menú.
 function M:ensureVisible(host)
- if not self.open or self.overlay or self.checkedPush or os.clock()-self.openedAt<.35 then return end
+ -- La página nativa se funde antes de dejarle el sitio: se le da más tiempo.
+ local wait=self.fromMulti and self.fromMulti.parked and .8 or .35
+ if not self.open or self.overlay or self.checkedPush or os.clock()-self.openedAt<wait then return end
  self.checkedPush=true
  if self:inViewport() then return end
  pcall(function() self.screen.widget:AddToViewport(9500) end)
@@ -792,9 +805,10 @@ function M:toast(d)
 end
 
 -------------------------------------------------------------------- Multijugador
--- El menú del cooperativo se dibuja en su propia capa (coop_ui). Aquí se apila en el
--- menú del juego una pantalla vacía que recibe el foco: así el menú del juego queda
--- debajo, no reacciona a Enter ni a las flechas y su «volver» (Esc / B) nos cierra.
+-- El menú del cooperativo es una pantalla más del juego (native_page), apilada encima de su
+-- menú. Si esa página no se puede usar, lo dibuja coop_ui en su propia capa y aquí se apila
+-- una pantalla vacía que recibe el foco: así el menú del juego queda debajo, no reacciona a
+-- Enter ni a las flechas y su «volver» (Esc / B) nos cierra.
 function M:buildShield(pc)
  local lib=StaticFindObject('/Script/UMG.Default__WidgetBlueprintLibrary')
  local w=lib:Create(pc,StaticFindObject('/Script/Helios.HeliosMenuWidget'),pc)
@@ -817,10 +831,18 @@ end
 function M:openMultiplayer(pc,host)
  local mp=self.o.multiplayer
  if self.multi or not mp then return end
+ local page=self.state.native
+ if page and page:ready() then
+  -- La apila native_page en su siguiente vuelta, directamente sobre el menú del juego.
+  self.multi={host=host,world=pc:GetWorld(),native=true,openedAt=os.clock(),checked=true}
+  self.keys.mpBack=true
+  mp.open()
+  self.log('Multijugador: menú abierto')
+  return
+ end
  local ok,err=pcall(function()
-  if not (self.shield and self.live(self.shield.widget)) then self:buildShield(pc) end
   self.multi={host=host,world=pc:GetWorld()}
-  self:pushShield()
+  self:pushShield(pc)
  end)
  if not ok then self.log('Multijugador: no se apiló la pantalla ('..tostring(err)..'), se abre igual') self.multi={openedAt=os.clock(),host=host,checked=true,failed=true} end
  self.keys.mpBack=true -- ignora la tecla que siga pulsada al abrir
@@ -828,8 +850,9 @@ function M:openMultiplayer(pc,host)
  self.log('Multijugador: menú abierto')
 end
 
-function M:pushShield()
+function M:pushShield(pc)
  local m=self.multi
+ if not (self.shield and self.live(self.shield.widget)) then self:buildShield(pc) end
  local manager=self:widgetManager()
  m.pushed=false
  if manager then m.pushed=pcall(function() manager:PushMenuWidget(self.shield.widget) end) end
@@ -841,8 +864,10 @@ function M:closeMultiplayer()
  local m=self.multi
  if not m then return end
  self.multi=nil
- local w=self.shield and self.shield.widget
- if self.live(w) then
+ -- La página nativa ya se quitó sola y le devolvió el foco al menú del juego.
+ if m.native then self.returned={host=m.host,at=os.clock()} end
+ local w=not m.native and self.shield and self.shield.widget
+ if w and self.live(w) then
   if m.overlay then pcall(function() w:RemoveFromParent() end)
   elseif shown(w) then
    local manager=self:widgetManager()
@@ -851,10 +876,23 @@ function M:closeMultiplayer()
   end
  end
  if m.hidden and self.live(m.host) then pcall(function() m.host:SetVisibility(m.hidden) end) end
- if self.live(m.host) then pcall(function() m.host:SetKeyboardFocus() end) end
+ if self.live(m.host) and not m.native then pcall(function() m.host:SetKeyboardFocus() end) end
  local mp=self.o.multiplayer
  if mp and mp.isOpen() then mp.close() end
  self.log('Multijugador: menú cerrado')
+end
+
+-- Un momento después de volver al menú del juego, comprueba que alguno de sus botones tiene
+-- el foco: sin él no responderían las flechas ni el mando.
+function M:checkReturn()
+ local r=self.returned
+ if not r or os.clock()-r.at<.6 then return end
+ self.returned=nil
+ if self.multi or self.open or not (self.live(r.host) and shown(r.host)) then return end
+ local ok,focused=pcall(function() return r.host:HasFocusedDescendants() or r.host:HasKeyboardFocus() end)
+ if not ok or focused then return end
+ self.log('Multijugador: el menú del juego se quedó sin foco, se le devuelve')
+ pcall(function() r.host:SetKeyboardFocus() end)
 end
 
 function M:tickMultiplayer(pc)
@@ -872,6 +910,16 @@ function M:tickMultiplayer(pc)
   local okPad,padBack=pcall(function() return pc:IsInputKeyDown({KeyName=FName('Gamepad_FaceButton_Right')}) end)
   self.keys.mpBack=(self.o.keyDown and self.o.keyDown('Escape')) or (okPad and padBack) or false
   m.backAt=nil
+  return
+ end
+ if m.native then
+  -- La página nativa se abre en un instante. Si no va a hacerlo (falló, se apagó o toca una
+  -- página que solo se dibuja), la sustituye la pantalla vacía de siempre.
+  if self.state.native and self.state.native:wanted() then return end
+  m.native,m.wasBusy=nil,nil
+  self.keys.mpBack=true
+  local ok,err=pcall(self.pushShield,self,pc)
+  if not ok then self.log('Multijugador: no se apiló la pantalla ('..tostring(err)..'), se abre igual') m.failed=true end
   return
  end
  if m.wasBusy then
@@ -900,7 +948,7 @@ function M:tickMultiplayer(pc)
   if recent or (mp.back and mp.back()) then
    m.backAt,m.handledAt=nil,os.clock()
    self.keys.mpBack=true
-   pcall(function() self:pushShield() end)
+   pcall(function() self:pushShield(pc) end)
    return
   end
   m.overlay=true -- nada que desapilar
@@ -1036,10 +1084,11 @@ function M:tick(pc,dt)
   local from=self.fromMulti
   self.fromMulti=nil
   local mp=self.o.multiplayer
-  if mp and not mp.isOpen() then self:openMultiplayer(pc,from.host) end
+  if mp and not from.parked and not mp.isOpen() then self:openMultiplayer(pc,from.host) end
   if mp and mp.achievementsClosed then mp.achievementsClosed() end
  end
  if self.multi then self:tickMultiplayer(pc) end
+ if self.returned then self:checkReturn() end
  if self.o.achievements==false then return end
  -- Logros propios basados en el estado del mod.
  self:trackCall(state.call)

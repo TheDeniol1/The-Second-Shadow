@@ -110,4 +110,22 @@ aiming:update(20.7,true,true,true)
 assert(aiming:input().aimX>0 and aiming:input().aimY<0,'remapped buttons keep the right stick aim')
 aiming:update(20.8,true,true,false)
 assert(aiming:input().aimX==0 and aiming:input().aimY==0,'aim stops outside the game window')
+-- Menus: P1's pad is the first one unless it is routed to P2; P2's own pad only counts once routed.
+do
+ local held={[0]=0x1000|0x0004}
+ local stickX=0
+ local menus=Pad.new(function(slot) if held[slot] then return stickX,0,held[slot],0,0,0,0 end end,function()return settings end,2,function()end)
+ menus:update(30,false,false,true)
+ assert(menus:menuDown('Gamepad_FaceButton_Bottom') and menus:menuDown('Gamepad_DPad_Left') and not menus:menuDown('Gamepad_FaceButton_Right') and not menus:menuDown('Enter'),
+  'the first pad drives the menus while co-op is off')
+ assert(not menus:p2MenuDown('Gamepad_FaceButton_Bottom'),'and is not read twice')
+ stickX=-32767;menus:update(30.1,false,false,true)
+ assert(menus:menuDown('Gamepad_LeftStick_Left') and not menus:menuDown('Gamepad_LeftStick_Right'),'its stick counts as the D-pad')
+ held[0],stickX=0,0
+ menus:update(31,true,true,true);menus:update(31.2,true,true,true);menus:update(31.4,true,true,true)
+ held[0]=0x2000;menus:update(31.5,true,true,true)
+ assert(menus.routed and not menus:menuDown('Gamepad_FaceButton_Right') and menus:p2MenuDown('Gamepad_FaceButton_Right'),'routed to P2, only P2 reads it')
+ held[0]=nil;menus:update(32,true,true,true)
+ assert(not menus:p2MenuDown('Gamepad_FaceButton_Right'),'no pad, no buttons')
+end
 print('PASS: single and dual gamepad ownership, independent inputs, neutral reassignment and keyboard fallback.')
