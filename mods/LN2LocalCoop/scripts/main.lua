@@ -58,7 +58,7 @@ local SecretEnding=require('secret_ending')
 local Lift=require('coop_lift')
 local Leash=require('coop_leash')
 local ledgeRescue,primaryRecovery,weapons
-local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=true}
+local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=true,quickSpawn=true}
 local function log(s) print('[LN2LocalCoop] '..s..'\n') end
 local function live(o) return o~=nil and o~=false and o:IsValid() and not o:HasAnyInternalFlags(EInternalObjectFlags.PendingKill) end
 local function same(a,b) return live(a) and live(b) and a:GetAddress()==b:GetAddress() end
@@ -200,6 +200,7 @@ do
  local current=saved:match('\nprefs%.version=(%d+)\r?\n')
  state.prefsMigrated=savedPreferences~='' and tonumber(current or '0')<2
  state.airRescue=saved:match('\nrescue%.air=0\r?\n')==nil
+ state.quickSpawn=saved:match('\nspawn%.quick=0\r?\n')==nil
  state.jumpAssist=state.prefsMigrated or saved:match('\nrescue%.jump=0\r?\n')==nil
  state.eventRedirect=state.prefsMigrated or saved:match('\nevents%.redirect=0\r?\n')==nil
 end
@@ -330,6 +331,7 @@ local function save()
   f:write('rescue.air='..(state.airRescue and '1' or '0')..'\n')
   f:write('rescue.jump='..(state.jumpAssist and '1' or '0')..'\n')
   f:write('events.redirect='..(state.eventRedirect and '1' or '0')..'\n')
+  f:write('spawn.quick='..(state.quickSpawn and '1' or '0')..'\n')
   f:write('coop.enabled='..(state.coopWanted==false and '0' or '1')..'\n')
   f:write('prefs.version=2\n')
   if devF6 then f:write('dev.f6=1\n') end
@@ -1213,6 +1215,7 @@ bind(Key.SEVEN,'Seven',function()
   state.menuPage='firstPerson';driver:stop()
   return
  end
+ if extrasMenu() then state.quickSpawn=not state.quickSpawn;save();return end
  if homeMenu() then
   state.menuPage='gamepad'
   driver:stop()

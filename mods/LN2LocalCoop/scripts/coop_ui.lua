@@ -307,7 +307,7 @@ function UI:sync(pc,state,preset,first,second)
    tostring(tp.effects),tp.notice or '',tp.flashFrame or '',pad.owner or 1,tostring(pad.slot),tostring(pad.routed),
    state.hats and state.hats.revision or 0,tostring(state.separation.mode),tostring(state.separation.tolerance),
    tostring(state.separation.notice),tostring(state.separation.tv),state.status,tostring(state.enabled),
-   preset.name,tostring(state.showStatus),tostring(state.airRescue),tostring(state.jumpAssist),tostring(state.eventRedirect),
+   preset.name,tostring(state.showStatus),tostring(state.airRescue),tostring(state.jumpAssist),tostring(state.eventRedirect),tostring(state.quickSpawn),
    tostring(state.sixLocked),tostring(state.playAsSix),tostring(state.sixAppearanceFailed),
    tostring(state.appearance and state.appearance.sixLook),tostring(state.appearance and state.appearance.sixOutfit),state.menuHover or '',state.menuCursor or 1,state.language or 'es',size},'|')
  else

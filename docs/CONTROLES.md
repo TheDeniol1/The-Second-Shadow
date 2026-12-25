@@ -33,7 +33,7 @@ Con mando, P2 se mueve con la palanca izquierda y usa por defecto **A** saltar, 
 | **1** | Elegir modalidad. **1 · Local** invita o retira a P2. El modo en línea no entra en la 1.0 y no aparece en el menú. [Cómo va a funcionar](EN-LINEA.md). |
 | **2** | Elegir el modo de cámara. |
 | **3** | Elegir el sombrero de P2 en la pantalla de sombreros del juego. Lo elegido es para P2 y P1 conserva el suyo. Si no cambias nada, P2 mantiene su elección (por defecto, seguir a P1). |
-| **4** | Abrir Extras. **1** indicador de estado, **2** agarre en el aire al ofrecer la mano, **3** impulso de compañero, **4 · Compatibilidad** (interruptor de los Eventos de P2), **5 · Jugar como Six** (solo desde el menú principal del juego) y **6 · Idioma**. |
+| **4** | Abrir Extras. **1** indicador de estado, **2** agarre en el aire al ofrecer la mano, **3** impulso de compañero, **4 · Compatibilidad** (interruptor de los Eventos de P2), **5 · Jugar como Six** (solo desde el menú principal del juego), **6 · Idioma** y **7 · Aparición rápida de P2** (al volver a un punto de control, P2 aparece y se levanta a la vez que P1). |
 | **5** | **Controles del jugador 2.** Si P2 tiene un mando asignado (opción **7**), cambias sus botones; si no, sus teclas. Selecciona la acción, pulsa **Enter** (o **A** en el mando de P2) y luego la tecla o el botón nuevo. **Esc** cancela; en el mando, también **Start**. Si eliges un botón que ya tenía otra acción, se intercambian. **Restablecer botones** vuelve a los del mando por defecto. |
 | **6** | Reasignar las teclas de teletransporte y activar o desactivar el efecto de televisión. |
 | **7** | Asignar un mando a P1, a P2 o uno a cada jugador. |
@@ -119,6 +119,7 @@ En el pantano, ambos deben agacharse bajo cobertura para que el Cazador no los d
 | Agarre en el aire al ofrecer la mano | Activado |
 | Impulso de compañero | Activado |
 | Eventos de P2 | Activados (se apagan en Multijugador → 4 → 4 · Compatibilidad) |
+| Aparición rápida de P2 | Activada |
 | P2 | Dos Monos, con el sombrero que siga al de P1 |
 
 Las teclas son las de esta guía.

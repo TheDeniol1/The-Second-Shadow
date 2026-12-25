@@ -62,6 +62,9 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 ## Puntos de control
 
+- **Aparición rápida de P2.** Al volver a un punto de control, P2 aparece junto a P1 en cuanto P1 está en la partida y se levanta a la vez que él, sin tener que pulsar nada (con una tecla suya puede levantarse antes). Antes P2 esperaba suelo libre, que casi siempre llegaba cuando P1 ya se estaba incorporando, y luego había que pulsar una tecla: entre 5,5 y 8 segundos en los registros. Si el suelo todavía no está, P2 espera sujeto al lado de P1 y no se levanta hasta pisarlo.
+- Se apaga en **Multijugador → 4 → 7 · Aparición rápida de P2** (`spawn.quick` en `preferences.ini`). Al llegar a otra zona, en una partida nueva y con Jugar como Six la espera es la de antes.
+- Cuando P2 no encuentra sitio, el registro dice qué ve en cada lado de P1 (línea «Aparicion de P2, por que espera»).
 - Si alguien muere mientras P2 lleva un objeto, P2 lo suelta antes de volver al punto de control. Antes el objeto quedaba enganchado al cuerpo retirado de P2: no se podía volver a coger y un jugador quedaba en T-pose.
 - Las copias de objetos que usa P2 se borran en cada muerte y se vuelven a crear, para que ninguna quede enganchada tras el punto de control. El registro dice qué llevaba P2 al morir.
 

@@ -79,6 +79,9 @@ function M.rows(state)
    {action='Four',label='Compatibilidad',note='Ajustes para cuando una parte del juego falla en cooperativo.'},
    {action='Five',label='Jugar como Six',value=yes(state.playAsSix),disabled=state.sixLocked,note=sixNote},
    {action='Six',label='Idioma',value=state.language=='en' and 'English' or 'Español'},
+   {action='Seven',label='Aparición rápida de P2',value=yes(state.quickSpawn),
+    note=state.quickSpawn and 'Al volver al punto de control, P2 aparece y se levanta a la vez que P1.'
+     or 'P2 espera suelo libre junto a P1 y se levanta cuando pulsa una de sus teclas.'},
   }
  elseif page=='sixStyle' then
   -- Personalizar a Dark Six: P2 vestida de Six cuando la Six de la historia no está.
