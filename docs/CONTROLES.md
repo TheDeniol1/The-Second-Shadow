@@ -33,7 +33,7 @@ Con mando, P2 se mueve con la palanca izquierda y usa por defecto **A** saltar, 
 | **1** | Elegir modalidad. **1 · Local** invita o retira a P2. El modo en línea no entra en la 1.0 y no aparece en el menú. [Cómo va a funcionar](EN-LINEA.md). |
 | **2** | Elegir el modo de cámara. |
 | **3** | Elegir el sombrero de P2 en la pantalla de sombreros del juego. Lo elegido es para P2 y P1 conserva el suyo. Si no cambias nada, P2 mantiene su elección (por defecto, seguir a P1). |
-| **4** | Abrir Extras. **1** indicador de estado, **2** agarre en el aire al ofrecer la mano, **3** impulso de compañero, **4 · Compatibilidad** (interruptor de los Eventos de P2), **5 · Jugar como Six** (solo desde el menú principal del juego), **6 · Idioma** y **7 · Aparición rápida de P2** (al volver a un punto de control, P2 aparece y se levanta a la vez que P1). |
+| **4** | Abrir Extras. **1** indicador de estado, **2** agarre en el aire al ofrecer la mano, **3** impulso de compañero, **4 · Compatibilidad** (**1** interruptor de los Eventos de P2, **2** Menús nativos), **5 · Jugar como Six** (solo desde el menú principal del juego), **6 · Idioma** y **7 · Aparición rápida de P2** (al volver a un punto de control, P2 aparece y se levanta a la vez que P1). |
 | **5** | **Controles del jugador 2.** Si P2 tiene un mando asignado (opción **7**), cambias sus botones; si no, sus teclas. Selecciona la acción, pulsa **Enter** (o **A** en el mando de P2) y luego la tecla o el botón nuevo. **Esc** cancela; en el mando, también **Start**. Si eliges un botón que ya tenía otra acción, se intercambian. **Restablecer botones** vuelve a los del mando por defecto. |
 | **6** | Reasignar las teclas de teletransporte y activar o desactivar el efecto de televisión. |
 | **7** | Asignar un mando a P1, a P2 o uno a cada jugador. |
@@ -41,6 +41,8 @@ Con mando, P2 se mueve con la palanca izquierda y usa por defecto **A** saltar, 
 | **9** | Ver los logros: tus logros de Steam (solo lectura) y los logros propios de The Second Shadow. **Q** / **E** o **LB** / **RB** cambian de pestaña; **Esc** o **B** vuelven al menú Multijugador. |
 
 **Retroceso** vuelve a la primera página desde un submenú. **Esc** o **B** regresan al menú del juego. Las preferencias se guardan en `scripts/preferences.ini`. **F8** escribe un diagnóstico en el registro del mod.
+
+Extras y Compatibilidad están hechos con los botones del propio juego, como prueba para pasar después el resto del menú. **Izquierda** y **Derecha** también cambian el valor de la fila elegida. Si algo no responde, los números siguen funcionando: desde Extras, **4** y luego **2** apagan los **Menús nativos** y esas dos páginas vuelven a dibujarse como las demás.
 
 El idioma elegido se aplica al menú Multijugador y a los avisos del mod. Para volver al español desde inglés, abre **Multijugador → 4 → 6 · Language**.
 

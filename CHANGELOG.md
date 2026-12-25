@@ -70,6 +70,8 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 ## Menú
 
+- **Menús nativos (prueba).** **Extras** y **Compatibilidad** ya no se dibujan encima del juego: son una pantalla hecha con los botones del propio juego, que se abre con su mismo fundido. El foco, las flechas, la cruceta, el mouse y los sonidos son los del juego. **Izquierda** y **Derecha** también cambian el valor de la fila elegida, debajo de la lista se lee para qué sirve, y hay una fila **Atrás** para volver con el mouse. Si la página no se muestra o sus botones no reciben el foco, vuelve sola la dibujada y el registro dice por qué (líneas «Página nativa»).
+- Se apagan en **Multijugador → 4 → 4 → 2 · Menús nativos** (`menu.native` en `preferences.ini`). El resto de las páginas sigue como estaba.
 - El botón Multijugador aparece en el menú de pausa y en el principal en cuanto el juego termina de poner sus botones, en lugar de esperar siempre 1,5 segundos.
 
 ## Pruebas

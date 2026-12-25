@@ -102,6 +102,9 @@ function M.rows(state)
    {action='One',label='Eventos de P2',value=yes(state.eventRedirect),
     note=state.eventRedirect and 'P2 puede usar llaves, palancas y pasillos. Desactívalo solo si un evento se atasca.'
      or 'Llaves, palancas y pasillos solo responden al jugador 1, como en el juego original.'},
+   {action='Two',label='Menús nativos (prueba)',value=yes(state.nativeMenu),
+    note=state.nativeMenu and 'Extras y esta página usan los botones del propio juego. Desactívalo si algo no responde.'
+     or 'Extras y esta página se dibujan como las demás del menú Multijugador.'},
   }
  elseif page=='separation' then
   local sep=state.separation or {mode=0,tolerance=10}
@@ -156,6 +159,8 @@ end
 local titles={home='Multijugador',play='Modalidad de juego',camera='Modos de cámara',extras='Extras',
  hats='Sombrero del jugador 2',gamepad='Asignar mando',separation='Distancia entre jugadores',teleport='Teletransporte',controls='Controles del jugador 2',online='En línea',compat='Compatibilidad',sixStyle='Personalizar a Dark Six',firstPerson='Primera persona P2'}
 
+function M.title(page) return titles[page] or 'Multijugador' end
+
 -- Estilo de los menús de Little Nightmares II: fondo oscurecido, título centrado y
 -- subrayado, opciones centradas (la elegida en blanco, el resto atenuadas) y las
 -- indicaciones Confirmar / Atrás abajo a la derecha.
@@ -172,11 +177,11 @@ function M.draw(hud,w,h,state,preset,font)
  local function target(action,y,height)
   if hud.MenuTarget then hud:MenuTarget(action,cx-330*u,y,660*u,height) end
  end
- -- Pantalla de sombreros o de logros del propio juego encima: aquí no se dibuja nada.
- if state.menuPage=='hatsGame' or state.menuPage=='achievements' then return end
+ -- Pantalla de sombreros, de logros o página nativa encima: aquí no se dibuja nada.
+ if state.menuPage=='hatsGame' or state.menuPage=='achievements' or (state.native and state.native:covers()) then return end
  rect(shade,0,0,w,h)
  local page=state.menuPage or 'home'
- local title=tr(titles[page] or 'Multijugador')
+ local title=tr(M.title(page))
  text(title,cx,62*u,1.5,white,.5)
  rect(line,cx-90*u,122*u,180*u,2*u)
  -- Versión arriba a la derecha, para que cada captura de un fallo diga cuál era.

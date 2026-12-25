@@ -463,6 +463,8 @@ function M:watchMenus()
  pcall(RegisterHook,'/Script/Helios.HeliosButton:Clicked',function(ctx)
   local ok,btn=pcall(function() return ctx:get() end)
   if not (ok and self.live(btn)) then return end
+  local page=self.state.native
+  if page and page:clicked(btn:GetAddress()) then return end
   local action=self.buttons[btn:GetAddress()]
   if action then
    self.queued=action
@@ -858,8 +860,13 @@ end
 function M:tickMultiplayer(pc)
  local m,mp=self.multi,self.o.multiplayer
  -- Cerrado desde dentro (botón de cerrar, muerte, error): se quita la pantalla.
- if not mp.isOpen() then self:closeMultiplayer() return end
- -- Otra pantalla del juego encima (sombreros de P2): se deja al juego.
+ if not mp.isOpen() then
+  -- La página nativa va encima de esta pantalla: primero se quita ella.
+  if self.state.native and self.state.native:busy() then return end
+  self:closeMultiplayer()
+  return
+ end
+ -- Otra pantalla del juego encima (sombreros de P2, página nativa): se deja al juego.
  if mp.busy and mp.busy() then
   m.wasBusy=true
   local okPad,padBack=pcall(function() return pc:IsInputKeyDown({KeyName=FName('Gamepad_FaceButton_Right')}) end)

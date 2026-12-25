@@ -201,6 +201,7 @@ do
  state.prefsMigrated=savedPreferences~='' and tonumber(current or '0')<2
  state.airRescue=saved:match('\nrescue%.air=0\r?\n')==nil
  state.quickSpawn=saved:match('\nspawn%.quick=0\r?\n')==nil
+ state.nativeMenu=saved:match('\nmenu%.native=0\r?\n')==nil
  state.jumpAssist=state.prefsMigrated or saved:match('\nrescue%.jump=0\r?\n')==nil
  state.eventRedirect=state.prefsMigrated or saved:match('\nevents%.redirect=0\r?\n')==nil
 end
@@ -265,7 +266,7 @@ local okAchievements,errAchievements=pcall(function()
     return true
    end,
    capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)end,
-   busy=function()return state.menu==true and (state.menuPage=='hatsGame' or state.menuPage=='achievements')end,
+   busy=function()return state.menu==true and (state.menuPage=='hatsGame' or state.menuPage=='achievements' or (state.native~=nil and state.native:busy()))end,
    achievementsClosed=function()if state.menu and state.menuPage=='achievements' then state.menuPage='home' end end},
   keyDown=function(key)local code=RescueInput.code(key)return code and native.api and native.api.key_down and native.api.key_down(code)or false end,
   playing=function()local pc=p1();local pawn=pc and pc.Pawn
@@ -332,6 +333,7 @@ local function save()
   f:write('rescue.jump='..(state.jumpAssist and '1' or '0')..'\n')
   f:write('events.redirect='..(state.eventRedirect and '1' or '0')..'\n')
   f:write('spawn.quick='..(state.quickSpawn and '1' or '0')..'\n')
+  f:write('menu.native='..(state.nativeMenu and '1' or '0')..'\n')
   f:write('coop.enabled='..(state.coopWanted==false and '0' or '1')..'\n')
   f:write('prefs.version=2\n')
   if devF6 then f:write('dev.f6=1\n') end
@@ -1183,6 +1185,10 @@ bind(Key.TWO,'Two',function()
   selectCamera(2)
  elseif extrasMenu() then
   state.airRescue=not state.airRescue;save()
+ elseif compatMenu() then
+  state.nativeMenu=not state.nativeMenu
+  if state.native then state.native.failed=nil end
+  save()
  elseif sixStyleMenu() then
   sixStyle('sixOutfit')
  else
@@ -1323,6 +1329,13 @@ local function menuClick(action,config,pc)
   hats.cursor=(hats.cursor-1+direction)%#hats.options+1
   hats.revision=hats.revision+1
  elseif keys[action] then keys[action]() end
+end
+-- Extras y Compatibilidad con los botones del propio juego (native_page). Usan las mismas
+-- filas y acciones que la página dibujada. Sin local nuevo: main.lua está en el límite.
+if gameMenu then
+ state.native=require('native_page').new({kit=gameMenu,state=state,live=live,log=log,version=Menu.version,
+  rows=Menu.rows,title=Menu.title,down=menuDown,
+  choose=function(action,pc)menuClick(action,nil,pc)end,focused=function()return native:foreground()end})
 end
 local trial={peakZ=-math.huge,peakP1Z=-math.huge,frames=0,jumpFrames=0,grabFrames=0}
 local function inputState()
@@ -1619,7 +1632,7 @@ LoopInGameThreadWithDelay(16,safe(function()
    state.menuCursor=page=='home' and homeCursor or 1
    lastMenuPage=page
   elseif not state.menu then lastMenuPage,homeCursor=nil,1 end
-  if state.menu and fg and Menu.cursorPages[page] then
+  if state.menu and fg and Menu.cursorPages[page] and not (state.native and state.native:covers()) then
    -- Arriba / abajo y Enter (o cruceta / palanca y A), como en el menú del juego.
    local rows=Menu.rows(state)
    if state.menuHover then
@@ -1681,7 +1694,7 @@ LoopInGameThreadWithDelay(16,safe(function()
    if result=='saved' then save()
    elseif result=='back' then state.menuPage='home' end
   end
-  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or compatMenu() or sixStyleMenu() or separationMenu() or state.menuPage=='firstPerson') and fg and menuDown(pc,'BackSpace') then
+  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or compatMenu() or sixStyleMenu() or separationMenu() or state.menuPage=='firstPerson') and fg and not (state.native and state.native:covers()) and menuDown(pc,'BackSpace') then
    state.menuPage=Menu.parentPage(state.menuPage)
   end
   if state.menu and state.menuPage=='online' and fg
@@ -1734,6 +1747,7 @@ LoopInGameThreadWithDelay(16,safe(function()
    if choice~='close' then uiSound:play('click',pc) end
    menuClick(choice,config,pc)
   end
+  if state.native then state.native:sync(pc) end
  end
  teleport:poll(function(key)return pc and down(pc,key)end,tpControls.bindings,state.enabled and not state.menu and fg)
  requestCountdown=requestCountdown-1

@@ -384,6 +384,26 @@ assert(not view.eventRedirect and view.jumpAssist,'switching P2 events off survi
 assert(not view.quickSpawn,'switching quick respawn off survives restart')
 clock=clock+1;keys.F6();keys.FOUR();keys.SEVEN();loop()
 assert(view.quickSpawn and saved:find('spawn.quick=1',1,true),'and back on')
+-- Native menus: on by default, switched off in Compatibility, and in charge of the input while open.
+assert(view.nativeMenu and view.native and not view.native:covers(),'native menus are on, and wait for the game menu')
+clock=clock+1;keys.FOUR();loop();keys.TWO();loop()
+assert(view.menuPage=='compat' and not view.nativeMenu and saved:find('menu.native=0',1,true),'Compatibility 2 switches native menus off and saves it')
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop()
+assert(not view.nativeMenu,'switching native menus off survives restart')
+clock=clock+1;keys.F6();keys.FOUR();loop()
+clock=clock+1;keys.FOUR();loop()
+view.native.failed=true;keys.TWO();loop()
+assert(view.nativeMenu and not view.native.failed and saved:find('menu.native=1',1,true),'switching them back on tries again after a failure')
+menuOptions.multiplayer.back();loop()
+local synced,page=0,view.native
+view.native=setmetatable({covers=function()return true end,busy=function()return true end,sync=function()synced=synced+1 end},{__index=page})
+assert(menuOptions.multiplayer.busy(),'the game menu is told to wait')
+pressed.Enter=true;loop();pressed={};loop();pressed.Down=true;loop();pressed={};loop();pressed.BackSpace=true;loop();pressed={};loop()
+assert(view.menuPage=='extras' and view.menuCursor==1 and synced==6,'arrows, Enter and Backspace belong to the native page')
+page.o.choose('One',pc);assert(not view.showStatus and saved:find('showStatus=0',1,true),'its rows run the same actions')
+page.o.choose('back',pc);assert(view.menuPage=='home','and its Back goes up one level')
+view.native=page;loop()
 -- Settings from 0.9.0 kept partner boost and P2 events off as experiments: turn them on once.
 saved='preset=1\nrescue.air=1\nrescue.jump=0\nevents.redirect=0\ncoop.enabled=1\n'
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
