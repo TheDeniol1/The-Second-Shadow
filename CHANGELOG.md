@@ -71,9 +71,14 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 ## Menú
 
 - **Menús nativos.** El menú **Multijugador** entero está hecho con los botones del propio juego y se abre como una pantalla más, con su mismo fundido, encima del menú principal o del de pausa. El foco, las flechas, la cruceta, el mouse y los sonidos son los del juego. **Izquierda** y **Derecha** también cambian el valor de la fila elegida, debajo de la lista se lee para qué sirve, y hay una fila **Atrás** para volver con el mouse. Al volver de una página, el foco queda en la opción de la que saliste.
+- **Esc** y **B** dentro de una página suben un nivel en un parpadeo. Antes el menú entero se fundía hasta el del juego y volvía a abrirse, porque el juego atiende esas teclas por su cuenta y quita la pantalla.
 - Los sombreros y los logros se abren encima del menú y al cerrarlos se vuelve a la misma fila, sin cerrar y abrir Multijugador.
 - Si la pantalla no se muestra o sus botones no reciben el foco, vuelve sola la versión dibujada por el mod y el registro dice por qué (líneas «Página nativa»). También se puede apagar en **Multijugador → 4 → 4 → 2 · Menús nativos** (`menu.native` en `preferences.ini`).
 - El botón Multijugador aparece en el menú de pausa y en el principal en cuanto el juego termina de poner sus botones, en lugar de esperar siempre 1,5 segundos.
+
+## Por dentro
+
+- `main.lua` baja de 2180 a unas 1500 líneas. El menú Multijugador pasa a `menu_control.lua` y los registros, el informe de **F8** y las órdenes de prueba a `diagnostics.lua`. Hacen lo mismo que antes.
 
 ## Pruebas
 

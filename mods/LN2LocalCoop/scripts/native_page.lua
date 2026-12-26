@@ -637,6 +637,8 @@ function Page:step(pc)
   elseif now-self.openedAt>OPEN_LIMIT and self.ticks>30 then
    if not want then self:leave(true)
    elseif self.backAt then self.o.choose('back',pc);self:leave(true)
+   -- Con prisa puede que el juego no la admita: otra vez, esperando a la pantalla de debajo.
+   elseif self.quick then self:leave(false)
    elseif self.resumed and self.lost<3 then self.lost=self.lost+1;self:leave(true)
    else self:fail('el juego no la mostró') end
   end

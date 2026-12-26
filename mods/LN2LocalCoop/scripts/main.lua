@@ -17,7 +17,7 @@ local Spawn=require('coop_spawn')
 local SpawnNative=require('spawn_native')
 local UI=require('coop_ui')
 local Menu=require('coop_menu')
-local UISound=require('ui_sound')
+local MenuControl=require('menu_control')
 local MenuSession=require('menu_session')
 local NativeInput=require('native_input')
 local Bindings=require('coop_bindings')
@@ -57,6 +57,7 @@ local FinaleNative=require('finale_native')
 local SecretEnding=require('secret_ending')
 local Lift=require('coop_lift')
 local Leash=require('coop_leash')
+local Diagnostics=require('diagnostics')
 local ledgeRescue,primaryRecovery,weapons
 local state={enabled=false,menu=false,menuPage='home',preset=1,cameraMode=1,split=false,showStatus=true,status='Desactivado',appearance={},tp={effects=true},eventRedirect=true,quickSpawn=true}
 local function log(s) print('[LN2LocalCoop] '..s..'\n') end
@@ -146,7 +147,6 @@ local function menuDown(pc,key)
  return down(pc,key)
 end
 local camera=Camera.new(native.api,live,log)
--- Sin local nuevo: main.lua está en el límite de 200 variables locales.
 camera.firstPerson=require('first_person').new(native.api,live,log)
 state.fp=camera.firstPerson
 local savedPreferences=''
@@ -250,26 +250,11 @@ state.playAsSix=state.appearance.six=='1'
 -- cooperativo (antes F6). Los logros del mod se abren desde el menú Multijugador.
 -- F6 solo se activa para pruebas con dev.f6=1 en preferences.ini.
 local devF6=('\n'..savedPreferences..'\n'):match('\ndev%.f6=1\r?\n')~=nil
-local toggleMenu
-local gameMenu
+local menuControl,gameMenu
 local okAchievements,errAchievements=pcall(function()
  gameMenu=require('game_menu').install({state=state,log=log,live=live,root=root,p1=p1,focused=function()return native:foreground()end,
   seen=function(cls,full,object)if cls=='WDG_MaskMenu_C' then hatsMenu:learn(full,object)end end,
-  multiplayer={
-   open=function()if not state.menu then toggleMenu()end end,
-   close=function()if state.menu then toggleMenu()end end,
-   isOpen=function()return state.menu==true end,
-   back=function()
-    if not state.menu or state.menuPage=='home' or state.menuPage=='hatsGame' or state.menuPage=='achievements' then return false end
-    controls.capture=nil;if tpControls then tpControls.capture=nil end
-    if state.padControls then state.padControls.capture=nil end
-    state.menuPage=Menu.parentPage(state.menuPage)
-    return true
-   end,
-   capturing=function()return controls.capture~=nil or (tpControls~=nil and tpControls.capture~=nil)
-    or (state.padControls~=nil and state.padControls.capture~=nil)end,
-   busy=function()return state.menu==true and (state.menuPage=='hatsGame' or state.menuPage=='achievements' or (state.native~=nil and state.native:busy()))end,
-   achievementsClosed=function()if state.menu and state.menuPage=='achievements' then state.menuPage='home' end end},
+  multiplayer=MenuControl.entry(state,function()menuControl:toggle()end),
   keyDown=function(key)local code=RescueInput.code(key)return code and native.api and native.api.key_down and native.api.key_down(code)or false end,
   playing=function()local pc=p1();local pawn=pc and pc.Pawn
    return live(pawn) and pawn:GetFullName():find('BP_PlayerPawn_C',1,true)~=nil and not UE.GetGameplayStatics():IsGamePaused(pc)end})
@@ -1053,45 +1038,6 @@ local sixFallUntil=0
 -- Jugar como Six: Six vuelve junto a P1 si se queda fuera de la vista (el
 -- gestor de límites del juego está apagado mientras P2 la mueve).
 local sixCatchUp=Leash.new({offscreen=4,far=4000,farAfter=5})
--- Diagnóstico del combate con el Hombre Delgado: tras el secuestro de Six, P2
--- (Dark Six) podía adelantarse y pasar al último capítulo sin combate. Para
--- encontrar qué lo dispara, el registro anota el punto de control y dónde
--- está cada uno (cada segundo, si se movieron más de 1 m) hasta salir de la
--- Ciudad Pálida.
-local takenTrace
-local function sixTaken(pawn)
- if sixControl.taken then return true end
- local story=sixAppearance:storyPawn(pawn)
- return not live(story) or story.bHidden
-end
-local function checkpointName(first)
- for _,start in ipairs(FindAllOf('BP_HeliosPlayerStart_C') or {}) do
-  if live(start) and world(start,first) and start:IsCurrentCheckpoint() then return start:GetFullName():match('[^%.]+$') end
- end
- return '?'
-end
-local function traceTaken(now,first,second)
- local trace=takenTrace
- if not trace then
-  trace={at=0};takenTrace=trace
-  log('Hombre Delgado: sin Six en la Ciudad Pálida; se anotan posiciones de P1 y P2')
- end
- if now-trace.at<1 then return end
- trace.at=now
- local okC,checkpoint=pcall(checkpointName,first)
- checkpoint=okC and checkpoint or '?'
- if checkpoint~=trace.checkpoint then
-  trace.checkpoint=checkpoint
-  log('Hombre Delgado: punto de control '..checkpoint)
- end
- local a,b=first:K2_GetActorLocation(),second:K2_GetActorLocation()
- local last=trace.last
- if last and math.abs(a.X-last[1])+math.abs(a.Y-last[2])+math.abs(a.Z-last[3])
-  +math.abs(b.X-last[4])+math.abs(b.Y-last[5])+math.abs(b.Z-last[6])<100 then return end
- trace.last={a.X,a.Y,a.Z,b.X,b.Y,b.Z}
- log(string.format('Hombre Delgado: P1 (%.0f, %.0f, %.0f) P2 (%.0f, %.0f, %.0f) distancia %.0f',
-  a.X,a.Y,a.Z,b.X,b.Y,b.Z,Leash.distance(a,b)))
-end
 -- Devuelve a P2 junto a P1 cuando la correa lo pide; registra el motivo.
 local function pullBack(leash,now,out,first,partner,what)
  local at,from=live(first) and first:K2_GetActorLocation(),live(partner) and partner:K2_GetActorLocation()
@@ -1116,393 +1062,23 @@ local function bind(key,name,fn)
  keys[name]=fn
  RegisterKeyBindAsync(key,function() ExecuteInGameThread(safe(function() trigger(name,fn) end),EGameThreadMethod.ProcessEvent) end)
 end
-local function homeMenu()return state.menu and state.menuPage=='home'end
-local function playMenu()return state.menu and state.menuPage=='play'end
-local function cameraMenu()return state.menu and state.menuPage=='camera'end
-local function extrasMenu()return state.menu and state.menuPage=='extras'end
-local function compatMenu()return state.menu and state.menuPage=='compat'end
-local function sixStyleMenu()return state.menu and state.menuPage=='sixStyle'end
-local function sixStyle(field)sixAppearance:cycle(field);state.sixAppearanceFailed=false;save()end
-local function separationMenu()return state.menu and state.menuPage=='separation'end
--- Filas de Distancia entre jugadores: 1 Al separarse, 2 Tolerancia, 3 Aviso, 4 Efecto de TV.
-local function separationOption(index)
- if index==1 then separation:cycleMode()
- elseif index==2 and separation.enabled then separation:adjustTolerance(1,true)
- elseif index==3 and separation.enabled then separation.notice=not separation.notice
- elseif index==4 and separation.mode==Separation.REGROUP then separation.tv=not separation.tv
- else return end
- clearSeparation();save()
+menuControl=MenuControl.new({state=state,live=live,log=log,p1=p1,menuDown=menuDown,save=save,toggleCoop=toggle,
+ clearSeparation=clearSeparation,setSplit=setSplit,modCamera=modCamera,syncAppearance=syncAppearance,
+ native=native,ui=ui,driver=driver,controls=controls,tpControls=tpControls,padControls=padControls,gamepad=gamepad,
+ hats=hats,hatsMenu=hatsMenu,charPanel=charPanel,camera=camera,separation=separation,sixAppearance=sixAppearance,
+ spawnNative=spawnNative,tpNative=tpNative,online=online,gameMenu=gameMenu})
+if devF6 then bind(Key.F6,'F6',function()menuControl:toggle()end) end
+bind(Key.F7,'F7',function()menuControl:coopKey()end)
+for name,key in pairs({One=Key.ONE,Two=Key.TWO,Three=Key.THREE,Four=Key.FOUR,Five=Key.FIVE,Six=Key.SIX,
+ Seven=Key.SEVEN,Eight=Key.EIGHT,Nine=Key.NINE})do
+ bind(key,name,function()menuControl:press(name)end)
 end
-local function canSelectSix(pc)
- return spawnNative:gameState(pc)==4 -- EHeliosGameState::MainMenu
-  and not (live(pc.Pawn) and pc.Pawn:GetFullName():find('BP_PlayerPawn_C',1,true))
-end
-local function applyCamera()
- camera:stop()
- camera.framing=state.cameraMode==2
- if state.cameraOriginal or (state.cameraMode~=3 and state.cameraMode~=4) then setSplit(p1(),false) end
- if modCamera() and state.enabled and native:ready() then camera:start() end
- clearSeparation()
- save()
-end
-local function selectCamera(mode)
- -- With Original framing on, the other camera options stay locked.
- if state.cameraOriginal or state.cameraMode==mode then return end
- state.cameraMode=mode
- applyCamera()
-end
-local function assignGamepad(owner)
- if state.menu and state.menuPage=='gamepad' then
-  gamepad.owner=owner
-  save()
- end
-end
-toggleMenu=function()
- state.menu=not state.menu;state.menuPage='home';controls.capture=nil;tpControls.capture=nil;padControls.capture=nil
- driver:stop(); log(state.menu and 'Menu abierto' or 'Menu cerrado')
-end
-if devF6 then bind(Key.F6,'F6',toggleMenu) end
-bind(Key.F7,'F7',function()if not state.menu or homeMenu() or playMenu() or state.menuPage=='gamepad' then toggle()end end)
-bind(Key.ONE,'One',function()
- if state.menu and state.menuPage=='firstPerson' then if camera.firstPerson:option(1) then save() end return end
- if separationMenu() then separationOption(1);return end
- if homeMenu() then state.menuPage='play';driver:stop()
- elseif playMenu() then toggle()
- elseif cameraMenu() then selectCamera(1)
- elseif extrasMenu() then state.showStatus=not state.showStatus;save()
- elseif compatMenu() then state.eventRedirect=not state.eventRedirect;save()
- elseif sixStyleMenu() then sixStyle('sixLook')
- else assignGamepad(1) end
-end)
-bind(Key.TWO,'Two',function()
- if state.menu and state.menuPage=='firstPerson' then if camera.firstPerson:option(2) then save() end return end
- if separationMenu() then separationOption(2);return end
- if homeMenu() then
-  state.menuPage='camera'
-  driver:stop()
- elseif playMenu() and state.online then
-  state.menuPage='online'
-  driver:stop()
- elseif cameraMenu() then
-  selectCamera(2)
- elseif extrasMenu() then
-  state.airRescue=not state.airRescue;save()
- elseif compatMenu() then
-  state.nativeMenu=not state.nativeMenu
-  if state.native then state.native.failed=nil end
-  save()
- elseif sixStyleMenu() then
-  sixStyle('sixOutfit')
- else
-  assignGamepad(2)
- end
-end)
-bind(Key.THREE,'Three',function()
- if state.menu and state.menuPage=='firstPerson' then if camera.firstPerson:option(3) then save() end return end
- if separationMenu() then separationOption(3);return end
- local pc=p1()
- if homeMenu() and state.playAsSix then
-  -- Jugando como Six, la opción 3 personaliza a Dark Six en vez de los sombreros de Mono.
-  state.menuPage='sixStyle'
-  driver:stop()
- elseif homeMenu() and pc then
-  if hatsMenu:open(pc,hats:selected()) then
-   state.menuPage='hatsGame'
-  else
-   state.menuPage='hats'
-   hats:open(function(key) return menuDown(pc,key) end)
-  end
-  driver:stop()
- elseif cameraMenu() then selectCamera(3)
- elseif extrasMenu() then state.jumpAssist=not state.jumpAssist;save()
- elseif state.menu and state.menuPage=='teleport'and not tpControls.capture then state.tp.effects=not state.tp.effects;save()
- else assignGamepad(3) end
-end)
-bind(Key.SEVEN,'Seven',function()
- if cameraMenu() then
-  state.menuPage='firstPerson';driver:stop()
-  return
- end
- if extrasMenu() then state.quickSpawn=not state.quickSpawn;save();return end
- if homeMenu() then
-  state.menuPage='gamepad'
-  driver:stop()
- end
-end)
-bind(Key.EIGHT,'Eight',function()
- if homeMenu() then
-  state.menuPage='separation'
-  driver:stop()
- end
-end)
-bind(Key.NINE,'Nine',function()
- local pc=p1()
- if homeMenu() and pc and gameMenu and gameMenu:openFromMultiplayer(pc) then
-  -- El menú Multijugador se cierra mientras está abierta la pantalla de logros
-  -- y se vuelve a abrir al salir de ella.
-  driver:stop()
- end
-end)
-bind(Key.FOUR,'Four',function()
- if separationMenu() then separationOption(4);return end
- if homeMenu() then state.menuPage='extras';driver:stop()
- elseif cameraMenu() then selectCamera(4)
- elseif extrasMenu() then state.menuPage='compat';driver:stop()
- end
-end)
-bind(Key.FIVE,'Five',function()
- if cameraMenu() then
-  if not state.cameraOriginal then state.fillScreen=not state.fillScreen;save() end
-  return
- end
- local pc=p1()
- if extrasMenu() then
-  if canSelectSix(pc) then
-   state.playAsSix=not state.playAsSix
-   state.appearance.six=state.playAsSix and '1' or '0'
-   state.sixAppearanceFailed=false
-   save()
-  end
-  return
- end
- if homeMenu() and pc then
-  -- «Controles del jugador 2»: botones del mando si P2 tiene uno asignado; si no, teclas.
-  state.menuPage='controls';state.controlsPad=nil
-  driver:stop()
- end
-end)
-bind(Key.SIX,'Six',function()
- if cameraMenu() then
-  state.cameraOriginal=not state.cameraOriginal
-  applyCamera()
-  return
- end
- if extrasMenu() then
-  state.language=state.language=='en' and 'es' or 'en'
-  save()
-  return
- end
- local pc=p1()
- if homeMenu()and pc then
-  tpNative.primary=nil
-  if tpControls:reconcile()then save()end
-  state.menuPage='teleport';tpControls:open(function(name)return menuDown(pc,name)end)
-  driver:stop()
- end
-end)
-local navHeld,lastMenuPage,homeCursor={},nil,1
-local uiSound,soundState=UISound.new(live,log),{}
--- El mando también recorre las listas (sombreros, teclas, teletransporte).
-local padAlias={Up={'Gamepad_DPad_Up','Gamepad_LeftStick_Up'},Down={'Gamepad_DPad_Down','Gamepad_LeftStick_Down'},
- Enter={'Gamepad_FaceButton_Bottom'}}
-local function menuKey(pc,name,capturing)
- if menuDown(pc,name) then return true end
- if capturing then return false end
- for _,alias in ipairs(padAlias[name] or {})do if menuDown(pc,alias) then return true end end
- return false
-end
-local function menuClick(action,config,pc)
- if action=='confirm' then
-  -- Botón «Confirmar» de las indicaciones: la fila elegida de la página.
-  if Menu.cursorPages[state.menuPage] then
-   local row=Menu.rows(state)[state.menuCursor or 1]
-   if row and not row.disabled then action=row.action else return end
-  elseif config and not config.capture then
-   if config:beginCapture(config.selected)=='saved' then save() end
-   return
-  elseif state.menuPage=='hats' then
-   if hats:choose(driver.pc,driver.pawn,pc) then save() end
-   return
-  else return end
- end
- if action=='close' or (action=='back' and state.menuPage=='home') then toggleMenu()
- elseif action=='back'then
-  controls.capture,tpControls.capture,padControls.capture=nil,nil,nil
-  state.menuPage=Menu.parentPage(state.menuPage)
- elseif type(action)=='number'then
-  if config and not config.capture then
-   if config:beginCapture(action)=='saved' then save() end
-  elseif state.menuPage=='hats' then
-   hats.cursor=action
-   if hats:choose(driver.pc,driver.pawn,pc) then save() end
-  end
- elseif action=='hatUp' or action=='hatDown'then
-  local direction=action=='hatUp' and -1 or 1
-  hats.cursor=(hats.cursor-1+direction)%#hats.options+1
-  hats.revision=hats.revision+1
- elseif keys[action] then keys[action]() end
-end
--- Lo que comparten el menú dibujado y el nativo. Sin local nuevo: main.lua está en el límite.
--- Teclas o botones que se asignan en la página abierta.
-state.bindingPage=function()
- if state.menuPage=='controls' then return state.controlsPad and padControls or controls end
- return state.menuPage=='teleport' and tpControls or nil
-end
--- «Controles del jugador 2»: botones si P2 tiene mando y teclas si no. Se revisa al entrar y
--- si el mando se conecta o desconecta con la página abierta.
-state.syncControls=function(pc)
- local slot=state.menu and state.menuPage=='controls' and gamepad:p2Slot() or nil
- state.controlsSlot=slot
- if not (state.menu and state.menuPage=='controls') or state.controlsPad==(slot~=nil) then return end
- state.controlsPad=slot~=nil
- controls.capture,padControls.capture=nil,nil
- local function key(name)return menuKey(pc,name)end
- if state.controlsPad then padControls:open(key,gamepad:raw(slot)) else controls:open(key) end
-end
--- Izquierda / derecha en una fila que se ajusta poco a poco, sin dar la vuelta.
-state.adjustRow=function(turn)
- if state.menuPage=='separation' then separation:adjustTolerance(turn,false);clearSeparation();save()
- elseif state.menuPage=='firstPerson' then camera.firstPerson:adjustFov(turn,false);save() end
-end
--- El menú Multijugador con los botones del propio juego (native_page): las mismas filas y
--- acciones que el dibujado.
-if gameMenu then
- state.native=require('native_page').new({kit=gameMenu,state=state,live=live,log=log,version=Menu.version,
-  rows=Menu.rows,title=Menu.title,extra=Menu.extra,help=Menu.help,parent=Menu.parentPage,
-  down=function(pc,name)return menuDown(pc,name) or gamepad:menuDown(name)end,
-  pad=function(name)return state.menuPage=='controls' and state.controlsPad==true and gamepad:p2MenuDown(name)end,
-  choose=function(action,pc)menuClick(action,state.bindingPage(),pc);state.syncControls(pc)end,adjust=state.adjustRow,
-  capturing=function()return (controls.capture or tpControls.capture or padControls.capture)~=nil end,
-  focused=function()return native:foreground()end})
-end
-local trial={peakZ=-math.huge,peakP1Z=-math.huge,frames=0,jumpFrames=0,grabFrames=0}
-local function inputState()
- local c=p1(); if not c then log('P1 controller absent'); return end
- local function name(o) return live(o) and o:GetFullName() or 'none' end
- log('P1 controller='..name(c)..' tick='..tostring(c:IsActorTickEnabled())..' ignored='..tostring(c:IsMoveInputIgnored()))
- log('P1 engine='..name(c.Pawn)..' native='..name(c.mPlayerPawn))
- local playable=live(c.Pawn) and c.Pawn:GetFullName():find('BP_PlayerPawn_C',1,true)
- if playable then log('P1 pawn owner='..name(c.Pawn.Controller)..' alive='..tostring(c.Pawn:IsAlive())) end
- local animator=c.mBodyAnimator
- log('P1 animator='..name(animator))
- if live(animator) then log('P1 animator pawn='..name(animator.mPawnSelf)) end
- log('P1 input component='..name(c.InputComponent)..' player input='..name(c.PlayerInput))
- if playable then
-  log('P1 pawn input='..name(c.Pawn.InputComponent)..' isPlayer='..tostring(c.Pawn:IsPlayer()))
- end
-end
-local function inspect()
- cinematicTrace:mark()
- hunterTrace:mark()
- events:mark()
- subjects:mark()
- storyItems:mark()
- bullyHead:mark()
- weapons:mark()
- inputState()
- local pc=p1(); log(Menu.version..' | '..state.status..' | spawn='..spawn.phase)
- -- Para los informes de "no me puedo mover": estado del control de cada jugador.
- local okControl,errControl=pcall(function()
-  if live(pc) then
-   log(string.format('Control P1: tick=%s entrada ignorada=%s ayuda de la mano=%s impulso=%s',
-    tostring(pc:IsActorTickEnabled()),tostring(pc:IsMoveInputIgnored()),
-    tostring(ledgeRescue.control.active~=nil),tostring(hoist.active~=nil)))
-  end
-  if state.playAsSix then
-   log('Control de Six: P2 '..(sixControl.ai and 'la controla' or ('sin control ('..tostring(sixControl.reason or 'sin Six en escena')..')')))
-   local ai=sixControl.ai
-   if ai then
-    sixControl.lookTraced=nil
-    sixControl:traceLook({Six=ai.actor,controlador=ai.actor.Controller,animador=ai.animator,cerebro=ai.brain})
-    local components=function(actor)
-     local list={}
-     if not live(actor) then return list end
-     local ok,found=pcall(function()return actor:K2_GetComponentsByClass(StaticFindObject('/Script/Engine.ActorComponent'))end)
-     if not ok or not found then return list end
-     if type(found)=='table' then
-      for _,part in ipairs(found)do
-       if type(part)~='nil' and type(part.get)=='function' then part=part:get() end
-       if live(part)then list[#list+1]=part end
-      end
-     else
-      found:ForEach(function(_,element)local part=element:get();if live(part)then list[#list+1]=part end end)
-     end
-     return list
-    end
-    pcall(sixControl.traceSneak,sixControl,{{label='Six',list=components(ai.actor)},
-     {label='su controlador',list=components(ai.actor.Controller)}})
-    log('Jugar como Six: P2 pulsa agacharse='..tostring((p2Input(p1()) or {}).sneak==true))
-   end
-  else
-   log('Control P2: adaptador nativo '..(native:ready() and 'listo' or 'sin enlazar'))
-  end
-  -- Escondite en el barro del Bosque: variables del volumen de barro profundo
-  -- y del script del pantano, para saber qué decide si el Cazador te ve.
-  for _,class in ipairs({'BP_DeepMudVolume_C','LVL_1_550_Swamp_C'}) do
-   pcall(function()
-    for _,object in ipairs(FindAllOf(class) or {}) do
-     if live(object) and object:GetFullName():find('/Wilderness/',1,true) and not object:GetFullName():find('Default__',1,true) then sixControl:traceObject('Escondite '..class,object) end
-    end
-   end)
-  end
-  -- Escondite en el agua del Bosque: el estado de visibilidad de cada jugador.
-  local visibilityClass=StaticFindObject('/Script/Helios.VisibilityComponent')
-  for _,entry in ipairs({{'P1',pc.Pawn},{'P2',sixControl.ai and sixControl.ai.actor or driver.pawn}}) do
-   pcall(function()
-    local found=entry[2]:K2_GetComponentsByClass(visibilityClass)
-    local list={}
-    if type(found)=='table' then
-     for _,part in ipairs(found)do if type(part.get)=='function' then part=part:get() end;list[#list+1]=part end
-    else found:ForEach(function(_,element)list[#list+1]=element:get()end) end
-    for _,part in ipairs(list)do sixControl:traceObject(entry[1]..' visibilidad',part) end
-    if #list==0 then log('Escondite: '..entry[1]..' no tiene VisibilityComponent') end
-   end)
-  end
- end)
- if not okControl then log('Diagnostico de control: '..tostring(errControl)) end
- if camera.active then
-  local name=live(camera.actor) and camera.actor:GetFullName() or 'sin seguimiento compartido'
-  log(string.format('Camara cooperativa: %.1f%% | %s',camera.amount*100,name))
- end
- log('Mandos: modo='..gamepad.owner..' | canal P1='..tostring(gamepad.primarySlot)
-  ..' | canal P2='..tostring(gamepad.secondSlot)..' | desvio de Unreal='..tostring(gamepad.routed))
- log('Sombrero P2: preferencia '..hats:selected()..' | aplicado '..tostring(hats.applied))
- if state.playAsSix and live(driver.pawn) then
-  local ok,err=pcall(function()
-   local pawn=driver.pawn
-   local mesh=pawn.Mesh
-   local anim=mesh:GetAnimInstance()
-   local climb=anim.mCurrentClimbData
-   local grab=anim.mCurrentlyActiveGrabInterface
-   local input=p2Input(pc)
-   log(string.format('Six P2 escalada: agarre=%s trepando=%s ritmo=%.3f eje=%.2f altura=%.2f interfaz=%s',
-    tostring(input.grab),tostring(climb.mIsTraversingClimbable),climb.mAnimPlayRate,input.y,pawn:K2_GetActorLocation().Z,
-    live(grab) and grab:GetClass():GetFullName() or 'ninguna'))
-  end)
-  if not ok then log('Diagnostico de escalada de Six: '..tostring(err)) end
- end
- local ok,err=pcall(function()
-  for index,pawn in pairs({[1]=pc and pc.Pawn,[2]=driver.pawn}) do
-   if live(pawn) and live(pawn.MaskComponent) then
-    local component=pawn.MaskComponent.CurrentMask:Get()
-    local actor=live(component) and component.ChildActor or nil
-    if index==2 and live(hats.actor) then actor=hats.actor end
-    log('Sombrero P'..index..' visible: '..(live(actor) and actor:GetClass():GetFullName() or 'ninguno'))
-   end
-  end
- end)
- if not ok then log('Diagnostico de sombreros: '..tostring(err)) end
- for index,pawn in pairs({[1]=pc and pc.Pawn,[2]=driver.pawn})do
-  if live(pawn) and pawn:GetFullName():find('BP_PlayerPawn_C',1,true)then
-   local inventory=pawn:GetInventoryComponent()
-   if live(inventory) then
-    log('Equipo P'..index..': linterna='..tostring(inventory:HasInventoryItem(1))
-     ..' linterna de transmision='..tostring(inventory:HasInventoryItem(2))..' control='..tostring(inventory:HasInventoryItem(3)))
-   end
-  end
- end
- log('TP '..tpControls.bindings.toP1..' P2->P1 | '..tpControls.bindings.toP2..' P1->P2 | '..teleport.notice)
- if pc and live(pc.Pawn) then
-  local at=pc.Pawn:K2_GetActorLocation(); log(string.format('P1 %s XYZ %.2f %.2f %.2f',pc.Pawn:GetFullName(),at.X,at.Y,at.Z))
- end
- if live(driver.pawn) then
-  local at=driver.pawn:K2_GetActorLocation(); log(string.format('P2 %s XYZ %.2f %.2f %.2f',driver.pawn:GetFullName(),at.X,at.Y,at.Z))
-  local a=driver.pawn.Controller.mBodyAnimator
-  if live(a) then local v=a:GetMoveInput(); log(string.format('P2 native input %.3f %.3f %.3f',v.X,v.Y,v.Z)) end
-  log(string.format('P2 trial peakZ=%.2f peakP1Z=%.2f frames=%d jumpFrames=%d grabFrames=%d',trial.peakZ,trial.peakP1Z,trial.frames,trial.jumpFrames,trial.grabFrames))
- end
-end
-bind(Key.F8,'F8',inspect)
+local diagnostics=Diagnostics.new({state=state,live=live,world=world,log=log,p1=p1,p2Input=p2Input,io=io,
+ request=root and root..'../native-request.txt',toggleCoop=toggle,disable=disable,
+ marks={cinematicTrace,hunterTrace,events,subjects,storyItems,bullyHead,weapons},
+ native=native,driver=driver,spawn=spawn,sixControl=sixControl,sixAppearance=sixAppearance,ledgeRescue=ledgeRescue,
+ hoist=hoist,camera=camera,gamepad=gamepad,hats=hats,tpControls=tpControls,teleport=teleport,deepMud=deepMud,ui=ui})
+bind(Key.F8,'F8',function()diagnostics:inspect()end)
 -- Prueba de rendimiento: con diag.events=1, F11 apaga o enciende la regla de
 -- fotogramas de Eventos de P2.
 if state.eventsDiag then
@@ -1580,7 +1156,6 @@ do
   if not ok then log('Zonas de prueba no disponibles: '..tostring(err)) end
  end
 end
-local hideWatchAt,hideWatchLine
 local requestCountdown=0
 LoopInGameThreadWithDelay(16,safe(function()
  -- El aviso de Six se borra aunque este tick no llegue a la cuenta atrás
@@ -1653,121 +1228,7 @@ LoopInGameThreadWithDelay(16,safe(function()
    local pressed=not away and ((state.menu or name=='F6') and menuDown or down)(pc,name)
    if pressed and not held[name] then trigger(name,fn) end; held[name]=pressed
   end
-  local page=state.menuPage
-  -- La página nativa se ocupa de las flechas, Enter, el ratón y los sonidos.
-  local nativePage=state.native and state.native:covers()
-  local choice=ui:menuPointer(pc,state,state.menu and menuDown(pc,'LeftMouseButton'),fg,native.api and native.api.menu_pointer)
-  if state.menu and page~=lastMenuPage then
-   -- Al volver a la primera página se recupera la opción de la que se salió.
-   if lastMenuPage=='home' then homeCursor=state.menuCursor end
-   state.menuCursor=page=='home' and homeCursor or 1
-   lastMenuPage=page
-  elseif not state.menu then lastMenuPage,homeCursor=nil,1 end
-  if state.menu and fg and Menu.cursorPages[page] and not nativePage then
-   -- Arriba / abajo y Enter (o cruceta / palanca y A), como en el menú del juego.
-   local rows=Menu.rows(state)
-   if state.menuHover then
-    for i,row in ipairs(rows)do if row.action==state.menuHover then state.menuCursor=i end end
-   end
-   local function edge(name,pressed)
-    local was=navHeld[name];navHeld[name]=pressed
-    return pressed and not was
-   end
-   local function any(...)for _,key in ipairs({...})do if menuDown(pc,key) then return true end end return false end
-   local cursor=math.max(1,math.min(state.menuCursor or 1,#rows))
-   local step=(edge('down',any('Down','Gamepad_DPad_Down','Gamepad_LeftStick_Down')) and 1 or 0)
-    -(edge('up',any('Up','Gamepad_DPad_Up','Gamepad_LeftStick_Up')) and 1 or 0)
-   if step~=0 then
-    for _=1,#rows do
-     cursor=(cursor-1+step)%#rows+1
-     if not rows[cursor].disabled then break end
-    end
-   end
-   state.menuCursor=cursor
-   -- Izquierda / derecha cambian la tolerancia sin dar la vuelta.
-   local turn=(edge('right',any('Right','Gamepad_DPad_Right','Gamepad_LeftStick_Right')) and 1 or 0)
-    -(edge('left',any('Left','Gamepad_DPad_Left','Gamepad_LeftStick_Left')) and 1 or 0)
-   if turn~=0 and rows[cursor] and rows[cursor].adjust and not rows[cursor].disabled then state.adjustRow(turn) end
-   if edge('confirm',any('Enter','Gamepad_FaceButton_Bottom')) and not choice then
-    local row=rows[cursor]
-    if row and not row.disabled then choice=row.action end
-   end
-  end
-  state.syncControls(pc)
-  local config=state.bindingPage()
-  -- Con la página nativa solo queda aquí la espera de la tecla o el botón nuevo.
-  if state.menu and config and fg and (config.capture or not nativePage) then
-   -- La fila bajo el mouse queda elegida al momento, como en las demás páginas.
-   local hover=state.menuHover
-   if type(hover)=='number' and not config.capture and hover<=(config.rowCount and config:rowCount() or #config.actions)
-    and config.selected~=hover then
-    config.selected=hover;config.revision=config.revision+1
-   end
-   local function keyDown(name)
-    if name=='LeftMouseButton' and (state.menuHover=='back' or state.menuHover=='close'
-     or (nativePage and state.native:overBack())) then return false end
-    return menuKey(pc,name,config.capture~=nil)
-   end
-   local result
-   if config==padControls then result=config:tick(keyDown,gamepad:raw(state.controlsSlot))
-   else result=config:tick(keyDown) end
-   if result=='saved' then save()
-   elseif result=='back' then state.menuPage='home' end
-  end
-  if state.menu and (state.menuPage=='gamepad' or playMenu() or cameraMenu() or extrasMenu() or compatMenu() or sixStyleMenu() or separationMenu() or state.menuPage=='firstPerson') and fg and not nativePage and menuDown(pc,'BackSpace') then
-   state.menuPage=Menu.parentPage(state.menuPage)
-  end
-  if state.menu and state.menuPage=='online' and fg
-   and online:menuTick(function(key)return menuDown(pc,key)end)=='back' then state.menuPage='play' end
-  if state.menu and state.menuPage=='hatsGame' then
-   -- Columna «Personaje» a la derecha de los sombreros.
-   if charPanel:show(pc) then
-    local character=charPanel:tick(function(key)return menuDown(pc,key)end)
-    if character then
-     log('Personaje P2 guardado: '..character)
-     if live(driver.pawn) then syncAppearance(driver.pc,driver.pawn,pc) end
-     save()
-    end
-   end
-   local result=hatsMenu:tick()
-   if result~=nil then
-    if result then
-     hats.preferences.hat=result
-     log('Sombrero P2 guardado: '..result)
-     if live(driver.pawn) then syncAppearance(driver.pc,driver.pawn,pc) end
-     save()
-    end
-    state.menuPage='home'
-   end
-  end
-  if not (state.menu and state.menuPage=='hatsGame') then charPanel:hide() end
-  if state.menu and state.menuPage=='hatsGame' then
-  elseif not state.menu and hatsMenu:active() then
-   -- Menú cerrado con la pantalla abierta: se devuelve a P1 su sombrero.
-   hatsMenu:restore();hatsMenu.session=nil
-  end
-  if state.menu and state.menuPage=='hats' and fg and not nativePage then
-   local result=hats:tick(function(key) return menuKey(pc,key) end)
-   if result=='back' then state.menuPage='home'
-   elseif result=='apply' and hats:choose(driver.pc,driver.pawn,pc) then save() end
-  end
-  -- Sonidos del menú del juego: al pasar el mouse por otra opción o moverse con
-  -- flechas / cruceta, y al confirmar.
-  local sPage=state.menu and state.menuPage or nil
-  local sSel=sPage and table.concat({tostring(state.menuCursor),tostring(hats.cursor),tostring(controls.selected),
-   tostring(tpControls and tpControls.selected),tostring(padControls.selected)},'|')
-  if sPage and sPage==soundState.page and fg and not nativePage then
-   local hover=state.menuHover
-   if (hover and hover~=soundState.hover) or (not hover and not soundState.hover and sSel~=soundState.sel) then
-    uiSound:play('focus',pc)
-   end
-  end
-  soundState={page=sPage,hover=state.menuHover,sel=sSel}
-  if state.menu and state.menuPage==page and choice then
-   if choice~='close' then uiSound:play('click',pc) end
-   menuClick(choice,config,pc)
-  end
-  if state.native then state.native:sync(pc) end
+  menuControl:update(pc,fg)
  end
  teleport:poll(function(key)return pc and down(pc,key)end,tpControls.bindings,state.enabled and not state.menu and fg)
  requestCountdown=requestCountdown-1
@@ -1784,94 +1245,7 @@ LoopInGameThreadWithDelay(16,safe(function()
    if ok and applied and not state.waitingSixLogged then log('Apariencia P2: Six mientras espera suelo libre') end
    state.waitingSixLogged=ok and applied or nil
   end
-  local path=root and (root..'../native-request.txt'); local f=path and io.open(path,'r')
-  if f then
-   local command=f:read('*l'); f:close(); os.remove(path)
-   if command=='menu' then state.menu=not state.menu end
-   if command=='toggle' then toggle() end
-   if command=='disable' then disable() end
-   if command=='inspect' then inspect() end
-   if command=='inputstate' then inputState() end
-   if command=='tp21'then teleport:request('toP1')end
-   if command=='tp12'then teleport:request('toP2')end
-   if command=='checkpoint' and pc and state.enabled then
-    StaticFindObject('/Script/Helios.Default__SpawningSystemsLibrary'):RespawnPlayer(pc)
-   end
-   if command=='dump' then DumpAllObjects(); log('Object metadata dumped') end
-   if command=='capture' and pc then
-    StaticFindObject('/Script/Engine.Default__KismetSystemLibrary'):ExecuteConsoleCommand(pc,'Shot ShowUI',pc)
-   end
-   if command=='enablepawn' then local c=p1(); if c and live(c.Pawn) then c.Pawn:EnableInput(c); log('Pawn input enabled') end end
-   if command=='retryinput' then local c=p1(); if c and live(c.Pawn) then c:ClientRetryClientRestart(c.Pawn); log('Client input retry requested') end end
-   if command=='enablelocomotion' then local c=p1(); if c and live(c.Pawn) then c.Pawn:GetLocomotionComponent():EnableInput(); log('Locomotion input enabled') end end
-   if command=='modes' and live(driver.pawn) then
-    local a=driver.pawn.Controller.mBodyAnimator
-    local setup=a.mAnimSetupComponent
-    local pawn=driver.pawn
-    for _,pair in ipairs({{'mPawnSelf',nil},{'mAnimSetupComponent','mAnimationSetupComponent'},{'mAnimControlComponent','mAnimationControlComponent'},{'mAnimOverrideComponent','mAnimationOverrideComponent'},{'mFlowControl','mFlowControlComponent'}}) do
-     local v=a[pair[1]]
-     log('Animator '..pair[1]..'='..(live(v) and v:GetFullName() or 'none'))
-     if pair[2] then local own=pawn[pair[2]]; log('Own '..pair[2]..'='..(live(own) and own:GetFullName() or 'none')) end
-    end
-    log('Locomotion default='..setup.DefaultLocomotionMode:ToString())
-    for i=1,#setup.LocomotionModes do
-     local mode=setup.LocomotionModes[i]
-     log('Locomotion mode '..mode.LocomotionName:ToString())
-    end
-   end
-   if command=='bindings' then
-    local settings=StaticFindObject('/Script/Engine.Default__InputSettings')
-    for i=1,#settings.ActionMappings do
-     local m=settings.ActionMappings[i]
-     log('BIND '..m.ActionName:ToString()..' '..m.Key.KeyName:ToString())
-    end
-    for i=1,#settings.AxisMappings do
-     local m=settings.AxisMappings[i]
-     log('AXIS '..m.AxisName:ToString()..' '..m.Key.KeyName:ToString()..' '..tostring(m.Scale))
-    end
-    local c=p1()
-    if c then
-     log('P1 tick='..tostring(c:IsActorTickEnabled())..' ignored='..tostring(c:IsMoveInputIgnored()))
-     for _,key in ipairs({'LeftControl','RightControl','LeftShift','RightShift','LeftAlt','RightAlt','LeftWindows','RightWindows'}) do
-      log('Modifier '..key..'='..tostring(c:IsInputKeyDown({KeyName=FName(key)})))
-     end
-     log('P1 input='..(live(c.InputComponent) and c.InputComponent:GetFullName() or 'none'))
-     log('P1 native pawn='..(live(c.mPlayerPawn) and c.mPlayerPawn:GetFullName() or 'none'))
-     if live(c.Pawn) then log('P1 pawn tick='..tostring(c.Pawn:IsActorTickEnabled())) end
-    end
-   end
-   if command=='focus' then
-    local c=p1(); local lib=StaticFindObject('/Script/UMG.Default__WidgetBlueprintLibrary')
-    if c then lib:SetInputMode_GameOnly(c); lib:SetFocusToGameViewport() end
-   end
-   if command=='hideui' then state.menu=false; state.showStatus=false; ui:clear() end
-   if command=='restartinput' then
-    local c=p1()
-    if c and live(c.Pawn) then c:ClientRestart(c.Pawn) end
-   end
-   if command=='repairpawn' then
-    local c=p1()
-    if c and live(c.Pawn) then c.mPlayerPawn=c.Pawn; log('P1 native pawn linked to engine pawn') end
-   end
-   if command=='keytest' then
-    local lib=StaticFindObject('/Script/Helios.Default__ChalkboardBlueprintsLibrary')
-    for _,name in ipairs({'Jump','Grab','Sneak','Sprint'}) do
-     local key=lib:MakeChalkboardSectionKeyFromName(FName('/Input/'..name),{mType={PinCategory=FName('bool')}})
-     log('Resolved '..name..' | '..tostring(key.mSectionKeyPath)..' | '..tostring(key.mKeyData.mSectionPath)..' | '..key.mKeyData.mKey:ToString())
-    end
-   end
-   if command=='actions' then
-    local count=0
-    for _,action in pairs(FindAllOf('FlowControlAction') or {}) do
-     if live(action) then
-      local ok,result=pcall(function() return tostring(action.mCommand.mSectionKeyPath) end)
-      if ok then log('Native action '..action:GetFullName()..' | '..result) end
-      count=count+1; if count>=40 then break end
-     end
-    end
-   end
-   if command=='reload' then log('Reinicia el juego para cargar cambios; recarga en caliente deshabilitada') end
-  end
+  diagnostics:poll(pc)
  end
  local nativeSix=sixControl:actor()
  local storyPair=not ending and state.enabled and spawn.phase=='active'
@@ -1951,30 +1325,8 @@ LoopInGameThreadWithDelay(16,safe(function()
   subjects:holding(held(pc.Pawn),held(driver.pawn))
  end
  subjects:update(now)
- -- Diagnóstico del Cazador en el Bosque: si cada jugador está agachado (altura
- -- de cápsula) y si el juego lo da por escondido. Se anota solo cuando cambia.
- if storyPair and playing and firstPath:find('/Game/Levels/Wilderness/',1,true)
-   and (not hideWatchAt or now<hideWatchAt or now-hideWatchAt>=.5) then
-  hideWatchAt=now
-  local parts={}
-  for _,entry in ipairs({{'P1',pc.Pawn},{nativeSix and 'Six' or 'P2',nativeSix or driver.pawn}}) do
-   local ok,text=pcall(function()
-    local pawn=entry[2]
-    local height=pawn.CapsuleComponent:GetScaledCapsuleHalfHeight()
-    local foliage=pawn.BPC_PlayerFoliageHandler
-    local hidden,grass,alerted='?','?','?'
-    if live(foliage) then
-     hidden,grass,alerted=tostring(foliage.Hidden),tostring(foliage.InGrassLocomotion),tostring(foliage.AlertedAI)
-    end
-    return string.format('%s altura=%d escondido=%s hierba=%s alerta=%s',entry[1],math.floor(height+.5),hidden,grass,alerted)
-   end)
-   parts[#parts+1]=ok and text or (entry[1]..' ?')
-  end
-  pcall(function()
-   for _,part in ipairs(deepMud:state(pc.Pawn,nativeSix or driver.pawn)) do parts[#parts+1]=part end
-  end)
-  local line=table.concat(parts,' | ')
-  if line~=hideWatchLine then hideWatchLine=line;log('Escondite: '..line) end
+ if storyPair and playing then
+  diagnostics:hiding(now,firstPath,pc.Pawn,nativeSix or driver.pawn,nativeSix and 'Six' or 'P2')
  end
  local film=not ending and cinematicNative:snapshot(firstPath)or nil
  local localSceneBlocked=cinematics:update(not nativeSix and film or nil)
@@ -2030,7 +1382,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  if state.menu or menuSession.pc then
   menuSession:update(pc,state.menu,state.menu and not not (playable or spawnNative:playingGame(pc)))
  end
- state.sixLocked=extrasMenu() and not canSelectSix(pc)
+ state.sixLocked=menuControl:sixLocked(pc)
  local view,lost,side=ui:sync(pc,state,controls.bindings,first,second)
  camera:update(now,view,pc)
  if not(separation.enabled and view and fg and playing and not musicBox:protectsSeparation()
@@ -2153,13 +1505,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   return
  end
  sixCatchUp:reset()
- if state.playAsSix and firstPath and firstPath:find('/Game/Levels/PaleCity/PLVL_PaleCIty.',1,true)
-  and sixTaken(driver.pawn) then
-  pcall(traceTaken,now,pc.Pawn,driver.pawn)
- elseif takenTrace then
-  takenTrace=nil
-  log('Hombre Delgado: fin del registro de posiciones ('..(firstPath and firstPath:match('/Game/Levels/([^/]+)/') or '?')..')')
- end
+ diagnostics:thinMan(now,firstPath,pc.Pawn,driver.pawn)
  if hoisting and hoist:blocks(driver.pawn) then
   call:release();driver:stop();return
  end
@@ -2169,11 +1515,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  native.faceDirection=fpYaw and Input.direction(0,0,yaw) or Input.direction(routedInput.aimX or 0,routedInput.aimY or 0,yaw)
  driver:update(routedDirection,routedInput)
  native:cage(now)
- trial.frames=trial.frames+1
- trial.peakZ=math.max(trial.peakZ,driver.pawn:K2_GetActorLocation().Z)
- trial.peakP1Z=math.max(trial.peakP1Z,pc.Pawn:K2_GetActorLocation().Z)
- if input.jump then trial.jumpFrames=trial.jumpFrames+1 end
- if input.grab then trial.grabFrames=trial.grabFrames+1 end
+ diagnostics:track(pc.Pawn,driver.pawn,input)
  status(rescuing and 'Ayuda de la mano: pulsa F1 / F2 o LB para retirarla' or (waitingForBoarding and 'P2: acércate a la balsa')
   or (native.api and 'Cooperativo activado' or 'Jugador 2 activo; algunas acciones no están disponibles'))
 end))

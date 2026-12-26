@@ -454,6 +454,13 @@ do -- Esc y B los atiende el juego, que quita la pantalla entera.
  assert(w.state.menuPage=='home' and w.pops==0 and w.native.phase=='open','if the game ignores Esc, the mod goes back')
  w.tap('Escape');w.step(1)
  assert(not w.state.menu and w.pops==1 and #w.stack==1,'and closes the menu')
+ -- Uno que no admite la página mientras vuelve su menú: se intenta otra vez, con calma.
+ w=game()
+ w.enter('compat')
+ local push,refused=w.manager.PushMenuWidget,0
+ w.manager.PushMenuWidget=function(...) if w.host.fade==2 then return push(...) end;refused=refused+1 end
+ w.tap('Escape');w.step(4)
+ assert(refused==1 and w.state.menuPage=='extras' and w.native.phase=='open' and not w.native.failed and #w.stack==2,'a refused page is tried again')
  -- Y uno que llega tarde: la misma tecla no sube dos niveles.
  w=game()
  w.gameBack=false;w.enter('compat');w.keys.Escape=true;w.step(.25);w.manager:PopMenuWidget();w.step(.5);w.keys.Escape=nil;w.step(.5)
