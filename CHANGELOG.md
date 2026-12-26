@@ -32,6 +32,7 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 - **Ciudad Pálida: la tele del callejón alto ya no se lleva a P1.** Al cruzar P2 la tele de `LVL_4_440_TallAlleyClimb`, la salida (que termina colgado de una cornisa) preguntaba por «el jugador» y el juego respondía P1: P1 aparecía colgado en la salida y caía al vacío, y P2 se quedaba sin animación. Ahora, mientras P2 cruza una tele y P1 no, el juego le responde a P2 (como con los candados). Solo con dos Monos y Eventos de P2 activados.
 - **Ciudad Pálida: P2 puede sacar a Six de la tele.** La escena empieza sola al acercarse a la tele, y se la llevaba P1 aunque fuera P2 quien llegaba: P1 tiraba de la nada, lejos, y no se podía avanzar. Ahora, mientras P2 está a menos de 6 m de la tele de Six y más cerca que P1, y mientras P2 tira de Six, el juego le responde a P2. Dónde está la tele se aprende la primera vez que la escena le llega a P1 estando lejos de P2 (al recargar el punto de control ya funciona). Solo con dos Monos y Eventos de P2 activados.
 - **Salto mantenido.** Si P2 mantenía pulsado saltar con Six, la animación del salto se quedaba atascada hasta volver a pulsar. Ahora el salto se suelta solo a los 0,25 s y no se repite hasta que P2 suelte el botón.
+- **Escuela: la trampilla del callejón ya no deja a Six sin saltar.** La trampilla cooperativa tiene un asa para cada uno. Si Six agarraba la misma que P1, al abrirse el juego solo liberaba a P1, y Six se quedaba sin saltar ni agacharse hasta el siguiente punto de control. Ahora Six suelta el asa que ya tiene P1, con el aviso «Esa asa ya la tiene P1: agarra la otra» (si insiste, se le deja). Y si tras soltar un asa pasa 1,5 segundos de pie sin poder saltar o agacharse, el mod le quita la restricción que quedó puesta. **F8** dice qué le deja hacer el juego a Six.
 
 - **Paredes de la cabaña del Cazador.** Al salir del sótano con Six, las paredes y el techo tapaban la cámara. El volumen del juego que las oculta (`BP_SublevelHidingVolume`) las volvía a mostrar cuando «salía» el Mono invisible de P2, que no tiene colisión, aunque P1 siguiera dentro. Ahora, jugando como Six, si P1 está dentro y las paredes se ven, el mod le pide al volumen que las oculte otra vez.
 
@@ -50,6 +51,14 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 ## Escuela
 
 - **Televisor que se balancea (escalera abandonada).** Con Mono P2, el balanceo solo reaccionaba a P1: el televisor no pregunta por el jugador, lo hace el script del nivel (el empujón del balanceo y los volúmenes de los pies). Mientras P2 cuelga del televisor y P1 no, ese script le responde a P2. Con Jugar como Six sigue pendiente.
+
+## Elevadores
+
+- **Ahora sí esperan a los dos jugadores.** La espera de la 0.9 no llegaba a funcionar: el mod preguntaba al personaje qué suelo pisaba, y eso el juego solo lo responde desde otra pieza; además descartaba los elevadores del juego porque están en un subnivel. Ahora se reconocen por dónde está de pie cada jugador.
+- Si las puertas empiezan a cerrarse o la cabina arranca con un solo jugador dentro, se detiene con el aviso «Esperando al otro jugador en el elevador» y sigue en cuanto sube el otro. Espera 20 segundos con las puertas y 45 con la cabina; después sigue su camino. A los 6 segundos el aviso recuerda que se puede usar el teletransporte.
+- Si la cabina se sigue moviendo, el mod pausa también la escena que la mueve y, si hace falta, su subnivel. Si nada la detiene, la deja ir y lo anota en el registro.
+- **Con Jugar como Six, los del Hospital que no arrancaban.** Si con los dos dentro no se mueve nada durante 15 segundos (4 si la historia tiene una orden pendiente para Six), Six vuelve a la entrada y su IA la mete otra vez, que es lo que parece esperar la historia. P2 la recupera a los 8 segundos. Se hace una sola vez por viaje.
+- Otros suelos que suben o bajan solos ya no se detienen: solo se anotan en el registro.
 
 ## Rendimiento
 

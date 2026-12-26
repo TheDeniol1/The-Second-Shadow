@@ -46,9 +46,9 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 | Pasillos estrechos que rompen la cabeza | — | — | — | — | |
 | Aulas y escaleras con el objeto que se balancea | ⚠️ | ✅ | — | — | Con Six el televisor colgado solo reacciona a P1 (en Pendientes). Observación: solo hay una cuerda para subir al tirar la tele; si se agarran los dos, suben pero se atraviesan. Se deja así |
 | Abusones: empujones y combate con armas | ✅ | — | — | — | El empujón a P2 ya no tumba a P1 |
-| Elevadores | ⚠️ | — | — | — | No esperan al otro jugador: el de la llave del mueble dejó atrás a P2. En Pendientes, urgencia alta |
+| Elevadores | ⚠️ | — | — | — | No esperaban al otro jugador: el de la llave del mueble dejó atrás a P2. Corrección incluida, falta comprobarla |
 | La profesora: aula y persecución | ✅ | — | — | — | Reacciona bien a los dos jugadores |
-| Rescate de Six y salida del capítulo | ✅ | — | — | — | Capítulo terminado con Jugar como Six. La trampilla cooperativa del callejón puede dejar a Six sin saltar ni agacharse si los dos agarran la misma asa (grave, en Pendientes) |
+| Rescate de Six y salida del capítulo | ✅ | — | — | — | Capítulo terminado con Jugar como Six. La trampilla cooperativa del callejón dejaba a Six sin saltar ni agacharse si los dos agarraban la misma asa. Corrección incluida, falta comprobarla |
 
 ## 3. Hospital
 
@@ -56,7 +56,7 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 | --- | --- | --- | --- | --- | --- |
 | Entrada y linterna propia de P2 | ✅ | — | — | — | Con Six: si Six recoge la linterna del suelo no la puede apagar y, tras una escena, ya no se enciende (en Pendientes, urgencia baja) |
 | Maniquíes que se mueven a oscuras (luz de los dos) | ✅ | — | — | — | Con Six: unos maniquíes la ignoran y otros intentan atacarla pero fallan; como en el juego original, Six no muere por ellos. Si Six va sola por delante, la mayoría de eventos no se activan (los dispara Mono), pero no hay bloqueo y puede terminar el recorrido |
-| Rayos X y salas de pacientes | ⚠️ | — | — | — | Los ascensores de los rayos X y el incinerador no arrancan si Six sube primero; se sale dejando que entre P1 y que la IA meta a Six (en Pendientes, urgencia alta, junto a los de la Escuela) |
+| Rayos X y salas de pacientes | ⚠️ | — | — | — | Los ascensores de los rayos X y el incinerador no arrancan si Six sube primero; se sale dejando que entre P1 y que la IA meta a Six. Corrección incluida (Six sale y su IA la vuelve a meter), falta comprobarla |
 | La mano: persecución | ✅ | — | — | — | Donde la historia deja atrás a Six, P2 pasa a ser Dark Six (Mono vestido de Six) y puede pelear contra la mano; con las dos armas, cada jugador usa una |
 | El doctor: techo y persecución | ✅ | — | — | — | Una vez Six quedó 880 por debajo de P1 y la ayuda para trepar no logró subirla (6 intentos en un minuto, todos agotados); se salió con el teletransporte |
 | Escena del doctor y salida del capítulo | ✅ | — | — | — | Capítulo terminado con Jugar como Six (CompleteHospital con coop y Six) |
