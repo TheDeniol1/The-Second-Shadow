@@ -55,7 +55,6 @@ local FinalBridge=require('final_bridge')
 local Finale=require('finale_scene')
 local FinaleNative=require('finale_native')
 local SecretEnding=require('secret_ending')
-local Lift=require('coop_lift')
 local Leash=require('coop_leash')
 local Diagnostics=require('diagnostics')
 local ledgeRescue,primaryRecovery,weapons
@@ -745,93 +744,8 @@ local bullyHead=BullyHead.new({live=live,same=same,world=world,native=native,log
  end})
 weapons=Weapons.new({live=live,same=same,world=world,log=log})
 local bullyRules=BullyRules.new({live=live,same=same,world=world,native=native,log=log})
-local pawnClass,elevatorCache
-local lift=Lift.new({log=log,
- base=function(p)
-  local ok,b=pcall(function()return p:GetMovementBase()end)
-  if ok and live(b)then return b end
- end,
- key=function(c)return c:GetAddress()end,
- at=function(o)
-  if not live(o)then return nil end
-  if o.K2_GetComponentLocation then return o:K2_GetComponentLocation()end
-  return o:K2_GetActorLocation()
- end,
- physics=function(c)
-  local ok,on=pcall(function()return c:IsSimulatingPhysics(FName('None'))end)
-  return ok and on==true
- end,
- pawnFloor=function(c)
-  pawnClass=live(pawnClass)and pawnClass or StaticFindObject('/Script/Engine.Pawn')
-  local owner=c:GetOwner()
-  return not live(owner)or (live(pawnClass)and owner:IsA(pawnClass))
- end,
- name=function(c)
-  local owner=live(c)and c:GetOwner()
-  return live(owner)and owner:GetFullName()or (live(c)and c:GetFullName()or '-')
- end,
- -- The floor's actor and the actors it hangs from stop ticking their timelines.
- freeze=function(c)
-  local list,actor={},c:GetOwner()
-  while live(actor)and #list<4 do
-   list[#list+1]={actor=actor,dilation=actor.CustomTimeDilation}
-   actor.CustomTimeDilation=0
-   actor=actor:GetAttachParentActor()
-  end
-  return #list>0 and list or nil
- end,
- unfreeze=function(list)
-  for _,entry in ipairs(list or {})do
-   if live(entry.actor)then entry.actor.CustomTimeDilation=entry.dilation or 1 end
-  end
- end,
- sequences=function()return cinematicTrace.sequences end,
- -- The game's elevator actors, looked up again every five seconds.
- elevators=function()
-  local now=os.clock()
-  if not elevatorCache or now>=elevatorCache.at then
-   local list,pc={},p1()
-   for _,class in ipairs({'PP_ElevatorSimple_C','PP_Elevator_C'})do
-    local ok,found=pcall(FindAllOf,class)
-    for _,actor in ipairs(ok and found or {})do
-     if pc and world(actor,pc)then list[#list+1]=actor end
-    end
-   end
-   elevatorCache={at=now+5,list=list}
-  end
-  local list={}
-  for _,actor in ipairs(elevatorCache.list)do if live(actor)then list[#list+1]=actor end end
-  return list
- end,
- parts=function(actor)
-  local class=StaticFindObject('/Script/Engine.PrimitiveComponent')
-  local list,found={},actor:K2_GetComponentsByClass(class)
-  if type(found)=='table' then
-   for _,part in ipairs(found)do if live(part)then list[#list+1]=part end end
-  else
-   found:ForEach(function(_,element)
-    local part=element:get()
-    if live(part)then list[#list+1]=part end
-   end)
-  end
-  return list
- end,
- bounds=function(actor)
-  local origin,extent={},{}
-  local ok=pcall(function()actor:GetActorBounds(false,origin,extent,false)end)
-  if not ok then actor:GetActorBounds(false,origin,extent)end
-  if origin.X and extent.X then
-   return {origin={X=origin.X,Y=origin.Y,Z=origin.Z},extent={X=extent.X,Y=extent.Y,Z=extent.Z}}
-  end
- end,
- pause=function(actor)
-  local player=live(actor)and actor.SequencePlayer
-  if live(player)and player:IsPlaying()then player:Pause();return true end
- end,
- resume=function(actor)
-  local player=live(actor)and actor.SequencePlayer
-  if live(player)and player:IsPaused()then player:Play()end
- end})
+local lift=require('coop_lift').new(require('lift_native').new({live=live,same=same,log=log,six=sixControl,
+ sequences=function()return cinematicTrace.sequences end}))
 cinematics=Cinematics.new(cinematicNative:api())
 cinematicNative:install()
 local finaleNative=FinaleNative.new({UE=UE,p1=p1,live=live,same=same,world=world,driver=driver,log=log,
@@ -1248,11 +1162,12 @@ LoopInGameThreadWithDelay(16,safe(function()
   diagnostics:poll(pc)
  end
  local nativeSix=sixControl:actor()
- local storyPair=not ending and state.enabled and spawn.phase=='active'
+ local bothInGame=not ending and state.enabled and spawn.phase=='active'
   and not spawn.pending and not death.pending and playable and native:ready()
   and same(pc.Pawn.Controller,pc) and world(pc.Pawn,driver.pawn)
-  and (not nativeSix or (sixControl.ai and world(pc.Pawn,nativeSix))) and pc.Pawn:IsAlive()
+  and (not nativeSix or world(pc.Pawn,nativeSix)) and pc.Pawn:IsAlive()
   and (nativeSix or driver.pawn):IsAlive()
+ local storyPair=bothInGame and (not nativeSix or sixControl.ai~=nil)
  local eventPair=storyPair and not nativeSix
  local eventsPaused=state.menu or (storyPair and UE.GetGameplayStatics():IsGamePaused(pc))
  local tvBlocked=false
@@ -1312,8 +1227,11 @@ LoopInGameThreadWithDelay(16,safe(function()
  if storyPair and playing then
   deepMud:update(pc.Pawn,nativeSix or driver.pawn,firstPath,now,eventPair and events.enabled)
  else deepMud:reset() end
- local liftOk,liftError=pcall(lift.update,lift,storyPair and playing and not ending and not musicBoxLocked
-  and {now=now,first=pc.Pawn,second=nativeSix or driver.pawn,paused=eventsPaused} or nil)
+ -- También mientras la IA lleva a Six: así se sabe por dónde entra en un elevador.
+ local liftOk,liftError=pcall(lift.update,lift,bothInGame and playing and not musicBoxLocked
+  and not (nativeSix and nativeSix.bHidden)
+  and {now=now,first=pc.Pawn,second=nativeSix or driver.pawn,six=nativeSix~=nil,auto=not storyPair,ordered=sixControl.ordered,
+   paused=state.menu or UE.GetGameplayStatics():IsGamePaused(pc)} or nil)
  if not liftOk and lift.error~=tostring(liftError)then log('Elevador: '..tostring(liftError))end
  lift.error=not liftOk and tostring(liftError)or nil
  subjects:setEnabled(state.subjectTrace and eventPair and playing and state.eventRedirect,now)

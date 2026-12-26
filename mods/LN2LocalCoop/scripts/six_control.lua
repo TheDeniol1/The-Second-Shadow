@@ -307,6 +307,7 @@ function Six:sync(second,proxy,first,paused,scene,ready,intent,now)
  local orders=pair.orders
  local scripted=(c.live(orders) and (c.live(orders.mNextScriptedOrder) or #orders.mQueuedScriptedOrders>0))
   or (c.live(pair.orderPattern) and c.live(pair.orderPattern.mOrderBeingProcessed))
+ self.ordered=scripted and true or false
  local primaryControl=first.Pawn.mAnimationControlComponent
  local primaryAsset=c.live(primaryControl) and primaryControl.mCurrentAnimStateAsset or nil
  local cooperativeScene=c.live(primaryAsset) and primaryControl:IsPlayingOverrideAnimation()
@@ -378,6 +379,11 @@ function Six:guard(reason,scene,intent,now,primary,story,controller)
  end
  local assist=self.assist
  if assist then
+  if assist.why then -- prestada a su IA un momento (elevadores)
+   if now<assist.untl and now>=assist.untl-assist.seconds then return reason or assist.why end
+   self.assist=nil
+   return reason
+  end
   local a,b=location(c,story),location(c,primary)
   local done=not (a and b) or now>=assist.untl or math.abs(b.Z-a.Z)<60
   if done then
@@ -405,6 +411,14 @@ function Six:guard(reason,scene,intent,now,primary,story,controller)
   return nil
  end
  return reason
+end
+
+-- La IA de Six la lleva durante unos segundos, por ejemplo para entrar en un elevador.
+function Six:lend(seconds,why,now)
+ if not self.pair then return false end
+ self.override,self.climb=nil,nil
+ self.assist={untl=now+seconds,seconds=seconds,why=why}
+ return true
 end
 
 -- P2 controla a Six y empuja sin avanzar: ¿hay que pedir ayuda a la IA?
@@ -506,6 +520,7 @@ function Six:watchCrouch(input,now)
  local held=input.sneak==true
  if not held and not self.crouchWatch then return end
  if held and self.crouchWatch and now-self.crouchWatch<2 then return end
+ local pressed=held and not self.crouchWatch
  self.crouchWatch=held and now or nil
  local actor=self.ai and self.ai.actor
  local c=self.c
@@ -514,7 +529,7 @@ function Six:watchCrouch(input,now)
   local foliage=actor.BPC_PlayerFoliageHandler
   local hidden,grass='?','?'
   if c.live(foliage) then hidden,grass=tostring(foliage.Hidden),tostring(foliage.InGrassLocomotion) end
-  local allowed=held and ' | '..self.abilities:describe(self.ai) or ''
+  local allowed=pressed and ' | '..self.abilities:describe(self.ai) or ''
   return string.format('agacharse=%s altura=%.1f escondida=%s en hierba=%s',tostring(held),height,hidden,grass)..allowed
  end)
  c.log('Jugar como Six: '..(ok and line or ('no se pudo leer el agacharse: '..tostring(line))))

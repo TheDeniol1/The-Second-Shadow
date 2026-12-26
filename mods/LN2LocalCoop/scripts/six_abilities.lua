@@ -35,9 +35,12 @@ end
 function Abilities:drag(pawn,who)
  local c=self.c
  local known=self.drags[who]
- if known and c.live(known.part) and c.same(known.pawn,pawn) then return known.part end
+ if known and c.same(known.pawn,pawn) then
+  if not known.part then return end
+  if c.live(known.part) then return known.part end
+ end
  local part=self:part(pawn,dragClass)
- self.drags[who]=part and {pawn=pawn,part=part} or nil
+ self.drags[who]={pawn=pawn,part=part}
  return part
 end
 

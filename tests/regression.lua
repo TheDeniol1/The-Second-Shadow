@@ -1305,6 +1305,7 @@ dofile('tests/native_page.lua')
 dofile('tests/diagnostics.lua')
 dofile('tests/secret_ending.lua')
 dofile('tests/coop_lift.lua')
+dofile('tests/lift_native.lua')
 local marker=require('camera_marker')
 local frame={left=100,top=0,right=1266,bottom=768}
 assert(not marker.place(frame,683,384,nil,nil,1),'visible player has no arrow')
