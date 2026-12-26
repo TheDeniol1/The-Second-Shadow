@@ -50,6 +50,7 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 ## Escuela
 
+- **Cabeza de abusón para los dos.** Si P1 se pone la cabeza y P2 no coge su copia en 3 segundos, P2 la recibe puesta, igual que al volver a un punto de control. Solo ocurre una vez: si a P2 se le rompe, no se le da otra.
 - **Televisor que se balancea (escalera abandonada).** Con Mono P2, el balanceo solo reaccionaba a P1: el televisor no pregunta por el jugador, lo hace el script del nivel (el empujón del balanceo y los volúmenes de los pies). Mientras P2 cuelga del televisor y P1 no, ese script le responde a P2. Con Jugar como Six sigue pendiente.
 
 ## Elevadores

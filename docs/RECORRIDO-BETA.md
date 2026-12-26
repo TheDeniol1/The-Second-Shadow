@@ -42,7 +42,7 @@ Los tramos son orientativos. Si un tramo es demasiado largo, pártelo en filas; 
 | Tramo | Six | Dos Monos | Cámara | Controles | Notas |
 | --- | --- | --- | --- | --- | --- |
 | Llegada y primeros pasillos | ✅ | — | — | — | |
-| Cabeza de abusón para cada jugador | ⚠️ | — | — | — | Al recogerla no se duplica para P2; tras volver a un punto de control P2 sí la tiene. En Pendientes, urgencia media |
+| Cabeza de abusón para cada jugador | ⚠️ | — | — | — | Al recogerla no se duplicaba para P2; tras volver a un punto de control P2 sí la tenía. Corrección incluida (P2 la recibe a los 3 s), falta comprobarla |
 | Pasillos estrechos que rompen la cabeza | — | — | — | — | |
 | Aulas y escaleras con el objeto que se balancea | ⚠️ | ✅ | — | — | Con Six el televisor colgado solo reacciona a P1 (en Pendientes). Observación: solo hay una cuerda para subir al tirar la tele; si se agarran los dos, suben pero se atraviesan. Se deja así |
 | Abusones: empujones y combate con armas | ✅ | — | — | — | El empujón a P2 ya no tumba a P1 |

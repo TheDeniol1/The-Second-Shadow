@@ -34,7 +34,7 @@ Aquí apunto los fallos que conozco y todavía no he resuelto, para que sepas qu
 | Jugar como Six | Six no se agacha salvo cuando Mono le da la mano (y entonces la ve el Cazador). | Reportado de nuevo en la 0.9; la Beta 1 registra el motivo, en investigación |
 | Jugar como Six | Algunas escaleras y superficies para trepar no funcionan con Six. | Ayuda automática incluida (la IA de Six la lleva hasta P1); falta comprobarla y hacer la lista por capítulo. En el Hospital (zona del doctor) la ayuda se agotó 6 veces seguidas sin subir a Six; se salió con el teletransporte |
 | Jugar como Six | Six se queda mirando hacia abajo a un lado cuando P2 la controla. | Corrección incluida, falta comprobarla en partida |
-| Escuela | La cabeza de abusón no se duplica para P2 al recogerla: solo P1 la lleva. Si mueres y vuelves a un punto de control donde ya la tenías, P2 sí aparece con la suya puesta. | Urgencia media: revisar antes de publicar |
+| Escuela | La cabeza de abusón no se duplicaba para P2 al recogerla: solo la llevaba P1, salvo al volver a un punto de control. La copia de P2 queda junto a la del nivel y P2 tenía que cogerla aparte. Ahora, si P1 se pone la suya y P2 no coge la copia en 3 s, P2 la recibe puesta. | Corrección incluida, falta comprobarla en partida |
 | Cámara | La cámara se queda atrás cuando un jugador reaparece o Six sale del cuadro. | Reportado, en investigación |
 | Jugar como Six | Al interactuar con objetos de la historia, la animación la hace Mono en lugar de Six, o Mono la repite. | Urgencia media: revisar antes de publicar. Esperando capturas del usuario que lo reportó |
 | Jugar como Six | Al pausar, abrir el menú o cambiar de ventana, a veces Mono se queda quieto y el menú no se abre. | Reportado, en investigación |

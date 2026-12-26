@@ -199,6 +199,48 @@ for t=0,40,1 do
 end
 check(#spawned==3 and logged('no se vuelve a crear'),'bully head: copies the game removes are retried at most three times')
 
+-- P1 puts the level's head on and P2 leaves the copy on the floor: P2 gets it on too.
+second.CharacterMovement={MovementMode=1}
+function world:SpawnActor(...)
+ local copy=oldSpawn(self,...)
+ function copy:WorldReloaded()reloads=reloads+1;assert(routes[self:GetAddress()]==true,'routed before reload');self.parent=second end
+ return copy
+end
+local function pair(t)
+ source.parent=nil;source.bPickedUp=false;source.CurrentMaskState=0
+ head=Head.new(api);spawned={};routes={};reloads=0
+ head:update(first,second,schoolPath,t,true)
+ check(#spawned==1 and not spawned[1].parent,'bully head: the copy waits on the floor')
+ source.parent=first;source.bPickedUp=true;source.CurrentMaskState=1
+ return spawned[1]
+end
+local floor=pair(0)
+for t=1,3.5,.5 do head:update(first,second,schoolPath,t,true) end
+check(#spawned==1 and floor.valid,'bully head: P2 has time to take the copy')
+second.CharacterMovement.MovementMode=3
+for t=4,6,.5 do head:update(first,second,schoolPath,t,true) end
+check(#spawned==1,'bully head: not while P2 is in the air')
+second.CharacterMovement.MovementMode=1
+head:update(first,second,schoolPath,6.5,true)
+check(floor.destroyed and #spawned==2 and reloads==1 and spawned[2].parent==second,'bully head: P2 wears a head of its own')
+-- P2's head breaks: it is not given again.
+spawned[2].parent=nil
+for t=7,30 do head:update(first,second,schoolPath,t,true) end
+check(#spawned==2 and reloads==1,'bully head: a broken head stays broken')
+floor=pair(0)
+floor.parent=second;head:update(first,second,schoolPath,1,true)
+floor.parent=nil
+for t=2,20 do head:update(first,second,schoolPath,t,true) end
+check(#spawned==1 and reloads==0,'bully head: the same when P2 had taken it')
+floor=pair(0)
+for t=1,20 do head:update(first,second,schoolPath,t,false) end
+check(#spawned==1,'bully head: nothing is given while events are off')
+floor=pair(50)
+head:update(first,second,schoolPath,51,true);head:update(first,second,schoolPath,2,true);head:update(first,second,schoolPath,4,true)
+check(#spawned==1,'bully head: the wait starts again with the game clock')
+world.SpawnActor=oldSpawn
+source.parent=nil;source.bPickedUp=nil;source.CurrentMaskState=2
+
 head=Head.new(api);spawned={}
 source.bHidden=true
 head:update(first,second,schoolPath,0,true)
