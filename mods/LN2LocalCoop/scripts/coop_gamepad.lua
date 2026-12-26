@@ -137,6 +137,26 @@ function Pad:raw(slot)
  return sample and sample.raw
 end
 
+-- Botones de los menús, leídos del mando sin pasar por el juego: con una pantalla abierta el
+-- juego se los da a ella y el jugador no siempre los ve pulsados.
+local menuButtons={Gamepad_FaceButton_Bottom=0x1000,Gamepad_FaceButton_Right=0x2000,
+ Gamepad_DPad_Up=0x0001,Gamepad_DPad_Down=0x0002,Gamepad_DPad_Left=0x0004,Gamepad_DPad_Right=0x0008}
+local menuStick={Gamepad_LeftStick_Up={'y',1},Gamepad_LeftStick_Down={'y',-1},
+ Gamepad_LeftStick_Left={'x',-1},Gamepad_LeftStick_Right={'x',1}}
+local function menuHeld(sample,name)
+ if not sample then return false end
+ local axis=menuStick[name]
+ if axis then return sample[axis[1]]*axis[2]>.5 end
+ return menuButtons[name]~=nil and (sample.raw.buttons & menuButtons[name])~=0
+end
+-- El mando que maneja los menús del juego: el primero, si no está desviado a P2.
+function Pad:menuDown(name) return menuHeld(not self.routed and self.devices[0],name) end
+-- El de P2 cuando el juego ya no se lo da a los menús de P1.
+function Pad:p2MenuDown(name)
+ local slot=(self.routed or self.owner==3) and self:p2Slot()
+ return menuHeld(slot and self.devices[slot],name)
+end
+
 function Pad:forRole(role)
  if role==1 then return self.devices[self.primarySlot] end
  local sample=self.devices[self.secondSlot]

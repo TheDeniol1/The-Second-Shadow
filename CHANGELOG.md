@@ -32,6 +32,7 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 - **Ciudad Pálida: la tele del callejón alto ya no se lleva a P1.** Al cruzar P2 la tele de `LVL_4_440_TallAlleyClimb`, la salida (que termina colgado de una cornisa) preguntaba por «el jugador» y el juego respondía P1: P1 aparecía colgado en la salida y caía al vacío, y P2 se quedaba sin animación. Ahora, mientras P2 cruza una tele y P1 no, el juego le responde a P2 (como con los candados). Solo con dos Monos y Eventos de P2 activados.
 - **Ciudad Pálida: P2 puede sacar a Six de la tele.** La escena empieza sola al acercarse a la tele, y se la llevaba P1 aunque fuera P2 quien llegaba: P1 tiraba de la nada, lejos, y no se podía avanzar. Ahora, mientras P2 está a menos de 6 m de la tele de Six y más cerca que P1, y mientras P2 tira de Six, el juego le responde a P2. Dónde está la tele se aprende la primera vez que la escena le llega a P1 estando lejos de P2 (al recargar el punto de control ya funciona). Solo con dos Monos y Eventos de P2 activados.
 - **Salto mantenido.** Si P2 mantenía pulsado saltar con Six, la animación del salto se quedaba atascada hasta volver a pulsar. Ahora el salto se suelta solo a los 0,25 s y no se repite hasta que P2 suelte el botón.
+- **Escuela: la trampilla del callejón ya no deja a Six sin saltar.** La trampilla cooperativa tiene un asa para cada uno. Si Six agarraba la misma que P1, al abrirse el juego solo liberaba a P1, y Six se quedaba sin saltar ni agacharse hasta el siguiente punto de control. Ahora Six suelta el asa que ya tiene P1, con el aviso «Esa asa ya la tiene P1: agarra la otra» (si insiste, se le deja). Y si tras soltar un asa pasa 1,5 segundos de pie sin poder saltar o agacharse, el mod le quita la restricción que quedó puesta. **F8** dice qué le deja hacer el juego a Six.
 
 - **Paredes de la cabaña del Cazador.** Al salir del sótano con Six, las paredes y el techo tapaban la cámara. El volumen del juego que las oculta (`BP_SublevelHidingVolume`) las volvía a mostrar cuando «salía» el Mono invisible de P2, que no tiene colisión, aunque P1 siguiera dentro. Ahora, jugando como Six, si P1 está dentro y las paredes se ven, el mod le pide al volumen que las oculte otra vez.
 
@@ -49,7 +50,16 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 ## Escuela
 
+- **Cabeza de abusón para los dos.** Si P1 se pone la cabeza y P2 no coge su copia en 3 segundos, P2 la recibe puesta, igual que al volver a un punto de control. Solo ocurre una vez: si a P2 se le rompe, no se le da otra.
 - **Televisor que se balancea (escalera abandonada).** Con Mono P2, el balanceo solo reaccionaba a P1: el televisor no pregunta por el jugador, lo hace el script del nivel (el empujón del balanceo y los volúmenes de los pies). Mientras P2 cuelga del televisor y P1 no, ese script le responde a P2. Con Jugar como Six sigue pendiente.
+
+## Elevadores
+
+- **Ahora sí esperan a los dos jugadores.** La espera de la 0.9 no llegaba a funcionar: el mod preguntaba al personaje qué suelo pisaba, y eso el juego solo lo responde desde otra pieza; además descartaba los elevadores del juego porque están en un subnivel. Ahora se reconocen por dónde está de pie cada jugador.
+- Si las puertas empiezan a cerrarse o la cabina arranca con un solo jugador dentro, se detiene con el aviso «Esperando al otro jugador en el elevador» y sigue en cuanto sube el otro. Espera 20 segundos con las puertas y 45 con la cabina; después sigue su camino. A los 6 segundos el aviso recuerda que se puede usar el teletransporte.
+- Si la cabina se sigue moviendo, el mod pausa también la escena que la mueve y, si hace falta, su subnivel. Si nada la detiene, la deja ir y lo anota en el registro.
+- **Con Jugar como Six, los del Hospital que no arrancaban.** Si con los dos dentro no se mueve nada durante 15 segundos (4 si la historia tiene una orden pendiente para Six), Six vuelve a la entrada y su IA la mete otra vez, que es lo que parece esperar la historia. P2 la recupera a los 8 segundos. Se hace una sola vez por viaje.
+- Otros suelos que suben o bajan solos ya no se detienen: solo se anotan en el registro.
 
 ## Rendimiento
 
@@ -62,12 +72,23 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 ## Puntos de control
 
+- **Aparición rápida de P2.** Al volver a un punto de control, P2 aparece junto a P1 en cuanto P1 está en la partida y se levanta a la vez que él, sin tener que pulsar nada (con una tecla suya puede levantarse antes). Antes P2 esperaba suelo libre, que casi siempre llegaba cuando P1 ya se estaba incorporando, y luego había que pulsar una tecla: entre 5,5 y 8 segundos en los registros. Si el suelo todavía no está, P2 espera sujeto al lado de P1 y no se levanta hasta pisarlo.
+- Se apaga en **Multijugador → 4 → 7 · Aparición rápida de P2** (`spawn.quick` en `preferences.ini`). Al llegar a otra zona, en una partida nueva y con Jugar como Six la espera es la de antes.
+- Cuando P2 no encuentra sitio, el registro dice qué ve en cada lado de P1 (línea «Aparicion de P2, por que espera»).
 - Si alguien muere mientras P2 lleva un objeto, P2 lo suelta antes de volver al punto de control. Antes el objeto quedaba enganchado al cuerpo retirado de P2: no se podía volver a coger y un jugador quedaba en T-pose.
 - Las copias de objetos que usa P2 se borran en cada muerte y se vuelven a crear, para que ninguna quede enganchada tras el punto de control. El registro dice qué llevaba P2 al morir.
 
 ## Menú
 
+- **Menús nativos.** El menú **Multijugador** entero está hecho con los botones del propio juego y se abre como una pantalla más, con su mismo fundido, encima del menú principal o del de pausa. El foco, las flechas, la cruceta, el mouse y los sonidos son los del juego. **Izquierda** y **Derecha** también cambian el valor de la fila elegida, debajo de la lista se lee para qué sirve, y hay una fila **Atrás** para volver con el mouse. Al volver de una página, el foco queda en la opción de la que saliste.
+- **Esc** y **B** dentro de una página suben un nivel en un parpadeo. Antes el menú entero se fundía hasta el del juego y volvía a abrirse, porque el juego atiende esas teclas por su cuenta y quita la pantalla.
+- Los sombreros y los logros se abren encima del menú y al cerrarlos se vuelve a la misma fila, sin cerrar y abrir Multijugador.
+- Si la pantalla no se muestra o sus botones no reciben el foco, vuelve sola la versión dibujada por el mod y el registro dice por qué (líneas «Página nativa»). También se puede apagar en **Multijugador → 4 → 4 → 2 · Menús nativos** (`menu.native` en `preferences.ini`).
 - El botón Multijugador aparece en el menú de pausa y en el principal en cuanto el juego termina de poner sus botones, en lugar de esperar siempre 1,5 segundos.
+
+## Por dentro
+
+- `main.lua` baja de 2180 a unas 1500 líneas. El menú Multijugador pasa a `menu_control.lua` y los registros, el informe de **F8** y las órdenes de prueba a `diagnostics.lua`. Hacen lo mismo que antes.
 
 ## Pruebas
 

@@ -215,18 +215,32 @@ do
  guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=true},t+31.2)
  assert(a2.held.Jump,'releasing and pressing jumps again')
  guard:update({X=0,Y=0,Z=0},{x=0,y=0,jump=false},t+31.3)
+ -- Prestada a su IA unos segundos (elevadores): P2 la recupera después, y una escena lo corta.
+ assert(guard:lend(8,'vuelve a entrar en el elevador',t+32))
+ guard:sync(second2,proxy2,first2,false,false,true,true,t+32.1)
+ assert(not guard.ai and brain2.tick and guard.reason=='vuelve a entrar en el elevador','her AI leads Six for a while')
+ orders2.mQueuedScriptedOrders={{}}
+ guard:sync(second2,proxy2,first2,false,false,true,true,t+36)
+ assert(not guard.ai and guard.ordered and guard.reason=='orden de la historia','a story order keeps its own name')
+ orders2.mQueuedScriptedOrders={}
+ guard:sync(second2,proxy2,first2,false,false,true,true,t+40.1)
+ assert(guard.ai and not guard.assist and not guard.ordered,'and P2 gets her back')
+ guard:lend(8,'vuelve a entrar en el elevador',t+40.2)
+ guard:sync(second2,proxy2,first2,false,true,true,true,t+40.3)
+ guard:sync(second2,proxy2,first2,false,false,true,true,t+40.4)
+ assert(guard.ai,'a scene ends the loan')
  -- Caída al vacío: Six vuelve junto a P1.
  first2.Pawn.position={X=100,Y=0,Z=10}
  story2.position={X=100,Y=0,Z=10}
  story2.CharacterMovement.MovementMode=3
- assert(not guard:fell(t+40),'a fall starts')
+ assert(not guard:fell(t+40.5),'a fall starts')
  story2.position={X=100,Y=0,Z=10-Six.dropDepth-10}
- assert(not guard:fell(t+40.2),'a deep fall starts the count')
+ assert(not guard:fell(t+40.7),'a deep fall starts the count')
  story2.CharacterMovement.MovementMode=1
- assert(not guard:fell(t+40.2+Six.fallTime-.1),'landing does not forget the fall')
- assert(guard:fell(t+40.2+Six.fallTime+.1),'landing far below after a deep fall brings Six back')
- guard:landed(false,t+40.2+Six.fallTime+.1)
- assert(not guard:fell(t+40.2+Six.fallTime+.2),'a refused move waits before retrying')
+ assert(not guard:fell(t+40.7+Six.fallTime-.1),'landing does not forget the fall')
+ assert(guard:fell(t+40.7+Six.fallTime+.1),'landing far below after a deep fall brings Six back')
+ guard:landed(false,t+40.7+Six.fallTime+.1)
+ assert(not guard:fell(t+40.7+Six.fallTime+.2),'a refused move waits before retrying')
  guard:landed(true,t+43)
  story2.position={X=100,Y=0,Z=10}
  guard:fell(t+44)

@@ -19,7 +19,18 @@ local parents={online='play',compat='extras',firstPerson='camera'}
 function M.parentPage(page) return parents[page] or 'home' end
 local separationModes={[0]='Desactivado','Reiniciar al checkpoint','Reagrupar'}
 
+-- Filas de una asignación de teclas o botones. Su acción es el número de la fila.
+local function bindingRows(controls,pretty)
+ local rows={}
+ for i,action in ipairs(controls.actions)do
+  rows[i]={action=i,label=action.label,note=controls.hint,
+   value=controls.capture==action.id and '...' or pretty(controls.bindings[action.id])}
+ end
+ return rows
+end
+
 -- Filas de una página, como las del menú del juego: texto centrado o etiqueta y valor.
+-- opens: la fila lleva a otra página o invita al jugador 2; izquierda y derecha no la activan.
 function M.rows(state)
  local tr=function(m,...) return Locale.text(state.language,m,...) end
  local yes=function(v) return tr(v and 'Sí' or 'No') end
@@ -27,7 +38,7 @@ function M.rows(state)
  if page=='play' then
   local online=state.online
   local rows={
-   {action='One',label='Local',value=tr(state.enabled and 'Activo' or 'Inactivo'),
+   {action='One',label='Local',value=tr(state.enabled and 'Activo' or 'Inactivo'),opens=true,
     note=state.enabled and 'Cooperativo activo. Confirma para retirar al jugador 2.' or 'Confirma para invitar al jugador 2.'},
   }
   -- El modo en línea no entra en la 1.0: sin su adaptador, la opción no se muestra.
@@ -51,7 +62,7 @@ function M.rows(state)
    note='La cámara del juego tal cual. Desactiva las demás opciones de cámara.'}
   local divided=not original and (state.cameraMode==3 or state.cameraMode==4)
   local fp=state.fp
-  rows[7]={action='Seven',label='Primera persona P2 (experimental)',value=yes(fp and fp.enabled),
+  rows[7]={action='Seven',label='Primera persona P2 (experimental)',value=yes(fp and fp.enabled),opens=true,
    note=divided and 'Prototipo: P2 ve desde los ojos de su Mono. Palanca derecha para mirar.' or 'Solo con pantalla dividida.'}
   return rows
  elseif page=='firstPerson' then
@@ -79,6 +90,9 @@ function M.rows(state)
    {action='Four',label='Compatibilidad',note='Ajustes para cuando una parte del juego falla en cooperativo.'},
    {action='Five',label='Jugar como Six',value=yes(state.playAsSix),disabled=state.sixLocked,note=sixNote},
    {action='Six',label='Idioma',value=state.language=='en' and 'English' or 'Español'},
+   {action='Seven',label='Aparición rápida de P2',value=yes(state.quickSpawn),
+    note=state.quickSpawn and 'Al volver al punto de control, P2 aparece y se levanta a la vez que P1.'
+     or 'P2 espera suelo libre junto a P1 y se levanta cuando pulsa una de sus teclas.'},
   }
  elseif page=='sixStyle' then
   -- Personalizar a Dark Six: P2 vestida de Six cuando la Six de la historia no está.
@@ -99,6 +113,9 @@ function M.rows(state)
    {action='One',label='Eventos de P2',value=yes(state.eventRedirect),
     note=state.eventRedirect and 'P2 puede usar llaves, palancas y pasillos. Desactívalo solo si un evento se atasca.'
      or 'Llaves, palancas y pasillos solo responden al jugador 1, como en el juego original.'},
+   {action='Two',label='Menús nativos',value=yes(state.nativeMenu),
+    note=state.nativeMenu and 'El menú Multijugador usa los botones del propio juego. Desactívalo si algo no responde.'
+     or 'El menú Multijugador lo dibuja el mod, como en versiones anteriores.'},
   }
  elseif page=='separation' then
   local sep=state.separation or {mode=0,tolerance=10}
@@ -133,18 +150,35 @@ function M.rows(state)
    {action='Two',label='Jugador 2',chosen=pad.owner==2,note=hint},
    {action='Three',label='Dos mandos',chosen=pad.owner==3,note=hint},
   }
+ elseif page=='hats' then
+  local hats,rows=state.hats,{}
+  for i,option in ipairs(hats.options)do
+   rows[i]={action=i,label=option.label,chosen=option.id==hats:selected(),note=hats.hint}
+  end
+  return rows
+ elseif page=='teleport' then
+  local tp=state.tp
+  local rows=bindingRows(tp.controls,function(key)return tr(Bindings.pretty(key))end)
+  rows[#rows+1]={action='Three',label='Efectos de interferencia',value=yes(tp.effects),note=tp.controls.hint}
+  return rows
+ elseif page=='controls' then
+  local pad=state.controlsPad and state.padControls
+  if not pad then return bindingRows(state.controls,function(key)return tr(Bindings.pretty(key))end) end
+  local rows=bindingRows(pad,function(button)return tr(PadBindings.pretty(button))end)
+  rows[#rows+1]={action=pad:rowCount(),label='Restablecer botones',note=pad.hint}
+  return rows
  end
  local padOwner=state.gamepad and state.gamepad.owner or 1
  local p2Pad=state.gamepad and state.gamepad.p2Slot and state.gamepad:p2Slot()
  return {
   {action='One',label='Modalidad de juego',note=state.status},
-  {action='Two',label='Cámara',value=tr(state.cameraOriginal and 'Encuadre original' or cameraModes[state.cameraMode or 1]),note=state.status},
+  {action='Two',label='Cámara',opens=true,value=tr(state.cameraOriginal and 'Encuadre original' or cameraModes[state.cameraMode or 1]),note=state.status},
   {action='Three',label=state.playAsSix and 'Personalizar a Dark Six' or 'Sombrero del jugador 2',note=state.status},
   {action='Four',label='Extras',note=state.status},
-  {action='Five',label='Controles del jugador 2',value=tr(p2Pad and 'Mando' or 'Teclado'),note=state.status},
+  {action='Five',label='Controles del jugador 2',opens=true,value=tr(p2Pad and 'Mando' or 'Teclado'),note=state.status},
   {action='Six',label='Opciones de teletransporte',note=state.status},
-  {action='Seven',label='Mandos',value=padOwner==3 and tr('Dos mandos') or tr('Jugador %d',padOwner),note=state.status},
-  {action='Eight',label='Distancia entre jugadores',value=tr(separationModes[state.separation and state.separation.mode or 0]),
+  {action='Seven',label='Mandos',opens=true,value=padOwner==3 and tr('Dos mandos') or tr('Jugador %d',padOwner),note=state.status},
+  {action='Eight',label='Distancia entre jugadores',opens=true,value=tr(separationModes[state.separation and state.separation.mode or 0]),
    note='Qué pasa cuando un jugador se queda fuera de cámara.'},
   {action='Nine',label='Logros',note='Logros de Steam y logros propios de The Second Shadow.'},
  }
@@ -152,6 +186,50 @@ end
 
 local titles={home='Multijugador',play='Modalidad de juego',camera='Modos de cámara',extras='Extras',
  hats='Sombrero del jugador 2',gamepad='Asignar mando',separation='Distancia entre jugadores',teleport='Teletransporte',controls='Controles del jugador 2',online='En línea',compat='Compatibilidad',sixStyle='Personalizar a Dark Six',firstPerson='Primera persona P2'}
+
+function M.title(page) return titles[page] or 'Multijugador' end
+
+-- Avisos fijos de una página, ya traducidos: van debajo de la nota de la fila elegida.
+function M.extra(state)
+ local page=state.menuPage or 'home'
+ if page=='camera' and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) then
+  return {Locale.notice(state.language,'La distancia entre jugadores no se vigila en pantalla dividida.')}
+ elseif page=='teleport' then
+  local message=state.tp.notice
+  return {Locale.notice(state.language,message and message~='' and message or 'Para reunirse, ambos deben estar libres y en suelo firme.')}
+ elseif page=='controls' and state.controlsPad and state.padControls then
+  return {Locale.text(state.language,'Mando del jugador 2 (canal %d) · palanca izquierda para moverse, derecha para apuntar',(state.controlsSlot or 0)+1)}
+ end
+ return {}
+end
+
+-- Resumen de los controles de P2 en la primera página y en Mandos, ya traducido.
+function M.help(state,keys)
+ local function tr(message,...) return Locale.text(state.language,message,...) end
+ local page=state.menuPage or 'home'
+ if page=='home' then
+  keys=keys or state.controls.bindings
+  local function key(id) return tr(Bindings.pretty(keys[id])) end
+  return {
+   tr('%s  mover / escaleras    %s  saltar    %s  agarrar',
+    table.concat({key('up'),key('left'),key('down'),key('right')},' '),key('jump'),key('grab')),
+   tr('%s  agacharse    %s  correr    %s  usar / lanzar    %s  linterna / control',key('sneak'),key('sprint'),key('use'),key('gadget')),
+   tr('%s  gritar / llamar al compañero',key('call'))..'     '..tr('F7  activar o retirar jugador 2'),
+  }
+ elseif page=='gamepad' then
+  -- Botones actuales de P2, con su propia asignación.
+  local b=state.padControls and state.padControls.bindings or PadBindings.defaults
+  local function button(id) return tr(PadBindings.pretty(b[id])) end
+  return {
+   tr('Jugador 2: palanca izquierda para moverse y escalar, derecha para apuntar.'),
+   tr('%s  saltar     %s  agarrar     %s  agacharse',button('jump'),button('grab'),button('sneak')),
+   tr('%s  correr    %s  usar o lanzar    %s  linterna / control remoto',button('sprint'),button('use'),button('gadget')),
+   tr('%s  gritar / llamar     %s  ofrecer la mano',button('call'),button('assist')),
+   tr('Cambia los botones en Controles del jugador 2.'),
+  }
+ end
+ return {}
+end
 
 -- Estilo de los menús de Little Nightmares II: fondo oscurecido, título centrado y
 -- subrayado, opciones centradas (la elegida en blanco, el resto atenuadas) y las
@@ -161,7 +239,6 @@ function M.draw(hud,w,h,state,preset,font)
  local cx=w/2
  local function tr(message,...) return Locale.text(state.language,message,...) end
  local function notice(message) return Locale.notice(state.language,message) end
- local function pretty(key) return tr(Bindings.pretty(key)) end
  local function text(t,x,y,size,color,align)
   hud:DrawText(tr(t),color or white,x,y,font,size*u,false,align)
  end
@@ -169,11 +246,11 @@ function M.draw(hud,w,h,state,preset,font)
  local function target(action,y,height)
   if hud.MenuTarget then hud:MenuTarget(action,cx-330*u,y,660*u,height) end
  end
- -- Pantalla de sombreros o de logros del propio juego encima: aquí no se dibuja nada.
- if state.menuPage=='hatsGame' or state.menuPage=='achievements' then return end
+ -- Pantalla de sombreros, de logros o página nativa encima: aquí no se dibuja nada.
+ if state.menuPage=='hatsGame' or state.menuPage=='achievements' or (state.native and state.native:covers()) then return end
  rect(shade,0,0,w,h)
  local page=state.menuPage or 'home'
- local title=tr(titles[page] or 'Multijugador')
+ local title=tr(M.title(page))
  text(title,cx,62*u,1.5,white,.5)
  rect(line,cx-90*u,122*u,180*u,2*u)
  -- Versión arriba a la derecha, para que cada captura de un fallo diga cuál era.
@@ -235,75 +312,42 @@ function M.draw(hud,w,h,state,preset,font)
    row(i,r,on)
   end
   note(selected and selected.note)
-  if page=='camera' and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) then note('La distancia entre jugadores no se vigila en pantalla dividida.',h-118*u) end
-  if page=='gamepad' then
-   text('Jugador 2: palanca izquierda para moverse y escalar, derecha para apuntar.',cx,top+3.4*rowH,.72,dim,.5)
-   -- Botones actuales de P2, con su propia asignación.
-   local b=state.padControls and state.padControls.bindings or PadBindings.defaults
-   local function bt(id)return tr(PadBindings.pretty(b[id]))end
-   text(tr('%s  saltar     %s  agarrar     %s  agacharse',bt('jump'),bt('grab'),bt('sneak')),cx,top+3.4*rowH+30*u,.66,dim,.5)
-   text(tr('%s  correr    %s  usar o lanzar    %s  linterna / control remoto',bt('sprint'),bt('use'),bt('gadget')),cx,top+3.4*rowH+56*u,.66,dim,.5)
-   text(tr('%s  gritar / llamar     %s  ofrecer la mano',bt('call'),bt('assist')),cx,top+3.4*rowH+82*u,.66,dim,.5)
-   text('Cambia los botones en Controles del jugador 2.',cx,top+3.4*rowH+112*u,.62,dim,.5)
-  end
-  if page=='home' then
-   text(tr('%s  mover / escaleras    %s  saltar    %s  agarrar',
-    table.concat({pretty(preset.up),pretty(preset.left),pretty(preset.down),pretty(preset.right)},' '),pretty(preset.jump),pretty(preset.grab)),60*u,h-96*u,.6,dim,0)
-   text(tr('%s  agacharse    %s  correr    %s  usar / lanzar    %s  linterna / control',
-    pretty(preset.sneak),pretty(preset.sprint),pretty(preset.use),pretty(preset.gadget)),60*u,h-72*u,.6,dim,0)
-   text(tr('%s  gritar / llamar al compañero',pretty(preset.call))..'     '..tr('F7  activar o retirar jugador 2'),60*u,h-48*u,.6,dim,0)
+  if page=='camera' then note(M.extra(state)[1],h-118*u) end
+  local under={{0,.72},{30,.66},{56,.66},{82,.66},{112,.62}}
+  for i,line in ipairs(M.help(state,preset))do
+   if page=='home' then text(line,60*u,h-(120-24*i)*u,.6,dim,0)
+   else text(line,cx,top+3.4*rowH+under[i][1]*u,under[i][2],dim,.5) end
   end
   prompts(true)
   return
  end
  if page=='hats' then
-  local hats=state.hats
-  local first=math.max(1,math.min(hats.cursor-3,#hats.options-6))
-  local n=0
-  for i=first,math.min(first+6,#hats.options) do
-   n=n+1
-   local option=hats.options[i]
-   row(n,{action=i,label=option.label,chosen=option.id==hats:selected()},i==hats.cursor)
-  end
-  if #hats.options>7 then
-   text(hats.cursor..' / '..#hats.options,cx,top+7.2*rowH,.66,dim,.5)
-  end
+  local hats,rows=state.hats,M.rows(state)
+  local first=math.max(1,math.min(hats.cursor-3,#rows-6))
+  for i=first,math.min(first+6,#rows) do row(i-first+1,rows[i],i==hats.cursor) end
+  if #rows>7 then text(hats.cursor..' / '..#rows,cx,top+7.2*rowH,.66,dim,.5) end
   note(hats.hint)
   prompts(true)
   return
  end
  if page=='teleport' then
-  local tp=state.tp;local controls=tp.controls
-  for i,action in ipairs(controls.actions)do
-   row(i,{action=i,label=action.label,value=controls.capture==action.id and '...' or pretty(controls.bindings[action.id])},i==controls.selected)
+  local controls=state.tp.controls
+  for i,r in ipairs(M.rows(state))do
+   row(i,r,i==controls.selected or (i>#controls.actions and state.menuHover==r.action))
   end
-  row(3,{action='Three',label='Efectos de interferencia',value=tr(tp.effects and 'Sí' or 'No')},state.menuHover=='Three')
   note(controls.hint,h-182*u)
-  note(tp.notice~='' and tp.notice or 'Para reunirse, ambos deben estar libres y en suelo firme.')
+  note(M.extra(state)[1])
   prompts(true)
   return
  end
  if page=='controls' then
-  if state.controlsPad and state.padControls then
-   local pad=state.padControls
-   local count=pad:rowCount()
-   for i,action in ipairs(pad.actions)do
-    row(i,{action=i,label=action.label,value=pad.capture==action.id and '...' or tr(PadBindings.pretty(pad.bindings[action.id]))},i==pad.selected,count)
-   end
-   row(count,{action=count,label='Restablecer botones'},pad.selected==count,count)
-   text(tr('Mando del jugador 2 (canal %d) · palanca izquierda para moverse, derecha para apuntar',(state.controlsSlot or 0)+1),cx,h-196*u,.66,dim,.5)
-   note(pad.hint)
-   prompts(true)
-   return
-  end
-  local controls=state.controls
-  local count=#Bindings.actions
-  for i,action in ipairs(Bindings.actions)do
-   row(i,{action=i,label=action.label,value=controls.capture==action.id and '...' or pretty(controls.bindings[action.id])},i==controls.selected,count)
-  end
+  local controls=state.controlsPad and state.padControls or state.controls
+  local rows=M.rows(state)
+  for i,r in ipairs(rows)do row(i,r,i==controls.selected,#rows) end
+  local extra=M.extra(state)[1]
+  if extra then text(extra,cx,h-196*u,.66,dim,.5) end
   note(controls.hint)
   prompts(true)
-  return
  end
 end
 function M.badge(hud,state,font)

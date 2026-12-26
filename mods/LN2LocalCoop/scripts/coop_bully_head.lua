@@ -8,6 +8,7 @@ local headPath='/Game/Levels/School/SubLevels/LVL_2_000_BullyMaskPlace.LVL_2_000
 local spacing=70
 local maxSpawns=3
 local retry=5
+local giveAfter=3 -- seconds P2 has to take the copy once P1 wears the level's head
 local axisHook='/Script/Engine.Actor:GetInputAxisValue'
 
 function Head.new(api)
@@ -131,6 +132,23 @@ function Head:wornByFirst(source,first)
  return self.api.same(self:parent(source),first) and source.bPickedUp==true and source.CurrentMaskState==1
 end
 
+-- P1 wears the level's head and P2 left the copy where it was: P2 gets it on,
+-- the same way as after a checkpoint. Only until P2 has had one, so a head
+-- that breaks stays broken.
+function Head:give(source,first,second,now)
+ local copy=self.copy
+ if self.taken or self.wornGiven or copy.bPickedUp==true or self:parent(copy) or not self:wornByFirst(source,first) then
+  self.wornSince=nil
+  return
+ end
+ if not self.wornSince or now<self.wornSince then self.wornSince=now end
+ if now-self.wornSince<giveAfter or second.CharacterMovement.MovementMode~=1 then return end
+ self.wornSince,self.wornGiven=nil,true
+ self:release(true)
+ self.spawns,self.spawnedAt=0,nil
+ self:spawn(source,first,second,now,true)
+end
+
 -- The head asks its own input component for the grab axis, and that component
 -- listens to P1's controller. For the copy, the axis reports P2's grab instead,
 -- so P1's grab no longer picks up P2's head and P2's grab does.
@@ -187,7 +205,7 @@ function Head:reset()
  local ok,err=pcall(self.release,self,true)
  if not ok then self.api.log('Cabeza de P2: '..tostring(err)) end
  self.source,self.spawns,self.spawnedAt,self.exhausted=nil,0,nil,nil
- self.firstHolder=nil
+ self.firstHolder,self.taken,self.wornSince=nil,nil,nil
 end
 
 function Head:track(first,second)
@@ -198,6 +216,7 @@ function Head:track(first,second)
   self.holder=holder
   api.log('Cabeza de P2: '..(holder and ('la copia la tiene '..holder) or 'la copia esta libre'))
  end
+ if holder=='P2' then self.taken=true end
  if holder=='P1' then
   -- P1 already wears the level's head; a second one on P1 is never right.
   self:release(true)
@@ -350,6 +369,7 @@ function Head:step(first,second,path,now,events)
    end
   end
   self:followState(source,first,second)
+  if events and api.live(self.copy) then self:give(source,first,second,now) end
  elseif self.copy and not self:worn(second) then
   -- The level's head unloaded: a copy P2 left behind goes with it.
   self:release()
