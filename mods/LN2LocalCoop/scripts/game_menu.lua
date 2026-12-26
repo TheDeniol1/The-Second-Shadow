@@ -703,6 +703,21 @@ function M:widgetManager()
  return self.live(self.manager) and self.manager or nil
 end
 
+-- ¿Está esta pantalla arriba del todo en la pila del juego? nil si el juego no lo dice. Con
+-- Esc y B el juego quita él mismo la de arriba: antes de quitar otra hay que mirarlo.
+function M:onTop(w)
+ local ok,top=pcall(function()
+  local layer=w:GetLayerWidget()
+  local mine,count=w:GetAddress(),layer:WidgetCount()
+  for _,i in ipairs({count-1,0})do
+   local other=layer:GetWidgetAt(i)
+   if self.live(other) and other:GetAddress()==mine then return true end
+  end
+  return false
+ end)
+ if ok then return top end
+end
+
 function M:openScreen(pc)
  if self.open then return end
  self:cacheSteamTexts(pc)
@@ -770,7 +785,7 @@ function M:closeScreen()
   pcall(function() s.widget:RemoveFromParent() end)
   if self.hiddenHost and self.live(self.hiddenHost) then pcall(function() self.hiddenHost:SetVisibility(4) end) end
   self.overlay,self.hiddenHost=false,nil
- elseif self:inViewport() then
+ elseif self:inViewport() and self:onTop(s.widget)~=false then
   local manager=self:widgetManager()
   local ok=manager and self.live(self.world) and pcall(function() manager:PopMenuWidget(self.world) end)
   if not ok then pcall(function() s.widget:RemoveFromParent() end) end
@@ -869,7 +884,7 @@ function M:closeMultiplayer()
  local w=not m.native and self.shield and self.shield.widget
  if w and self.live(w) then
   if m.overlay then pcall(function() w:RemoveFromParent() end)
-  elseif shown(w) then
+  elseif shown(w) and self:onTop(w)~=false then
    local manager=self:widgetManager()
    local ok=manager and self.live(m.world) and pcall(function() manager:PopMenuWidget(m.world) end)
    if not ok then pcall(function() w:RemoveFromParent() end) end

@@ -23,6 +23,8 @@ local SIDE=720                              -- ancho de cada mitad de una fila
 local ROW_SIZE=42                           -- letra de las filas: la del botón del juego, si no es mayor
 local TOP=.195                              -- dónde empieza la lista, en altos de pantalla
 local OPEN_LIMIT,CLOSE_LIMIT,SETTLE_LIMIT,FOCUS_LIMIT=1.5,1.5,1,2.5
+local BACK_LIMIT=.15                        -- lo que se espera al «volver» del juego
+local BLINK=.05                             -- fundido al volver de una página
 -- Valores del menú del juego del que se viene: así la página se comporta igual.
 local MENU_FIELDS={'mFadeTime','mShowMouseCursor','mShouldPlayBackSound','mForceFocusOnButtonPanel','mFlowDirection'}
 local BUTTON_FIELDS={'mFadeTime','mMinScale','mMaxScale','mPressedScale','mPressedFadeTime','mMinOpacity','mMaxOpacity',
@@ -92,18 +94,7 @@ function Page:shown()
 end
 
 -- ¿Está la página arriba del todo? nil si el juego no lo dice.
-function Page:onTop()
- local ok,top=pcall(function()
-  local layer=self.screen.widget:GetLayerWidget()
-  local mine,count=self.screen.widget:GetAddress(),layer:WidgetCount()
-  for _,i in ipairs({count-1,0})do
-   local w=layer:GetWidgetAt(i)
-   if self.live(w) and w:GetAddress()==mine then return true end
-  end
-  return false
- end)
- if ok then return top end
-end
+function Page:onTop() return self.kit:onTop(self.screen.widget) end
 
 -------------------------------------------------------------------- Construcción
 -- Alto de la pantalla en las unidades de la interfaz del juego.
@@ -358,9 +349,19 @@ end
 -- La pantalla está por aparecer: por primera vez, o al cerrarse la que tenía encima.
 function Page:appear(now,held)
  self.phase,self.openedAt,self.ticks,self.held='opening',now,0,held
- self.backAt,self.lostAt,self.hadFocus,self.tries,self.relinked,self.steady=nil,nil,false,0,false,nil
- self.fade,self.fadeAt=nil,now
- self.armed,self.pick=false,nil
+ self.backAt,self.lostAt,self.hadFocus,self.tries,self.relinked=nil,nil,false,0,false
+ self.armed,self.pick,self.wasTop,self.sameKey=false,nil,false,nil
+end
+
+-- Esc y B los atiende el juego: quita la pantalla entera. En la primera página es justo lo que
+-- toca, con su fundido. En las demás hay que volver a ponerla en la página anterior, así que
+-- se va y vuelve en un parpadeo, sin que dé tiempo a ver el menú de debajo.
+function Page:pace()
+ local s=self.screen
+ local fade=self.quick and BLINK or (self.page=='home' and (tonumber(s.fadeTime) or .3) or .02)
+ if s.pace==fade then return end
+ s.pace=fade
+ pcall(function() s.widget.mFadeTime=fade end)
 end
 
 function Page:startAt(r)
@@ -373,6 +374,7 @@ function Page:open(pc,page)
  self.world,self.height,self.resumed=pc:GetWorld(),screenHeight(pc),false
  self:appear(self.clock(),{back=self:backDown(pc)})
  self:turn(page)
+ self:pace()
  self:link()
  self:startAt(self.selected)
  local under,direct=self:under()
@@ -419,6 +421,7 @@ function Page:settleDown(now) self.phase,self.closingAt,self.backShown='settling
 -- Quita la página. Con byGame la está quitando ya el juego con su propio «volver».
 function Page:leave(byGame)
  self.phase,self.closingAt,self.forced='closing',self.clock(),false
+ if not byGame then self.quick=false end
  -- Si no se pudo desapilar, puede que el juego ya la esté fundiendo: se espera a que
  -- desaparezca y solo se arranca a la fuerza al pasar CLOSE_LIMIT.
  if not byGame then byGame=not self:pop() end
@@ -434,7 +437,7 @@ function Page:rest(pc,now)
  local back=self.live(under) and self.kit.shown(under)
  self.backShown=back and (self.backShown or now) or nil
  if back then
-  if now-self.backShown>=.1 or (direct and not self.state.menu) then self.phase=nil end
+  if self.quick or now-self.backShown>=.1 or (direct and not self.state.menu) then self.phase=nil end
   return
  end
  if now-self.closingAt<=SETTLE_LIMIT then return end
@@ -450,11 +453,13 @@ function Page:any(pc,names)
  for _,name in ipairs(names)do if self.o.down(pc,name) then return true end end
  return false
 end
+local GAME_BACK={'Escape','Gamepad_FaceButton_Right'} -- el juego también las ve
 local BACK={'Escape','BackSpace','Gamepad_FaceButton_Right'}
 local ACCEPT={'Enter','SpaceBar','LeftMouseButton','Gamepad_FaceButton_Bottom'}
 local LESS={'Left','Gamepad_DPad_Left','Gamepad_LeftStick_Left'}
 local MORE={'Right','Gamepad_DPad_Right','Gamepad_LeftStick_Right'}
 function Page:backDown(pc) return self:any(pc,BACK) end
+function Page:goBack(pc,now) self.backAt,self.backTicks,self.byGame=now,0,self:any(pc,GAME_BACK) end
 
 function Page:edge(name,now)
  local was=self.held[name]
@@ -538,10 +543,10 @@ function Page:input(pc,now,fg)
  if self.captured then
   -- La tecla recién asignada no puede además mover, activar ni cerrar nada.
   self:focus(self.captured)
-  self.captured=nil
+  self.captured,self.sameKey=nil,now
   return
  end
- if (back or padBack) and not self.backAt then self.backAt,self.backTicks=now,0 end
+ if (back or padBack) and not self.backAt then self:goBack(pc,now) end
  if not self.armed then
   -- El Enter o el clic que abrió la página no puede activar su primera fila.
   self.armed=not accept and now-self.shownAt>.1
@@ -561,30 +566,30 @@ function Page:input(pc,now,fg)
  if pick then self:choose(pick,pc) end
 end
 
--- Volver un nivel. Si el juego ya está quitando la página con su propio «volver», se le deja.
+-- Volver un nivel sin salir de la pantalla: con el ratón, Retroceso o el mando de P2. Con Esc
+-- y B se espera un momento al juego, que la quita él mismo (removed).
 function Page:back(pc,now)
- local waited=now-self.backAt
- self.backTicks=(self.backTicks or 0)+1
- local fade=ask(self.screen.widget,'GetFadeState')
- local byGame=self.steady~=nil and fade~=nil and fade~=self.steady
- -- El mod puede ver la tecla un fotograma antes que el juego: se le dan varios.
- if not byGame and (self.backTicks<4 or waited<(self.steady~=nil and .05 or .1)) then return end
- self.backAt=nil
+ self.backTicks=self.backTicks+1
+ if self.byGame and (now-self.backAt<BACK_LIMIT or self.backTicks<4) then return end
+ self.backAt,self.sameKey=nil,now
  self.o.choose('back',pc)
- if byGame then self:leave(true) end
 end
 
--- Estado de fundido con la página quieta: el que lleva un rato sin cambiar. Al volver, si ya
--- es otro, es que el juego la está quitando.
-function Page:settle(now)
- local fade=ask(self.screen.widget,'GetFadeState')
- if fade~=self.fade then self.fade,self.fadeAt=fade,now
- elseif not self.backAt and now-self.fadeAt>math.max(.6,1.5*(tonumber(self.screen.fadeTime) or 0)) then self.steady=fade end
+-- El juego quitó la página con su propio «volver»: se sube un nivel. Si la tecla era para
+-- asignarla, para cancelar o ya había hecho subir de nivel, se queda en la misma página.
+function Page:removed(pc,now)
+ local stay=self:capturing() or self.captured~=nil or (self.sameKey~=nil and now-self.sameKey<.3)
+ self.selected,self.backAt=self.captured or self.selected,nil
+ if not stay and self:wanted() then self.o.choose('back',pc) end
+ self.quick=self:wanted()~=nil
+ self:leave(true)
 end
 
 -------------------------------------------------------------------- Bucle
 function Page:step(pc)
  local now=self.clock()
+ if self.phase=='closing' then self:closing(now) end
+ if self.phase=='settling' then self:rest(pc,now) end
  local want=self:wanted()
  local phase=self.phase
  if not phase then
@@ -596,13 +601,12 @@ function Page:step(pc)
    -- Quedó en la pila debajo de otra pantalla cuando se cerró el menú: se quita al volver.
    self.stray=nil
    self:leave(false)
-  else self.memory,self.page={},nil end
+  else self.memory,self.page,self.quick={},nil,false end
   return
  end
- if phase=='settling' then self:rest(pc,now) return end
+ if phase=='closing' or phase=='settling' then return end
  if not self.live(self.screen and self.screen.widget) then
   self.screen=nil
-  if phase=='closing' then self:settleDown(now) return end
   -- Cambio de nivel con la página abierta: el juego la destruyó.
   self.phase=nil
   self.lost=self.lost+1
@@ -610,19 +614,6 @@ function Page:step(pc)
   return
  end
  local shown=self:shown()
- if phase=='closing' then
-  if not shown then self:settleDown(now)
-  elseif now-self.closingAt>CLOSE_LIMIT then
-   self.closingAt=now
-   if self.forced or not self:pop() then
-    pcall(function() self.screen.widget:RemoveFromParent() end)
-    self:settleDown(now)
-   end
-   self.log('Página nativa: seguía visible al cerrarla, se quita')
-   self.forced=true
-  end
-  return
- end
  if phase=='parked' then
   if self:away() then self.awayAt=now return end
   -- Si además se cerró el menú, se espera a que se vaya lo de encima para quitar la página.
@@ -637,7 +628,7 @@ function Page:step(pc)
  local fg=not self.o.focused or self.o.focused()
  if phase=='opening' then
   self.ticks=self.ticks+1
-  if self:edge('back',self:backDown(pc)) and fg then self.backAt=now end
+  if self:edge('back',self:backDown(pc)) and fg then self:goBack(pc,now) end
   if shown then
    self.phase,self.shownAt='open',now
    self:focus(self.selected)
@@ -652,13 +643,12 @@ function Page:step(pc)
   return
  end
  -- phase=='open'
- if not shown then
-  -- La quitó el juego: se vuelve un nivel, como hace su «volver».
-  if want then self.o.choose('back',pc) end
-  self:leave(true)
-  return
- end
  if not want then self:leave(false) return end
+ -- Fuera de la pila, el juego ya la está quitando aunque todavía se vea.
+ local top=self:onTop()
+ self.wasTop=self.wasTop or top==true
+ if not shown or (top==false and self.wasTop) then self:removed(pc,now) return end
+ if self.quick and now-self.shownAt>3*BLINK then self.quick=false end
  if want~=self.page then self:turn(want) end
  self:watch(now,fg)
  if not self.relinked and now-self.shownAt>.6 then
@@ -666,7 +656,6 @@ function Page:step(pc)
   self.relinked=true
   self:link()
  end
- self:settle(now)
  if not self.hadFocus and fg and now-self.shownAt>FOCUS_LIMIT then self:fail('los botones no reciben el foco') return end
  self:input(pc,now,fg)
  if self.backAt then self:back(pc,now) end
@@ -674,6 +663,21 @@ function Page:step(pc)
  want=self:wanted()
  if self.phase~='open' or not want then return end
  if want~=self.page then self:turn(want) else self:refresh() end
+ self:pace()
+end
+
+-- Se está fundiendo: cuando deja de verse, queda esperar a la pantalla de debajo.
+function Page:closing(now)
+ if not self.live(self.screen and self.screen.widget) then self.screen=nil;self:settleDown(now) return end
+ if not self:shown() then self:settleDown(now) return end
+ if now-self.closingAt<=CLOSE_LIMIT then return end
+ self.closingAt=now
+ if self.forced or not self:pop() then
+  pcall(function() self.screen.widget:RemoveFromParent() end)
+  self:settleDown(now)
+ end
+ self.log('Página nativa: seguía visible al cerrarla, se quita')
+ self.forced=true
 end
 
 function Page:sync(pc)

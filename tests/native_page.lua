@@ -12,8 +12,9 @@ for i,action in ipairs(Bindings.actions)do keysP2[action.id]=string.char(64+i) e
 
 local address=1000
 -- drawn: Multijugador se abrió con la página dibujada, sobre su pantalla vacía.
+-- Como el juego de verdad, Esc y B quitan la pantalla de arriba (w.gameBack=false: no lo hace).
 local function game(fadeTime,drawn)
- local w={t=0,keys={},logs={},stack={},pops=0,actions={}}
+ local w={t=0,keys={},was={},logs={},stack={},pops=0,actions={}}
  local focused
  local function object(class)
   address=address+1
@@ -52,7 +53,7 @@ local function game(fadeTime,drawn)
  function layer:GetWidgetAt(i) return w.stack[i+1] end
  local function menu()
   local m=object('/Script/Helios.HeliosMenuWidget')
-  m.fade=0 -- 0 fuera, 1 entrando, 2 puesta, 3 saliendo
+  m.fade,m.alpha,m.mFadeTime=0,0,.2 -- fade: 0 fuera, 1 entrando, 2 puesta, 3 saliendo
   function m:GetLayerWidget() return layer end
   function m:GetFadeState() return self.fade end
   function m:IsVisible() return self.fade~=0 end
@@ -60,9 +61,9 @@ local function game(fadeTime,drawn)
   function m:RemoveFromParent() self.removed=true;self.fade=0 end
   return m
  end
- local FADE=fadeTime or .2
- local function enter(m) m.fade=1;m.until_=w.t+FADE end
- local function exit(m,after) m.fade=3;m.until_=w.t+FADE;m.after=after end
+ -- Cada pantalla se funde con su propio mFadeTime, desde la opacidad que tenga.
+ local function enter(m) m.fade=1 end
+ local function exit(m,after) m.fade,m.after=3,after end
  local manager={}
  function manager:PushMenuWidget(m)
   if w.refuse then return end
@@ -73,6 +74,7 @@ local function game(fadeTime,drawn)
  function manager:PopMenuWidget()
   w.pops=w.pops+1
   local top=table.remove(w.stack)
+  if not top then return end
   exit(top,function() if w.stack[#w.stack] then enter(w.stack[#w.stack]) end end)
  end
  w.manager,w.menus=manager,{}
@@ -138,12 +140,22 @@ local function game(fadeTime,drawn)
  function w.step(seconds)
   for _=1,math.max(1,math.floor((seconds or 0)*60+.5)) do
    w.t=w.t+1/60
-   for _,m in ipairs(w.menus)do
-    if m.until_ and w.t>=m.until_ then
-     m.until_=nil
-     if m.fade==1 then m.fade=2 else m.fade=0;local after=m.after;m.after=nil;if after then after() end end
-    end
+   for _,key in ipairs({'Escape','Gamepad_FaceButton_Right'})do
+    local held=w.keys[key]==true or w.pad==key
+    local top=w.stack[#w.stack]
+    if held and not w.was[key] and w.gameBack~=false and #w.stack>1 and (top.fade==1 or top.fade==2) then manager:PopMenuWidget() end
+    w.was[key]=held
    end
+   for _,m in ipairs(w.menus)do
+    local rate=1/60/math.max(m.mFadeTime,.001)
+    if m.fade==1 then m.alpha=math.min(1,m.alpha+rate);if m.alpha>=1 then m.fade=2 end
+    elseif m.fade==3 then
+     m.alpha=math.max(0,m.alpha-rate)
+     if m.alpha<=0 then m.fade=0;local after=m.after;m.after=nil;if after then after() end end
+    elseif m.fade==2 then m.alpha=1
+    elseif m.fade==0 then m.alpha=0 end
+   end
+   if w.watch then w.watch() end
    -- Como main: la espera de la tecla nueva va antes que la página.
    if config() and config().capture then config():tick(function(key) return w.keys[key]==true end,w.raw) end
    w.native:sync(pc)
@@ -226,7 +238,7 @@ do -- Sombreros y logros del juego: se abren encima y la página espera debajo.
   assert(w.native.phase=='parked' and w.native:busy() and not w.native:moving() and #w.stack==3 and w.pops==0,'the page waits below')
   w.step(1)
   assert(w.over.fade==2 and w.page.fade==0 and w.native.phase=='parked','as long as the other screen is open')
-  w.keys.Escape=true;w.manager:PopMenuWidget();w.step(.3);w.state.menuPage='home';w.step(.3);w.keys.Escape=nil;w.step(1)
+  w.keys.Escape=true;w.step(.3);w.state.menuPage='home';w.step(.3);w.keys.Escape=nil;w.step(1)
   assert(w.native.phase=='open' and w.state.menu and #w.stack==2 and w.pops==1 and w.focused()==w.button(row),'then comes back on the same row')
   w.click(1)
   assert(w.state.menuPage=='play','and works as before')
@@ -276,6 +288,7 @@ do -- Asignar una tecla: solo vale para eso, y el foco vuelve a su fila.
  -- Esc y Retroceso.
  w.click(5);w.step(.1);w.tap('Escape');w.step(.5)
  assert(not w.config().capture and w.state.menuPage=='controls' and s.rows[5].value.text=='Enter','Esc cancels without leaving the page')
+ assert(w.pops==1 and w.native.phase=='open' and w.focused()==w.button(5),'even if the game took the screen away for a moment')
  w.click(5);w.step(.1);w.tap('BackSpace');w.step(.5)
  assert(w.state.menuPage=='controls' and s.rows[5].value.text=='Retroceso','Backspace is just another key')
  -- Un clic en Atrás durante la espera sí sale.
@@ -307,6 +320,16 @@ do -- Botones del mando de P2, con el propio mando.
  w.state.controlsPad=nil;w.enter('controls');w.button(14):SetKeyboardFocus();w.step()
  w.state.controlsPad=true;w.step(.1)
  assert(not s.rows[14].on and w.focused()==w.button(1),'the focus never stays on a hidden row')
+end
+
+do -- El mando de P2 es también el que maneja el menú: B se asigna y no saca de la página.
+ local w=game()
+ w.state.controlsPad,w.state.controlsSlot,w.raw=true,0,{buttons=0,left=0,right=0}
+ w.enter('controls');w.click(1);w.step(.1)
+ w.pad,w.keys.Gamepad_FaceButton_Right,w.raw.buttons='Gamepad_FaceButton_Right',true,0x2000;w.step(.2)
+ w.pad,w.keys.Gamepad_FaceButton_Right,w.raw.buttons=nil,nil,0;w.step(1)
+ local s=w.native.screen
+ assert(w.pops==1 and w.state.menuPage=='controls' and s.rows[1].value.text=='B' and w.focused()==w.button(1),'B is assigned and the page is still there')
 end
 
 do -- Valores que se ajustan, y filas que llevan a otra página.
@@ -392,23 +415,49 @@ do -- Compatibilidad se abre en la misma pantalla y se vuelve a la fila de la qu
  assert(w.state.menuPage=='extras' and #w.stack==2 and w.focused()==w.button(4),'Esc goes up one level, onto the row it came from')
  w.step(1)
  w.click('back');w.step(1)
- assert(w.state.menuPage=='home' and #w.stack==2 and w.pops==0 and w.native.phase=='open','Back leaves the first page in its place')
+ assert(w.state.menuPage=='home' and #w.stack==2 and w.pops==1 and w.native.phase=='open','Back leaves the first page in its place')
  w.enter()
  assert(w.page==pushed and w.focused()==w.button(1),'coming back in starts from the first row')
 end
 
-do -- Un juego que quita la pantalla él mismo con Esc: el mod no quita otra.
- for _,early in ipairs({false,true})do
-  local w=game()
-  w.enter('home')
-  if early then w.native.steady=nil end
-  w.keys.Escape=true;w.manager:PopMenuWidget();w.step(.05);w.keys.Escape=nil;w.step(1)
-  assert(w.pops==1 and #w.stack==1 and not w.state.menu and not w.native:busy(),'only one screen is removed')
+do -- Esc y B los atiende el juego, que quita la pantalla entera.
+ for _,key in ipairs({'Escape','Gamepad_FaceButton_Right'})do
+  for _,wait in ipairs({.05,.4,1})do
+   local w=game()
+   w.enter('compat');w.step(wait)
+   -- En una página vuelve enseguida, un nivel más arriba y sin que se vea el menú de debajo.
+   local gone,seen=0,0
+   w.watch=function() if not w.native:shown() then gone=gone+1 end;seen=math.max(seen,w.host.alpha) end
+   w.tap(key);w.step(.1);w.tap(key);w.step(1)
+   assert(w.state.menuPage=='home' and w.pops==2,key..' goes up one level at a time, however fast')
+   assert(gone/60<.25 and seen<.35,string.format('in a blink: %.2f s away, game menu at %.2f',gone/60,seen))
+   assert(w.native.phase=='open' and #w.stack==2 and w.page.mFadeTime==.25,'and the first page keeps the fade of the game')
+   w.watch=nil
+   w.tap(key);w.step(1)
+   assert(w.pops==3 and #w.stack==1 and not w.state.menu and not w.native:busy() and w.host.fade==2,'from the first page, only one screen is removed')
+  end
  end
  local w=game()
- w.enter();w.click(4);w.step(1)
- w.keys.Escape=true;w.manager:PopMenuWidget();w.step(.05);w.keys.Escape=nil;w.step(1.5)
- assert(w.state.menuPage=='extras' and w.native.phase=='open' and #w.stack==2 and w.focused()==w.button(4),'from the submenu, Extras comes back')
+ w.enter();w.click(4);w.step(1);w.tap('Escape');w.step(.5)
+ assert(w.state.menuPage=='extras' and w.focused()==w.button(4),'from the submenu, Extras comes back on its row')
+ w.click('back');w.step()
+ assert(w.state.menuPage=='home' and w.pops==1 and w.page.fade==2,'the Back row never leaves the screen')
+ w.click(4);w.tap('BackSpace')
+ assert(w.state.menuPage=='home' and w.pops==1 and w.page.fade==2,'nor does Backspace')
+ -- Encima de la pantalla vacía, igual.
+ w=game(nil,true)
+ w.enter('camera');w.tap('Escape');w.step(.5)
+ assert(w.state.menuPage=='home' and #w.stack==3 and w.native.phase=='open','the same on top of the empty screen')
+ -- Un juego que no hace nada con Esc: lo hace el mod.
+ w=game()
+ w.gameBack=false;w.enter('extras');w.tap('Escape');w.step(.3)
+ assert(w.state.menuPage=='home' and w.pops==0 and w.native.phase=='open','if the game ignores Esc, the mod goes back')
+ w.tap('Escape');w.step(1)
+ assert(not w.state.menu and w.pops==1 and #w.stack==1,'and closes the menu')
+ -- Y uno que llega tarde: la misma tecla no sube dos niveles.
+ w=game()
+ w.gameBack=false;w.enter('compat');w.keys.Escape=true;w.step(.25);w.manager:PopMenuWidget();w.step(.5);w.keys.Escape=nil;w.step(.5)
+ assert(w.state.menuPage=='extras' and w.native.phase=='open','one key, one level')
  w=game()
  w.enter('home');w.manager:PopMenuWidget();w.step(1)
  assert(not w.state.menu and w.pops==1 and not w.native:busy(),'a screen removed without Esc also goes back')
@@ -416,17 +465,14 @@ end
 
 do -- Con un fundido lento, volver a media entrada tampoco deja la página colgada.
  for _,at in ipairs({.3,.9,1.5,3})do
-  local w=game(.8)
-  w.step(at)
-  w.tap('Escape');w.step(4)
-  assert(#w.stack==1 and w.pops==1 and not w.state.menu and not w.native:busy() and not w.native.failed,'Esc '..at..' s after opening')
+  for _,helps in ipairs({true,false})do
+   local w=game(.8)
+   w.gameBack=helps
+   w.step(at)
+   w.tap('Escape');w.step(4)
+   assert(#w.stack==1 and w.pops==1 and not w.state.menu and not w.native:busy() and not w.native.failed,'Esc '..at..' s after opening')
+  end
  end
- -- El juego anuncia que la quita y no lo hace: la desapila el mod al cabo de un momento.
- local w=game()
- w.enter('home');w.step(1);w.page.fade=9;w.tap('Escape');w.step(.5)
- assert(w.pops==0,'the game gets its chance')
- w.step(2.5)
- assert(w.pops==1 and #w.stack==1 and not w.native:busy(),'then the page is removed properly')
 end
 
 do -- Cerrar todo el menú, apagar la opción y cambiar de nivel.
