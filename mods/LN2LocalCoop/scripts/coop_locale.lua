@@ -325,6 +325,7 @@ local languages={en={
  ["Pulsa F1 (P1), F2 (P2) o LB para ofrecer la mano"]="Press F1 (P1), F2 (P2) or LB to offer a hand",
  ["Esperando al otro jugador en el elevador"]="Waiting for the other player on the elevator",
  ["Six se niega a usar el arma"]="Six refuses to use the weapon",
+ ["Esa asa ya la tiene P1: agarra la otra"]="P1 already has that handle: grab the other one",
  ["Ayuda de la mano: pulsa F1 / F2 o LB para retirarla"]="Hand assist: press F1 / F2 or LB to withdraw",
  ["Mando"]="Controller",
  ["Teclado"]="Keyboard",

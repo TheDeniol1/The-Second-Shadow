@@ -61,6 +61,7 @@ function Diagnostics:sixReport()
  local class='/Script/Engine.ActorComponent'
  pcall(six.traceSneak,six,{{label='Six',list=self:components(ai.actor,class)},
   {label='su controlador',list=self:components(ai.actor.Controller,class)}})
+ log('Jugar como Six: habilidades de Six: '..six.abilities:describe(ai))
  log('Jugar como Six: P2 pulsa agacharse='..tostring((self.p2Input(self.p1()) or {}).sneak==true))
 end
 

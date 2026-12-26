@@ -45,7 +45,8 @@ local function scene()
  w.state={status='Cooperativo activado',menu=true,showStatus=true,enabled=true}
  w.six={traceObject=function(_,label,o)note(label,o:GetFullName())end,
   traceLook=function(_,parts)note('look',parts.Six:GetFullName())end,
-  traceSneak=function(_,parts)note('sneak',#parts[1].list,#parts[2].list)end}
+  traceSneak=function(_,parts)note('sneak',#parts[1].list,#parts[2].list)end,
+  abilities={describe=function()return 'saltar=true agacharse=true'end}}
  w.d=Diagnostics.new({state=w.state,live=live,log=log,world=function()return true end,
   p1=function()return w.pc end,p2Input=function()return {grab=true,sneak=true,y=1}end,
   io={open=function(path)
@@ -97,7 +98,8 @@ do -- F8 playing as Six, without P2, and without a game.
  local six=object('Six',{Controller=object('Brain'),K2_GetComponentsByClass=function()return {object('A'),object('B')}end})
  w.six.ai={actor=six};w.logs={}
  w.d:inspect()
- assert(w.has('P2 la controla') and w.did('look Six') and w.did('sneak 2 0') and w.has('agacharse=true'),'Six\'s controller and components')
+ assert(w.has('P2 la controla') and w.did('look Six') and w.did('sneak 2 0') and w.has('P2 pulsa agacharse=true')
+  and w.has('habilidades de Six: saltar=true'),'Six\'s controller, components and abilities')
  w=scene();w.d.driver.pawn=nil;w.d:inspect()
  assert(w.has('P1 BP_PlayerPawn_C Mono XYZ') and not w.has('P2 BP_') and not w.has('Diagnostico de'),'without P2')
  w=scene();w.pc=nil;w.d.driver.pawn=nil;w.d:inspect()

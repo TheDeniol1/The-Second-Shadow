@@ -1,4 +1,5 @@
 local Actions=require('mono_actions')
+local Abilities=require('six_abilities')
 local Six={};Six.__index=Six
 
 Six.refusal='Six se niega a usar el arma'
@@ -10,7 +11,7 @@ local function weaponOf(c,pickup)
 end
 
 function Six.new(c)
- local self=setmetatable({c=c},Six)
+ local self=setmetatable({c=c,abilities=Abilities.new(c)},Six)
  self.actions=Actions.new({
   key=c.key,
   start=function(a,key)a:BlueprintStartAction(key)end,
@@ -40,6 +41,7 @@ end
 function Six:noticeText()
  local at=self.refusedAt
  if at and os.clock()>=at and os.clock()-at<refusalTime then return Six.refusal end
+ return self.abilities:noticeText()
 end
 
 function Six:actor()
@@ -512,7 +514,8 @@ function Six:watchCrouch(input,now)
   local foliage=actor.BPC_PlayerFoliageHandler
   local hidden,grass='?','?'
   if c.live(foliage) then hidden,grass=tostring(foliage.Hidden),tostring(foliage.InGrassLocomotion) end
-  return string.format('agacharse=%s altura=%.1f escondida=%s en hierba=%s',tostring(held),height,hidden,grass)
+  local allowed=held and ' | '..self.abilities:describe(self.ai) or ''
+  return string.format('agacharse=%s altura=%.1f escondida=%s en hierba=%s',tostring(held),height,hidden,grass)..allowed
  end)
  c.log('Jugar como Six: '..(ok and line or ('no se pudo leer el agacharse: '..tostring(line))))
 end
@@ -524,6 +527,7 @@ function Six:update(direction,input,now)
  pcall(self.watchCrouch,self,input,now or os.clock())
  ai=self.ai
  if not ai then return end
+ input=self.abilities:update(ai,self.primary,input,now or os.clock())
  local a=ai.animator
  local x,y=input.x,input.y
  local length=math.sqrt(x*x+y*y)
