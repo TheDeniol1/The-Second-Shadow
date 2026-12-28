@@ -85,8 +85,9 @@ function Control:sixLocked(pc) return self:on('extras') and not self:canSelectSi
 function Control:applyCamera()
  local state,camera=self.state,self.camera
  camera:stop()
- camera.framing=state.cameraMode==2
+ camera.framing=state.cameraMode==2 or state.cameraMode==5
  if state.cameraOriginal or (state.cameraMode~=3 and state.cameraMode~=4) then self.setSplit(self.p1(),false) end
+ if camera.screen then camera.screen:close();camera.screen:reset();camera.screen.failed=nil end
  if self.modCamera() and state.enabled and self.native:ready() then camera:start() end
  self.clearSeparation()
  self.save()
@@ -132,7 +133,7 @@ local pages={
    self.state.cameraOriginal=not self.state.cameraOriginal
    self:applyCamera()
   end,
-  Seven=go('firstPerson')},
+  Seven=go('firstPerson'),Eight=cameraMode(5)},
  firstPerson={One=firstPerson(1),Two=firstPerson(2),Three=firstPerson(3)},
  separation={
   One=distance(function()return true end,function(s)s:cycleMode()end),

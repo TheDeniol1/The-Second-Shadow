@@ -1370,6 +1370,7 @@ do
  check(stops==1,'checkpoint cleanup releases its unfinished wake clip')
 end
 print('PASS: native checkpoint events unblock both lifecycle gates and preserve later animation ownership.')
+dofile('tests/coop_screen.lua')
 dofile('tests/coop_ui.lua')
 dofile('tests/coop_call.lua')
 dofile('tests/six_appearance.lua')

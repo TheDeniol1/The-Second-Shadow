@@ -9,7 +9,7 @@ local off={R=.93,G=.93,B=.93,A=.24}
 local line={R=.93,G=.93,B=.93,A=.7}
 local shade={R=0,G=0,B=0,A=.62}
 local faded=dim
-local cameraModes={'Compartida estable','Encuadre compartido','Dividida horizontal','Dividida vertical'}
+local cameraModes={'Compartida estable','Encuadre compartido','Dividida horizontal','Dividida vertical','Dinámica'}
 local numberKeys={'One','Two','Three','Four','Five','Six','Seven','Eight','Nine'}
 M.numberKeys=numberKeys
 -- Páginas que se recorren con arriba / abajo y se confirman con Enter o A.
@@ -52,10 +52,12 @@ function M.rows(state)
   local original=state.cameraOriginal
   local locked='Desactiva Encuadre original para elegir.'
   local rows={}
-  for i,name in ipairs(cameraModes)do
-   rows[i]={action=numberKeys[i],label=name,chosen=not original and i==(state.cameraMode or 1),disabled=original,
+  for i=1,4 do
+   rows[i]={action=numberKeys[i],label=cameraModes[i],chosen=not original and i==(state.cameraMode or 1),disabled=original,
     note=original and locked or details[i]}
   end
+  rows[8]={action='Eight',label=cameraModes[5],chosen=not original and state.cameraMode==5,disabled=original,
+   note=original and locked or 'Juntos comparten la cámara; al separarse, la pantalla se divide sola.'}
   rows[5]={action='Five',label='Llenar pantalla',value=yes(state.fillScreen),disabled=original,
    note=original and locked or 'Quita las barras negras de las dos vistas divididas.'}
   rows[6]={action='Six',label='Encuadre original',value=yes(original),
@@ -63,7 +65,7 @@ function M.rows(state)
   local divided=not original and (state.cameraMode==3 or state.cameraMode==4)
   local fp=state.fp
   rows[7]={action='Seven',label='Primera persona P2 (experimental)',value=yes(fp and fp.enabled),opens=true,
-   note=divided and 'Prototipo: P2 ve desde los ojos de su Mono. Palanca derecha para mirar.' or 'Solo con pantalla dividida.'}
+   note=divided and 'Prototipo: P2 ve desde los ojos de su Mono. Palanca derecha para mirar.' or state.cameraMode==5 and 'No disponible con la cámara dinámica.' or 'Solo con pantalla dividida.'}
   return rows
  elseif page=='firstPerson' then
   local fp=state.fp or {}
@@ -194,7 +196,7 @@ function M.title(page) return titles[page] or 'Multijugador' end
 -- Avisos fijos de una página, ya traducidos: van debajo de la nota de la fila elegida.
 function M.extra(state)
  local page=state.menuPage or 'home'
- if page=='camera' and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) then
+ if page=='camera' and not state.cameraOriginal and (state.cameraMode or 1)>=3 then
   return {Locale.notice(state.language,'La distancia entre jugadores no se vigila en pantalla dividida.')}
  elseif page=='teleport' then
   local message=state.tp.notice

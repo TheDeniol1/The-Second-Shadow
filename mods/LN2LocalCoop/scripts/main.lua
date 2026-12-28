@@ -70,7 +70,8 @@ local previousSplitLayout
 local appliedSplitLayout
 local previousOcclusionQueries
 local function setSplit(pc,enabled)
- local layout=state.cameraMode==4 and 1 or 0 -- TwoPlayerSplitscreenLayout: horizontal / vertical.
+ local vertical=state.cameraMode==4 or (state.cameraMode==5 and state.splitVertical)
+ local layout=vertical and 1 or 0 -- TwoPlayerSplitscreenLayout: horizontal / vertical.
  local changed=state.split~=enabled or (enabled and appliedSplitLayout~=layout)
  if not changed and (enabled or previousOcclusionQueries==nil) then return false end
  local viewport=UE.GetGameViewportClient()
@@ -148,6 +149,9 @@ end
 local camera=Camera.new(native.api,live,log)
 camera.firstPerson=require('first_person').new(native.api,live,log)
 state.fp=camera.firstPerson
+camera.screen=require('coop_screen').new({live=live,log=log,native=function()return native.api or {}end,
+ math=UE.GetKismetMathLibrary,viewport=UE.GetGameViewportClient,
+ size=function(pc)return StaticFindObject('/Script/UMG.Default__WidgetLayoutLibrary'):GetViewportSize(pc)end})
 local savedPreferences=''
 if preferences then
  -- El ZIP no trae preferences.ini para no pisar tus ajustes al actualizar:
@@ -170,7 +174,7 @@ do
  separation.tv=saved:match('\nseparation%.tv=0\r?\n')==nil
 end
 state.language=('\n'..savedPreferences..'\n'):match('\nui%.language=en\r?\n') and 'en' or 'es'
-state.cameraMode=tonumber(('\n'..savedPreferences..'\n'):match('\ncamera%.mode=([1234])\r?\n')) or 1
+state.cameraMode=tonumber(('\n'..savedPreferences..'\n'):match('\ncamera%.mode=([12345])\r?\n')) or 1
 do
  local original=('\n'..savedPreferences..'\n'):match('\ncamera%.original=([01])\r?\n')
  if original then state.cameraOriginal=original=='1'
@@ -179,9 +183,10 @@ do
   state.cameraOriginal,state.cameraMode=true,1
  end
 end
--- The mod drives the shared camera in stable (1) and shared framing (2), unless Original is on.
-local function modCamera()return not state.cameraOriginal and (state.cameraMode==1 or state.cameraMode==2)end
-camera.framing=state.cameraMode==2
+-- The mod drives the shared camera in stable (1), shared framing (2) and, while the players are together,
+-- dynamic (5), unless Original is on.
+local function modCamera()return not state.cameraOriginal and (state.cameraMode==1 or state.cameraMode==2 or state.cameraMode==5)end
+camera.framing=state.cameraMode==2 or state.cameraMode==5
 state.fillScreen=('\n'..savedPreferences..'\n'):match('\ncamera%.fill=1\r?\n')~=nil
 camera.firstPerson:load(savedPreferences)
 -- La observación de consultas de jugador (Sujeto) es solo para investigar
@@ -1295,15 +1300,27 @@ LoopInGameThreadWithDelay(16,safe(function()
  state.tp.notice=teleport.notice
  state.rescueNotice=ledgeRescue:noticeText() or lift:noticeText() or sixControl:noticeText()
  -- La muerte de P2 se ve en su mitad: la pantalla sigue dividida hasta el fundido a negro.
- local split=not cameraBlocked and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) and state.enabled and spawn.phase=='active' and not spawn.pending and (not death.pending or death:holding())
+ local split=not cameraBlocked and not state.cameraOriginal and state.cameraMode>=3 and state.enabled and spawn.phase=='active' and not spawn.pending and (not death.pending or death:holding())
   and pc and world(pc,driver.pc) and world(pc.Pawn,driver.pawn) and same(driver.pc.Pawn,driver.pawn)
   and live(pc.PlayerCameraManager) and live(driver.pc.PlayerCameraManager)
   and pc.Pawn:IsAlive() and (waitingForBoarding or death:holding() or not pc:IsMoveInputIgnored())
+ local dynamic=state.cameraMode==5
+ if dynamic then
+  split=camera.screen:wants(state,{now=now,allowed=not not split,
+   frozen=state.menu or death:holding() or (split and UE.GetGameplayStatics():IsGamePaused(pc)),
+   pc=pc,first=split and pc.Pawn,second=driver.pawn})
+ end
  if setSplit(pc,not not split) then clearSeparation() end
- if state.split then camera:syncSplit(now,pc,state.fillScreen,state.cameraMode==3)
- elseif camera.split then camera:stop() end
+ if state.split and dynamic then camera.screen:drive(camera,now,pc,driver.pc,pc.Pawn,driver.pawn)
+ elseif state.split then
+  camera.screen:close()
+  camera:syncSplit(now,pc,state.fillScreen,state.cameraMode==3)
+ elseif camera.split then
+  camera:stop();camera.screen:close()
+  if modCamera() and state.enabled and native:ready() then camera:start() end
+ end
  -- Primera persona experimental: solo P2 con su Mono y la pantalla dividida en juego.
- local fpInput=state.split and camera.firstPerson.enabled and not cinematicBlocked and not death:holding() and driver.pawn:IsAlive() and p2Input(pc) or nil
+ local fpInput=state.split and not dynamic and camera.firstPerson.enabled and not cinematicBlocked and not death:holding() and driver.pawn:IsAlive() and p2Input(pc) or nil
  local fpYaw=camera.firstPerson:update(now,fpInput~=nil and not state.playAsSix and not nativeSix,driver.pawn,
   fpInput and fpInput.aimX,fpInput and fpInput.aimY,driver.pc)
  local first,second

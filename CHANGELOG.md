@@ -70,6 +70,15 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 - El adaptador nativo ya no pide a Windows comprobar la memoria de la pila del juego, y recuerda las zonas comprobadas por bloque (1024 entradas en lugar de 8, que en la Escuela se pisaban entre sí). Las comprobaciones bajan a unas 60 por segundo.
 - El adaptador nativo se compila ahora con MinGW (instrucciones en `tools/native-build/README.md`).
 
+## Cámara dinámica
+
+- **Nuevo modo, basado en la cámara de Another Me.** En **Multijugador → 2 → 8 · Dinámica**, los dos comparten la cámara mientras caben en ella. Cuando uno se sale del cuadro la pantalla se divide sola, y se vuelve a unir cuando se reúnen.
+- La línea entra y sale animada, en vertical o en horizontal según hacia dónde se separaron, y cada jugador queda en el lado donde estaba.
+- Los personajes no se encogen al dividir. Si un jugador queda cerca del borde de su mitad, esa cámara gira un poco hacia él y vuelve sola.
+- La mitad de P1 empieza donde estaba la cámara compartida y la de P2 entra desde negro. En escenas, muertes y cargas se vuelve a pantalla completa.
+- No se combina con la primera persona de P2, que sigue en las dos divididas fijas. Los demás modos no cambian.
+- El adaptador nativo pasa a ser `ln2_native_30.dll`. Si no reconoce los datos de la pantalla dividida del motor, no los toca: el modo funciona igual, sin la línea animada, y lo anota en el registro.
+
 ## Choque entre jugadores
 
 - **Los dos Monos ya no se atraviesan.** Chocan entre sí, como Mono y Six. Si el juego o el teletransporte los coloca en el mismo sitio, no se quedan encajados: vuelven a chocar cuando se separan. En las escenas, los rescates y los impulsos no chocan.

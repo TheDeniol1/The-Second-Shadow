@@ -160,6 +160,13 @@ assert(view.fillScreen and saved:find('camera.fill=1',1,true) and view.cameraMod
 assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
 loop()
 assert(view.cameraMode==4 and not view.split,'vertical split survives restart')
+clock=clock+1;keys.F6();keys.TWO();keys.EIGHT();loop()
+assert(view.cameraMode==5 and not view.split and saved:find('camera.mode=5',1,true),'camera option 8 selects the dynamic camera')
+assert(loadfile('mods/LN2LocalCoop/scripts/main.lua','t',env))()
+loop()
+assert(view.cameraMode==5 and not view.split,'the dynamic camera survives restart')
+clock=clock+1;keys.F6();keys.TWO();keys.FOUR();loop();keys.F6();loop()
+assert(view.cameraMode==4,'and leaves the other modes available')
 assert(view.fillScreen,'fill-screen preference survives restart')
 -- Exercise the production layout switch with only the engine boundary replaced.
 local function findUpvalue(fn,wanted,seen)
@@ -210,6 +217,11 @@ assert(setSplit(pc,true) and settings.TwoPlayerSplitscreenLayout==0,'live switch
 assert(not setSplit(pc,true) and refreshes==2,'unchanged layout does not refresh every frame')
 view.cameraMode=4
 assert(setSplit(pc,true) and settings.TwoPlayerSplitscreenLayout==1,'live switch back to vertical')
+view.cameraMode=5
+assert(setSplit(pc,true) and settings.TwoPlayerSplitscreenLayout==0,'the dynamic camera splits top and bottom')
+view.splitVertical=true
+assert(setSplit(pc,true) and settings.TwoPlayerSplitscreenLayout==1,'or side by side')
+view.cameraMode=4
 view.cameraMode=3;setSplit(pc,true)
 assert(setSplit(pc,false) and settings.TwoPlayerSplitscreenLayout==1 and not settings.bUseSplitscreen,
  'leaving split restores the original layout after repeated switches')
@@ -327,7 +339,7 @@ assert(view.menuCursor==2,'Down moves to the next option')
 pressed={Gamepad_FaceButton_Bottom=true};loop();pressed={};loop()
 assert(view.menuPage=='camera' and view.menuCursor==1,'A confirms the selected option and opens its page')
 pressed={Gamepad_DPad_Up=true};loop();pressed={};loop()
-assert(view.menuCursor==7,'Up wraps to the last option')
+assert(view.menuCursor==8,'Up wraps to the last option')
 assert(menuOptions.multiplayer.back(),'Back is handled on a sub-page');loop()
 assert(view.menuPage=='home' and view.menuCursor==2,'Back returns to the option it came from')
 assert(not menuOptions.multiplayer.back(),'Back on the first page lets the game menu close it')

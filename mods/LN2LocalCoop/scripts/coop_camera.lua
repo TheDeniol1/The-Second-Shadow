@@ -180,7 +180,8 @@ function C:frame(now,view,pc)
    self.api.camera_zoom(amount,track,blend or 0);self.amount=amount
    if moved then
     local r,u=self.shiftRight,self.shiftUp
-    self.api.camera_offset(right.X*r+up.X*u,right.Y*r+up.Y*u,right.Z*r+up.Z*u)
+    self.world={right.X*r+up.X*u,right.Y*r+up.Y*u,right.Z*r+up.Z*u}
+    self.api.camera_offset(self.world[1],self.world[2],self.world[3])
    else
     self.api.camera_offset(0,0,0)
    end

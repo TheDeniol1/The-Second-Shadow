@@ -1,0 +1,205 @@
+-- Cámara dinámica: los dos comparten la cámara mientras caben en ella; cuando uno se sale,
+-- la pantalla se divide sola y vuelve a unirse al reunirse. La línea entra y sale animada,
+-- en vertical o en horizontal según cómo se separaron, y cada jugador queda en el lado donde
+-- estaba. Adaptada de la cámara de Another Me (el mod de Little Nightmares).
+local S={};S.__index=S
+S.config={
+ splitEdge=.9, -- compartida: se divide si un jugador pasa de aquí (1 = borde) o queda detrás
+ splitDelay=.2, -- segundos fuera antes de dividir (un cambio de plano no cuenta)
+ together=.35, -- muy juntos en pantalla: aunque estén en el borde, no se divide
+ mergeEdge=.7, -- dividida: se une si la mitad de P1 ve a los dos dentro de esto
+ minGap=1.5, -- segundos mínimos entre dividir y unir
+ animTime=.45, -- lo que tarda la línea en entrar o salir
+ fade=.5, -- la mitad de P2 entra desde negro
+ openVertical=1.15,openHorizontal=1.4, -- cuánto más abierta que la pantalla completa ve cada mitad
+}
+-- Cada mitad es más estrecha (o más baja) que el plano del nivel: si su jugador pasa de
+-- `edge`, esa cámara gira lo justo hacia él y vuelve despacio cuando está centrado.
+S.aiming={edge=.45,speed=3,back=.5,center=.2,max=25}
+
+function S.new(api)
+ return setmetatable({api=api,p=0,aim={0,0}},S)
+end
+
+-------------------------------------------------------------------- Decisión (sin el juego)
+local function outside(point,edge)
+ return point==nil or math.abs(point.x)>edge or math.abs(point.y)>edge
+end
+-- first y second: posición de cada uno en la vista de P1, de -1 a 1 (y hacia abajo); nil = detrás.
+function S:choose(first,second,aspect)
+ local dx,dy
+ if first and second then dx,dy=(second.x-first.x)*aspect,second.y-first.y
+ elseif second then dx,dy=second.x*aspect,second.y
+ elseif first then dx,dy=-first.x*aspect,-first.y
+ else dx,dy=1,0 end
+ self.vertical=math.abs(dx)>=math.abs(dy)
+ self.firstLeads=(self.vertical and dx or dy)>=0
+end
+function S:decide(first,second,aspect,now)
+ local cfg=S.config
+ local dt=self.last and math.max(0,math.min(.1,now-self.last)) or 0
+ if self.last and now<self.last then self.changed,self.apartSince=nil,nil end
+ self.last=now
+ local settled=not self.changed or now-self.changed>=cfg.minGap
+ if self.want then
+  if settled and not outside(first,cfg.mergeEdge) and not outside(second,cfg.mergeEdge) then
+   self.want,self.changed=false,now
+  end
+ else
+  local apart=outside(first,cfg.splitEdge) or outside(second,cfg.splitEdge)
+  if apart and first and second then
+   local dx,dy=second.x-first.x,second.y-first.y
+   apart=dx*dx+dy*dy>=cfg.together^2
+  end
+  self.apartSince=apart and (self.apartSince or now) or nil
+  -- La línea que sale termina antes de que entre otra: la orientación no salta.
+  if apart and settled and self.p<=0 and now-self.apartSince>=cfg.splitDelay then
+   self:choose(first,second,aspect)
+   self.want,self.changed,self.apartSince=true,now,nil
+  end
+ end
+ local step=self.animated==false and 1 or dt/cfg.animTime
+ self.p=self.want and math.min(1,self.p+step) or math.max(0,self.p-step)
+ return self.want or self.p>0
+end
+-- Escena, muerte, carga o menú principal: pantalla completa ya.
+function S:reset()
+ self.want,self.p,self.changed,self.apartSince,self.last=false,0,nil,nil,nil
+end
+-- Rectángulos {ancho, alto, x, y} de P1 y P2; p: cuánto ha entrado la línea.
+function S.rects(vertical,firstLeads,p)
+ local share=math.max(.02,math.min(.5,.5*p))
+ local main=1-share
+ local a,b=firstLeads and 0 or share,firstLeads and main or 0
+ if vertical then return {main,1,a,0},{share,1,b,0} end
+ return {1,main,0,a},{1,share,0,b}
+end
+-- Las cámaras mantienen el ancho: con este factor los personajes no se encogen al dividir.
+function S.factor(vertical,width,p)
+ local open=vertical and S.config.openVertical or S.config.openHorizontal
+ return (vertical and width or 1)*(1+(open-1)*p)
+end
+function S.aimStep(offset,value,tangent,dt)
+ local cfg=S.aiming
+ if not value then return offset end
+ local excess=value-math.max(-cfg.edge,math.min(cfg.edge,value))
+ if excess~=0 then offset=offset+math.deg(math.atan(excess*tangent))*math.min(1,cfg.speed*dt)
+ elseif math.abs(value)<cfg.center then offset=offset*(1-math.min(1,cfg.back*dt)) end
+ return math.max(-cfg.max,math.min(cfg.max,offset))
+end
+
+-------------------------------------------------------------------- Juego
+-- Posición de un personaje en la vista de una cámara, y la tangente de su medio campo horizontal.
+function S:project(camera,pawn,aspect)
+ local lib=self.api.math()
+ local rotation,origin,fov=camera:GetCameraRotation(),camera:GetCameraLocation(),camera:GetFOVAngle()
+ if not (fov and fov>1 and fov<175) then return end
+ local at=pawn:K2_GetActorLocation()
+ local x,y,z=at.X-origin.X,at.Y-origin.Y,at.Z-origin.Z
+ local function along(axis)return x*axis.X+y*axis.Y+z*axis.Z end
+ local tangent=math.tan(math.rad(fov)/2)
+ local depth=along(lib:GetForwardVector(rotation))
+ if depth<=1 then return nil,tangent end
+ return {x=along(lib:GetRightVector(rotation))/depth/tangent,y=-along(lib:GetUpVector(rotation))/depth/(tangent/aspect)},tangent
+end
+-- ¿Dividida en este paso? view: {now, allowed, frozen, pc, first, second}.
+function S:update(view)
+ if not view.allowed then self:reset();return false end
+ if view.frozen then self.last=nil;return self.want or self.p>0 end
+ self.animated=self.api.native().split_rect~=nil and not self.rectFailed
+ local camera=view.pc.PlayerCameraManager
+ local aspect=16/9 -- a pantalla completa el juego mantiene su proporción
+ if self.rect then aspect=self:viewAspect(view.pc,self.rect[1]) end
+ return self:decide(self:project(camera,view.first,aspect),self:project(camera,view.second,aspect),aspect,view.now)
+end
+function S:viewAspect(pc,rect)
+ local size=self.api.size(pc)
+ return size.X*rect[1]/(size.Y*rect[2])
+end
+-- Al dividir, la mitad de P1 empieza justo donde estaba la cámara compartida.
+function S:open(camera,pc2)
+ self.carry={zoom=camera.amount or 0,offset=camera.shifted and camera.world or nil,left=1}
+ self.aim,self.applied={0,0},nil
+ self.opened=true
+ local ok,err=pcall(function()
+  pc2.PlayerCameraManager:StartCameraFade(1,0,S.config.fade,{R=0,G=0,B=0,A=1},false,false)
+ end)
+ if not ok then self.api.log('Cámara dinámica: '..tostring(err)) end
+ self.api.log('Cámara dinámica: se divide '..(self.vertical and 'en vertical' or 'en horizontal')
+  ..(self.firstLeads and ', P1 a la izquierda o arriba' or ', P1 a la derecha o abajo'))
+end
+-- Coloca la línea y las dos vistas. Llamar cada paso mientras está dividida.
+function S:apply(now,pc,pc2,first,second)
+ local native=self.api.native()
+ local dt=self.applied and math.max(0,math.min(.1,now-self.applied)) or 0
+ self.applied=now
+ if not self.animated then self.firstLeads=true end
+ local a,b=S.rects(self.vertical,self.firstLeads,self.animated and self.p or 1)
+ if self.animated then
+  local ok,done=pcall(native.split_rect,self.api.viewport():GetAddress(),self.vertical and 1 or 0,
+   a[1],a[2],a[3],a[4],b[1],b[2],b[3],b[4])
+  if not (ok and done) then
+   self.rectFailed,self.animated,self.firstLeads=true,false,true
+   a,b=S.rects(self.vertical,true,1)
+   self.api.log('Cámara dinámica: sin línea animada ('..(ok and 'datos del motor distintos' or tostring(done))..')')
+  end
+ end
+ self.rect={a,b}
+ if not native.split_aim then return end
+ local carry=self.carry
+ carry.left=math.max(0,carry.left-dt/S.config.animTime)
+ local ease=carry.left*carry.left*(3-2*carry.left)
+ for index,view in ipairs({{pc,first,a},{pc2,second,b}}) do
+  local camera,rect=view[1].PlayerCameraManager,view[3]
+  local aspect=self:viewAspect(pc,rect)
+  local point,tangent=self:project(camera,view[2],aspect)
+  if point then
+   self.aim[index]=S.aimStep(self.aim[index],self.vertical and point.x or point.y,self.vertical and tangent or tangent/aspect,dt)
+  end
+  local turn=self.aim[index]*self.p
+  local factor=S.factor(self.vertical,rect[1],self.p)
+  local x,y,z=0,0,0
+  if index==1 then
+   factor=factor*(1+carry.zoom*ease)
+   if carry.offset then x,y,z=carry.offset[1]*ease,carry.offset[2]*ease,carry.offset[3]*ease end
+  end
+  native.split_aim(index-1,factor,self.vertical and 0 or -turn,self.vertical and turn or 0,x,y,z)
+ end
+end
+-- Lo que usa el bucle principal. Un error aquí apaga solo esta cámara: se queda la compartida.
+function S:fail(err)
+ self.failed=true
+ self:close();self:reset()
+ self.api.log('Cámara dinámica, se queda compartida: '..tostring(err))
+end
+function S:wants(state,view)
+ local split=false
+ if not self.failed then
+  local ok,result=pcall(self.update,self,view)
+  if ok then split=result else self:fail(result) end
+ end
+ state.splitVertical=self.vertical
+ state.splitFlipped=split and not self.firstLeads
+ return split
+end
+function S:drive(camera,now,pc,pc2,first,second)
+ local ok,err=pcall(function()
+  if not camera.split then self:open(camera,pc2);camera:stop() end
+  camera:syncSplit(now,pc,true,false)
+  self:apply(now,pc,pc2,first,second)
+ end)
+ if not ok then self:fail(err) end
+end
+-- Vuelve a la pantalla completa y deja el motor con sus valores.
+function S:close()
+ if not self.opened then return end
+ self.opened,self.rect,self.carry,self.applied=nil,nil,nil,nil
+ local native=self.api.native()
+ local ok,err=pcall(function()
+  if native.split_aim then native.split_aim(0);native.split_aim(1) end
+  local viewport=self.api.viewport()
+  if native.split_rect and self.api.live(viewport) then native.split_rect(viewport:GetAddress()) end
+ end)
+ if not ok then self.api.log('Cámara dinámica: '..tostring(err)) end
+end
+return S

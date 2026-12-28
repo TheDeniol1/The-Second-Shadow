@@ -950,6 +950,107 @@ static void apply_first_person(unsigned char *view,int index){
  for(int i=0;i<6;i++)pov[i]=first_person_pov[index][i];
  *(float*)(view+0x1a38)=first_person_pov[index][6];
 }
+/* Dynamic split: each half keeps the scale of the full view, turns slightly towards its own
+   player and starts where the shared camera was. Applied to the displayed POV after the game
+   computes it and taken back before the next update, so the game never reads our values. */
+typedef struct { float factor,pitch,yaw,offset[3]; } SplitAim;
+typedef struct { uintptr_t view; float time,original[7],applied[7]; } SplitPov;
+static SplitAim split_aims[2];
+static SplitPov split_povs[2];
+static DWORD split_aim_stamp;
+static void restore_split_aim(int index){
+ SplitPov *saved=&split_povs[index];
+ if(saved->view && readable(saved->view,0x1a3c) && *(float*)(saved->view+0x1a10)==saved->time &&
+    !memcmp((void*)(saved->view+0x1a20),saved->applied,sizeof(saved->applied)))
+  memcpy((void*)(saved->view+0x1a20),saved->original,sizeof(saved->original));
+ saved->view=0;
+}
+static void apply_split_aim(unsigned char *view,int index){
+ SplitAim *aim=&split_aims[index];
+ /* Lua renews the values every tick: without it the game's own view comes back by itself. */
+ if(aim->factor<=0 || camera_mode!=2 || GetTickCount()-split_aim_stamp>500 || !readable((uintptr_t)view,0x1a3c))return;
+ float *pov=(float*)(view+0x1a20);
+ float fov=pov[6];
+ if(!(fov>5 && fov<150))return;
+ SplitPov *saved=&split_povs[index];
+ saved->view=(uintptr_t)view;
+ saved->time=*(float*)(view+0x1a10);
+ memcpy(saved->original,pov,sizeof(saved->original));
+ const double half_rad=0.008726646259971648;
+ for(int i=0;i<3;i++)pov[i]+=aim->offset[i];
+ pov[3]+=aim->pitch;
+ pov[4]+=aim->yaw;
+ pov[6]=(float)(atan(tan(fov*half_rad)*aim->factor)/half_rad);
+ memcpy(saved->applied,pov,sizeof(saved->applied));
+}
+/* split_aim(view, factor, pitch, yaw, x, y, z): horizontal lens factor, turn in degrees and
+   world offset for one half. split_aim(view) leaves it as the game computes it. */
+static int split_aim(lua_State *L){
+ int valid=0;long long index=toint(L,1,&valid);
+ if(!valid || index<0 || index>1)return luaerr(L,"Expected split view zero or one");
+ if(game_thread && GetCurrentThreadId()!=game_thread)return luaerr(L,"Split aim must run on the game thread");
+ if(gettop(L)<7){split_aims[index].factor=0;restore_split_aim((int)index);return 0;}
+ static const double limit[6]={4,45,45,1000,1000,1000};
+ float value[6];
+ for(int i=0;i<6;i++){
+  int ok=0;double v=tonum(L,i+2,&ok);
+  if(!ok || !(v>=-limit[i] && v<=limit[i]))return luaerr(L,"Invalid split aim");
+  value[i]=(float)v;
+ }
+ if(!(value[0]>=.1f))return luaerr(L,"Invalid split lens factor");
+ memcpy(&split_aims[index],value,sizeof(value));
+ split_aim_stamp=GetTickCount();
+ return 0;
+}
+/* Verified object dump: GameViewportClient DebugProperties 0x48 and World 0x78. UE 4.24 keeps
+   TArray<FSplitscreenData> SplitscreenInfo between them (0x58), one entry per layout: 1 = two
+   players top/bottom, 2 = left/right, each with {SizeX,SizeY,OriginX,OriginY} per player.
+   The engine copies them to both players every frame. */
+static const float split_default[2][2][4]={
+ {{1,.5f,0,0},{1,.5f,0,.5f}},
+ {{.5f,1,0,0},{.5f,1,.5f,0}},
+};
+static float *split_known[2];
+static float *split_rects(uintptr_t viewport,int layout){
+ if(!readable(viewport+0x58,0x10))return 0;
+ uintptr_t info=*(uintptr_t*)(viewport+0x58);
+ int layouts=*(int*)(viewport+0x60);
+ if(layouts<5 || layouts>8 || !readable(info,layouts*0x10))return 0;
+ uintptr_t entry=info+(layout+1)*0x10;
+ float *data=*(float**)entry;
+ if(*(int*)(entry+8)!=2 || !readable((uintptr_t)data,32))return 0;
+ /* Only write where the engine's own values were seen first. */
+ if(split_known[layout]!=data){
+  if(memcmp(data,split_default[layout],32))return 0;
+  split_known[layout]=data;
+ }
+ return data;
+}
+/* split_rect(viewport, layout, 8 numbers) places both halves; split_rect(viewport) restores them.
+   Returns false when the engine data is not the expected one. */
+static int split_rect(lua_State *L){
+ int valid=0;uintptr_t viewport=(uintptr_t)toint(L,1,&valid);
+ if(!valid)return luaerr(L,"Expected the game viewport");
+ if(game_thread && GetCurrentThreadId()!=game_thread)return luaerr(L,"Split rectangles must run on the game thread");
+ if(gettop(L)<10){
+  for(int i=0;i<2;i++){
+   float *data=split_known[i]?split_rects(viewport,i):0;
+   if(data)memcpy(data,split_default[i],32);
+  }
+  pushbool(L,1);return 1;
+ }
+ long long layout=toint(L,2,&valid);
+ if(!valid || layout<0 || layout>1)return luaerr(L,"Expected split layout zero or one");
+ float value[8];
+ for(int i=0;i<8;i++){
+  int ok=0;double v=tonum(L,i+3,&ok);
+  if(!ok || !(v>=0 && v<=1) || (i%4<2 && v<.01))return luaerr(L,"Invalid split rectangle");
+  value[i]=(float)v;
+ }
+ float *data=split_rects(viewport,(int)layout);
+ if(data)memcpy(data,value,32);
+ pushbool(L,data!=0);return 1;
+}
 static int camera_fill(lua_State *L){
  int valid=0;long long enabled=toint(L,1,&valid);
  if(!valid || (enabled!=0 && enabled!=1))return luaerr(L,"Expected fill-screen zero or one");
@@ -1135,9 +1236,12 @@ static void camera_update(void *camera,float delta){
  if((uintptr_t)view==second_view && owns_second() &&
     *(uintptr_t*)(owner+0x2b0)==second_view && *(uintptr_t*)(view+0x218)==owner){
   if(camera_mode==2){
+   restore_split_aim(1);
    restore_aspect(&aspect_overrides[1]);
    update_split_camera(update,view,delta);
-   apply_aspect(view,1);apply_first_person(view,1);return;
+   apply_aspect(view,1);
+   if(first_person_on[1])apply_first_person(view,1);else apply_split_aim(view,1);
+   return;
   }
   if(gameplay_view((unsigned char*)first_view))update=(CameraUpdate)(game+0x2009190);
  }
@@ -1146,10 +1250,12 @@ static void camera_update(void *camera,float delta){
  }
  restore_fov();
  restore_offset();
+ restore_split_aim(0);
  restore_aspect(&aspect_overrides[0]);
  update(camera,delta);
  apply_aspect(view,0);
  if(first_person_on[0] && camera_mode==2){apply_first_person(view,0);return;}
+ if(split_aims[0].factor>0 && camera_mode==2){apply_split_aim(view,0);return;}
  int shift=offset_request[0]!=0 || offset_request[1]!=0 || offset_request[2]!=0;
  if((zoom_request<=0 && !shift) || !owns_second())return;
  uintptr_t tracks[2];
@@ -1215,6 +1321,8 @@ static int shared_camera(lua_State *L){
   return luaerr(L,"The shared camera must run on the bound game thread");
  if(!enabled){
   first_person_on[0]=first_person_on[1]=0;
+  split_aims[0].factor=split_aims[1].factor=0;
+  restore_split_aim(0);restore_split_aim(1);
   restore_aspect(&aspect_overrides[0]);restore_aspect(&aspect_overrides[1]);
   restore_fov();
   restore_offset();
@@ -1506,6 +1614,8 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  field(L,"camera_offset",camera_offset);
  field(L,"camera_fill",camera_fill);
  field(L,"first_person",first_person);
+ field(L,"split_aim",split_aim);
+ field(L,"split_rect",split_rect);
  field(L,"gadget",gadget);
  field(L,"raw_move",raw_move);field(L,"key_ids",key_ids);
  field(L,"raw_face",raw_face);
