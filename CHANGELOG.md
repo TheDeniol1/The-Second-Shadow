@@ -75,8 +75,10 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 Las tres se rehicieron a partir de las de Another Me, el mod de Little Nightmares. Se eligen en la primera página, con izquierda y derecha en **Cámara**, o en **Multijugador → 2**.
 
 - **Compartida.** Mira al punto medio entre los dos y se abre poco a poco según lo lejos que estén. Sustituye a «Compartida estable» y a «Encuadre compartido». Ya no vuelve con P1 solo porque P2 entre en otra zona de la cámara: los sigue a los dos hasta unos 22 metros. En los planos fijos manda el juego.
-- **Dividida**, lado a lado o arriba y abajo. Los personajes conservan casi el mismo tamaño que a pantalla completa, cada mitad gira un poco hacia su jugador si se acerca al borde y la de P2 entra desde negro. Nunca hay barras negras, así que la opción «Llenar pantalla» desaparece.
+- **Dividida**, lado a lado o arriba y abajo. Los personajes conservan casi el mismo tamaño que a pantalla completa, cada mitad gira un poco hacia su jugador si se acerca al borde. Nunca hay barras negras, así que la opción «Llenar pantalla» desaparece.
 - **Dinámica.** Los dos comparten la cámara mientras caben en ella. Cuando uno se sale del cuadro la pantalla se divide sola, en vertical o en horizontal según hacia dónde se separaron, y se vuelve a unir cuando se reúnen. Cada jugador queda en el lado donde estaba.
+- **La mitad de P2 ya no sale en negro.** El mod la hacía entrar con un fundido del motor que la cámara de este juego no hace avanzar, y se quedaba en negro. Ahora se ve desde el primer momento. El registro dice a qué distancia queda la cámara de P2.
+- **La dinámica se divide a tiempo.** Usaba el mismo encuadre que la compartida, que se estira hasta tener a los dos lejísimos, y casi nunca llegaba a dividirse. Ahora solo los sigue juntos mientras están cerca, y se une cuando los dos caben de verdad en la pantalla completa.
 - **La línea de la dinámica ahora sí entra y sale animada.** El mod no reconocía la pantalla dividida de este motor, que tiene más formas de repartir la pantalla de las que esperaba, y cortaba de golpe. Si no la reconoce, el registro dice qué encontró.
 - Los movimientos de la cámara se suavizan en cada fotograma. Antes seguían el ritmo del mod y a muchos fps se notaban a saltos.
 - En pausa las vistas no se mueven, y en escenas, muertes y cargas se vuelve a pantalla completa.
@@ -89,6 +91,7 @@ Las tres se rehicieron a partir de las de Another Me, el mod de Little Nightmare
 - **Los valores se ven uno al lado del otro**, con el elegido en blanco: Sí No, Compartida Dividida Dinámica. Izquierda y derecha los cambian.
 - El cooperativo se enciende y se apaga en la primera fila, sin entrar en otra página.
 - **El botón Multijugador del menú principal y de la pausa** copia el de Ajustes: letra, sombra, márgenes, y crece y se aclara igual al elegirlo.
+- **Ese botón sale a la vez que los demás.** Se añade cuando el juego abre el menú, antes de dibujarlo. Antes el mod esperaba a que el menú estuviera a la vista y se veía aparecer tarde.
 
 ## Choque entre jugadores
 

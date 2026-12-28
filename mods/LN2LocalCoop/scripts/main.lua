@@ -1304,6 +1304,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   and live(pc.PlayerCameraManager) and live(driver.pc.PlayerCameraManager)
   and pc.Pawn:IsAlive() and (waitingForBoarding or death:holding() or not pc:IsMoveInputIgnored())
  local dynamic=state.cameraMode==5
+ camera.dynamic=dynamic
  local frozen=state.menu or death:holding() or (split and UE.GetGameplayStatics():IsGamePaused(pc))
  if dynamic then
   split=camera.screen:wants(state,{now=now,allowed=not not split,frozen=frozen,

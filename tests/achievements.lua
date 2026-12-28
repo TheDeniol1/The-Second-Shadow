@@ -152,6 +152,37 @@ do
  assert(not ready:panelReady(host),'the anchor must already be in the panel')
  host.ButtonPanel:AddChild(host.ButtonSettings)
  assert(ready:panelReady(host),'ready once the game placed its buttons')
+ -- Se pone cuando el juego apila el menú, antes de dibujarlo, y una sola vez por menú.
+ local injections,hooks,failing=0,{},false
+ function ready:inject(menu)
+  injections=injections+1
+  local button=widget('Multijugador')
+  if not failing then menu.ButtonPanel:AddChild(button) end
+  self.injected[menu:GetAddress()]={menu=menu,failed=failing or nil,added={{button=button}}}
+ end
+ local realHook=RegisterHook
+ RegisterHook=function(path,fn) hooks[path]=fn end
+ ready:watchShowing()
+ RegisterHook=realHook
+ local pushed=hooks['/Script/Helios.HeliosMenuWidget:OnMenuPushed']
+ local ctx={get=function() return host end}
+ host.IsVisible=function() return false end
+ ready.pending={host}
+ pushed(ctx)
+ assert(injections==1 and ready:has(host),'added as the game pushes the menu, while it is still hidden')
+ hooks['/Script/Helios.HeliosMenuWidget:OnStartFadingIn'](ctx);ready:drainPending()
+ assert(injections==1 and not ready.pending,'only once')
+ -- Otra pausa en la misma dirección de memoria: es un menú nuevo sin botón.
+ host.ButtonPanel=panel();host.ButtonPanel:AddChild(host.ButtonSettings)
+ assert(not ready:has(host),'a new menu at an old address does not count as done')
+ ready.pending={host};ready:drainPending()
+ assert(injections==2 and not ready.pending,'the next frame adds it without any notice from the game')
+ -- El panel aún vacío espera; un menú que falla no se reintenta en cada fotograma.
+ host.ButtonPanel=panel();ready.pending={host};ready:drainPending()
+ assert(injections==2 and #ready.pending==1,'it waits for the buttons of the game')
+ host.ButtonPanel:AddChild(host.ButtonSettings);failing=true
+ for _=1,3 do ready:drainPending() end
+ assert(injections==3 and not ready.pending,'a failure is not repeated')
 end
 -- Clic del botón del juego abre la pantalla; Esc la cierra. Textos en el idioma del mod.
 local state={language='es',enabled=true,playAsSix=false,split=true}

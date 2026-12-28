@@ -9,11 +9,9 @@ S.config={
  splitEdge=.9, -- compartida: se divide si un jugador pasa de aquí (1 = borde) o queda detrás
  splitDelay=.2, -- segundos fuera antes de dividir (un cambio de plano no cuenta)
  together=.35, -- muy juntos en pantalla: aunque estén en el borde, no se divide
- mergeEdge=.7, -- dividida: se une si la mitad de P1 ve a los dos dentro de esto
+ mergeEdge=.6, -- dividida: se une si los dos caben dentro de esto en la pantalla completa de P1
  minGap=1.5, -- segundos mínimos entre dividir y unir
  animTime=.45, -- lo que tarda la línea en entrar o salir
- fade=.5, -- la mitad de P2 entra desde negro
- introFade=1, -- lo mismo en la dividida fija
  openVertical=1.15,openHorizontal=1.4, -- cuánto más abierta que la pantalla completa ve cada mitad
 }
 -- Cada mitad es más estrecha (o más baja) que el plano del nivel: si su jugador pasa de
@@ -122,7 +120,17 @@ function S:update(view)
  local camera=view.pc.PlayerCameraManager
  local aspect=16/9 -- a pantalla completa el juego mantiene su proporción
  if self.rect then aspect=self:viewAspect(view.pc,self.rect[1]) end
- return self:decide(self:project(camera,view.first,aspect),self:project(camera,view.second,aspect),aspect,view.now)
+ local first,second=self:project(camera,view.first,aspect),self:project(camera,view.second,aspect)
+ -- Media pantalla ve menos que la entera: para unir cuenta dónde quedarían al volver a ella.
+ if self.rect and self.want then
+  local wide=S.factor(self.vertical,self.rect[1][1],self.p)
+  local tall=wide*(16/9)/aspect
+  first,second=S.widen(first,wide,tall),S.widen(second,wide,tall)
+ end
+ return self:decide(first,second,aspect,view.now)
+end
+function S.widen(point,wide,tall)
+ return point and {x=point.x*wide,y=point.y*tall}
 end
 function S:viewAspect(pc,rect)
  local size=self.api.size(pc)
@@ -133,12 +141,22 @@ function S:open(camera,pc2)
  self.carry={zoom=camera.amount or 0,offset=camera.shifted and camera.world or nil,left=1}
  self.aim,self.applied={0,0},nil
  self.opened=true
- local ok,err=pcall(function()
-  pc2.PlayerCameraManager:StartCameraFade(1,0,self.fixed and S.config.introFade or S.config.fade,{R=0,G=0,B=0,A=1},false,false)
- end)
- if not ok then self.api.log('Cámara dinámica: '..tostring(err)) end
+ -- Sin fundido de entrada: la cámara de Helios no hace avanzar los del motor, y la mitad de P2
+ -- se quedaba en negro. Si había uno a medias, se quita.
+ local ok,err=pcall(function() pc2.PlayerCameraManager:StopCameraFade() end)
+ if not ok then self.api.log('Pantalla dividida: '..tostring(err)) end
  self.api.log('Pantalla dividida: '..(self.vertical and 'en vertical' or 'en horizontal')
   ..(self.fixed and ' (fija)' or self.firstLeads and ', P1 a la izquierda o arriba' or ', P1 a la derecha o abajo'))
+end
+-- Un segundo después de dividir, para el registro: qué ve la mitad de P2.
+function S:describe(now,pc2,second)
+ self.openedAt=self.openedAt or now
+ if self.described or now-self.openedAt<1 then return end
+ self.described=true
+ local camera=pc2.PlayerCameraManager
+ local at,pawn=camera:GetCameraLocation(),second:K2_GetActorLocation()
+ self.api.log(string.format('Pantalla dividida: la cámara de P2 está a %.0f cm de P2, lente %.0f',
+  math.sqrt((at.X-pawn.X)^2+(at.Y-pawn.Y)^2+(at.Z-pawn.Z)^2),camera:GetFOVAngle()))
 end
 -- Coloca la línea y las dos vistas. Llamar cada paso mientras está dividida.
 function S:apply(now,pc,pc2,first,second)
@@ -209,7 +227,7 @@ function S:drive(camera,now,pc,pc2,first,second,fixed,frozen)
  local ok,err=pcall(function()
   if not camera.split then self:open(camera,pc2);camera:stop() end
   camera:syncSplit(now,pc)
-  if not self.failed then self:apply(now,pc,pc2,first,second) end
+  if not self.failed then self:apply(now,pc,pc2,first,second);self:describe(now,pc2,second) end
  end)
  if not ok then self:fail(err) end
 end
@@ -217,6 +235,7 @@ end
 function S:close()
  if not self.opened then return end
  self.opened,self.rect,self.carry,self.applied=nil,nil,nil,nil
+ self.openedAt,self.described=nil,nil
  local native=self.api.native()
  local ok,err=pcall(function()
   if native.split_aim then native.split_aim(0);native.split_aim(1) end

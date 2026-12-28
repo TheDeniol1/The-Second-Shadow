@@ -8,10 +8,11 @@ local native={split_rect=function(viewport,...)calls[#calls+1]={'rect',viewport,
  split_aim=function(...)calls[#calls+1]={'aim',...}end}
 local lib={GetForwardVector=function()return {X=1,Y=0,Z=0}end,GetRightVector=function()return {X=0,Y=1,Z=0}end,
  GetUpVector=function()return {X=0,Y=0,Z=1}end}
-local fades=0
+local cleared,black=0,false
 local function camera()
  return {IsValid=valid,GetCameraRotation=function()return {}end,GetCameraLocation=function()return {X=0,Y=0,Z=0}end,
-  GetFOVAngle=function()return 90 end,StartCameraFade=function()fades=fades+1 end}
+  GetFOVAngle=function()return 90 end,
+  StartCameraFade=function(_,_,to)black=true end,StopCameraFade=function()cleared,black=cleared+1,false end}
 end
 local function pawn(y,z)return {at={X=1000,Y=y,Z=z or 0},K2_GetActorLocation=function(self)return self.at end}end
 local pc,pc2={PlayerCameraManager=camera()},{PlayerCameraManager=camera()}
@@ -64,7 +65,7 @@ assert(turn<.5,'and it comes back when centred')
 assert(Screen.aimStep(3,.3,1,.02)==3 and Screen.aimStep(3,nil,1,.02)==3,'in between it does not move')
 -- Game side.
 s:reset();b.at={X=1000,Y=950,Z=0};step(.4)
-s:open({amount=.2,shifted=true,world={10,20,30}},pc2);assert(fades==1,"P2's half comes in from black")
+s:open({amount=.2,shifted=true,world={10,20,30}},pc2);assert(cleared==1 and not black,"P2's half is never left under a black fade")
 calls={};s:apply(now,pc,pc2,a,b)
 assert(calls[1][1]=='rect' and calls[1][2]==77 and calls[1][3]==1,'the line is placed on the vertical layout')
 assert(calls[2][2]==0 and calls[2][6]==10 and calls[2][8]==30 and calls[2][3]>1,"P1's view starts where the shared camera was")
@@ -79,6 +80,10 @@ native_ok=false;s:open({},pc2);s:apply(now,pc,pc2,a,b)
 assert(s.rectFailed and s.rect[1][1]==.5 and s.firstLeads and logs[#logs]:find('sin línea animada',1,true),'fallback to fixed halves')
 s:reset();step(.3);assert(s.p==1 and s:update({now=now,allowed=true,pc=pc,first=a,second=b}),'which come in at once')
 native_ok=nil
+-- Joining measures the whole screen, not the half: at 1000 cm P2 is on the edge of P1's half.
+s=new();a.at.Y=0;b.at={X=1000,Y=950,Z=0};step(3);s.rect={Screen.rects(true,true,1)}
+b.at.Y=1100;assert(step(2) and s.want,'far apart it stays split')
+b.at.Y=1000;step(.1);assert(not s.want,'together again when both fit in the whole view')
 -- What the main loop calls, with the real shared camera object.
 s=new();a.at.Y=0;b.at={X=1000,Y=950,Z=0}
 local modes={}
@@ -106,13 +111,15 @@ native.split_aim=function(...)calls[#calls+1]={'aim',...}end
 StaticFindObject=function()return {GetAddress=function()return 5 end}end
 s=new();a.at.Y,b.at.Y=-200,500;state.splitFlipped=nil
 cam:stop();cam:start();cam.amount,modes,calls=0,{},{}
-local shown=fades
+local before_open=cleared;black=true
+logs={}
 local function fixed(mode,seconds,frozen)
  for _=1,math.floor(seconds/.02+.5) do now=now+.02;s:drive(cam,now,pc,pc2,a,b,mode,frozen) end
 end
-fixed(Screen.LEFT_RIGHT,1)
-assert(fades==shown+1 and s.p==1 and s.vertical and s.firstLeads and not s.failed,'side by side at once, P1 on the left')
+fixed(Screen.LEFT_RIGHT,1.2)
+assert(cleared==before_open+1 and not black and s.p==1 and s.vertical and s.firstLeads and not s.failed,'side by side at once, P1 on the left')
 assert(table.concat(modes,','):find('2,fill1',1,true),'both views are filled')
+assert(#logs==2 and logs[2]:find('la cámara de P2 está a 1118 cm de P2, lente 90',1,true),'the log says once what P2 sees: '..table.concat(logs,' | '))
 for _,call in ipairs(calls)do assert(call[1]=='aim','the engine layout is not touched') end
 assert(near(calls[#calls][3],.575) and calls[#calls][5]>0,'each half keeps the size of the characters and turns to its own')
 local turned=calls[#calls][5]

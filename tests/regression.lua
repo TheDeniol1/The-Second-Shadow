@@ -408,6 +408,10 @@ do
  check(lastZoom>.1 and offset[1]>0,'too far apart, it eases back to P1')
  run(4)
  check(lastZoom==0 and offset[1]==0 and not camera.shifted,'all the way')
+ view.edge,view.secondLocation.X=.3,1500;camera.dynamic=true;run(3)
+ check(math.abs(offset[1]-Camera.dynamicConfig.shift)<1 and math.abs(lastZoom-Camera.dynamicConfig.open)<.001,'dynamic barely stretches the shared view')
+ view.edge=1.04;run(3);check(math.abs(lastZoom-Camera.dynamicConfig.open)<.001,'so the one who leaves reaches the edge and it splits')
+ camera.dynamic=nil
  view.edge,view.secondLocation.X=.3,800;run(3)
  blend=42;run(.02);check(lastZoom>.1,'adding a follow camera keeps the framing')
  track,blend=42,nil;run(.02);check(lastZoom>.1,'and so does the adjacent camera taking over')

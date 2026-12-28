@@ -419,10 +419,23 @@ function M:panelReady(menu)
  return ok and ready==true
 end
 
+-- ¿Este menú ya tiene el botón? El juego crea una pausa nueva cada vez y puede reutilizar la
+-- dirección de la anterior: solo cuenta si el botón sigue en el panel de este menú.
+function M:has(menu)
+ local entry=self.injected[menu:GetAddress()]
+ if not entry then return false end
+ if entry.failed then return self.live(entry.menu) end
+ local ok,same=pcall(function()
+  local button=entry.added[1].button
+  return self.live(button) and button:GetParent():GetAddress()==menu.ButtonPanel:GetAddress()
+ end)
+ return ok and same==true
+end
+
 function M:inject(menu)
  if not self.live(menu) then return end
  local key=menu:GetAddress()
- if self.injected[key] then return end
+ if self:has(menu) then return end
  local cls=className(menu)
  if not (cls and HOSTS[cls]) then return end
  self.injected[key]={menu=menu,failed=true}
@@ -472,14 +485,40 @@ function M:inject(menu)
  if not ok then self.log('Menú del juego: no se pudo añadir el botón a '..tostring(cls)..': '..tostring(err)) end
 end
 
-function M:hookHost(cls)
- if self.hooked[cls] then return end
- local path='/Game/Blueprints/Widgets/Menues/'..cls:gsub('_C$','')..'.'..cls..':OnSetupMenu'
- local ok=pcall(RegisterHook,path,function(ctx)
-  local menu=ctx:get()
-  pcall(self.inject,self,menu)
- end)
- self.hooked[cls]=ok and 'hook' or 'poll'
+-- El botón se pone antes de que el menú se dibuje por primera vez, para que salga con los del
+-- juego: cuando el juego lo apila o empieza a mostrarlo y, si esos avisos no llegan, en el
+-- siguiente fotograma (drainPending).
+M.SHOWING={'/Script/Helios.HeliosMenuWidget:OnMenuPushed','/Script/Helios.HeliosMenuWidget:OnStartFadingIn'}
+function M:prepare(menu,via)
+ if not (self.live(menu) and HOSTS[className(menu) or '']) then return false end
+ if self:has(menu) or not self:panelReady(menu) then return false end
+ self:inject(menu)
+ local placed=not self.injected[menu:GetAddress()].failed
+ if placed then self.log('Menú del juego: botón puesto '..via) end
+ return placed
+end
+function M:watchShowing()
+ for _,path in ipairs(M.SHOWING)do
+  local ok,err=pcall(RegisterHook,path,function(ctx)
+   pcall(function() self:prepare(ctx:get(),'al abrirse') end)
+  end)
+  if not ok then self.log('Menú del juego: sin aviso '..path..': '..tostring(err)) end
+ end
+end
+-- Menús nuevos que aún no tienen el botón. Barato si no hay ninguno: corre en cada fotograma.
+function M:drainPending()
+ if not self.pending then return end
+ local keep={}
+ self.waiting=self.waiting or {}
+ for _,menu in ipairs(self.pending)do
+  if self.live(menu) and not self:has(menu) and not self:prepare(menu,'antes de mostrarse') then
+   local key=menu:GetAddress()
+   self.waiting[key]=self.waiting[key] or os.clock()
+   -- Si no se pueden leer los botones del juego, se añade igual con el menú ya a la vista.
+   if os.clock()-self.waiting[key]>1.5 and shown(menu) then self:inject(menu) else keep[#keep+1]=menu end
+  end
+ end
+ if #keep==0 then self.pending,self.waiting=nil,nil else self.pending=keep end
 end
 
 function M:watchMenus()
@@ -1083,30 +1122,7 @@ end
 
 function M:tick(pc,dt)
  local state=self.state
- -- Menús nuevos pendientes de recibir el botón (respaldo si el hook OnSetupMenu no llega).
- if self.pending then
-  local keep={}
-  for _,menu in ipairs(self.pending)do
-   if self.live(menu) then
-    local key=menu:GetAddress()
-    self.seen=self.seen or {}
-    self.seen[key]=self.seen[key] or os.clock()
-    -- En cuanto el juego ha puesto sus botones en el panel se añade el nuestro.
-    -- La espera de 1,5 s queda solo como respaldo si no se pueden leer.
-    local waited=os.clock()-self.seen[key]
-    if shown(menu) and (waited>1.5 or (waited>.1 and self:panelReady(menu))) then self:inject(menu) else
-     keep[#keep+1]=menu
-     self.waitLogged=self.waitLogged or {}
-     if os.clock()-self.seen[key]>5 and not self.waitLogged[key] then
-      self.waitLogged[key]=true
-      local okP,panel=pcall(function() return menu.ButtonPanel end)
-      self.log('Logros: el menú sigue sin mostrarse ('..tostring(className(menu))..', panel='..tostring(okP and self.live(panel))..')')
-     end
-    end
-   end
-  end
-  self.pending=#keep>0 and keep or nil
- end
+ self:drainPending()
  -- Idioma del botón.
  for key,entry in pairs(self.injected)do
   if entry.failed then
@@ -1304,6 +1320,7 @@ function M.install(o)
   pcall(function() self:loadIconHelper() end)
  end
  self:watchMenus()
+ self:watchShowing()
  local last=os.clock()
  -- Mismo hilo que el bucle principal del mod: LoopAsync ejecuta Lua en otro hilo
 -- a la vez que el juego y corrompía el estado de Lua (cierres del juego).
@@ -1315,6 +1332,11 @@ function M.install(o)
    local pc=o.p1 and o.p1()
    if pc then self:tick(pc,dt) end
   end)
+  if not ok and err~=self.lastError then self.lastError=err self.log('Menú del juego: '..tostring(err)) end
+ end)
+ LoopInGameThreadWithDelay(1,function()
+  if not self.pending then return end
+  local ok,err=pcall(self.drainPending,self)
   if not ok and err~=self.lastError then self.lastError=err self.log('Menú del juego: '..tostring(err)) end
  end)
  self.log('Menú del juego: botones listos')

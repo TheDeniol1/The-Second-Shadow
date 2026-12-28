@@ -12,8 +12,12 @@ C.config={
  shift=600, -- lo más que se aparta de la cámara del juego (cm)
  reach=2200, -- más lejos que esto ya no caben juntos: vuelve con P1
 }
+-- Dinámica: solo sigue juntos a los dos mientras están cerca. Al alejarse, el encuadre deja de
+-- estirarse, uno llega al borde y la pantalla se divide (coop_screen).
+C.dynamicConfig=setmetatable({far=900,open=.15,edgeOpen=.15,shift=250},{__index=C.config})
 -- Lente más abierta que admite el juego sin deformar: de 60 a 80 grados.
 C.maxZoom=math.tan(math.rad(40))/math.tan(math.rad(30))-1
+function C:settings() return self.dynamic and C.dynamicConfig or C.config end
 
 function C.new(api,live,log)
  return setmetatable({api=api,live=live,log=log,amount=0},C)
@@ -78,25 +82,26 @@ end
 function C:shiftTarget(view,pc)
  local right,up=self:axes(pc)
  if not right then return 0,0 end
+ local limit=self:settings().shift
  local a,b=view.firstLocation,view.secondLocation
  local half={X=(b.X-a.X)/2,Y=(b.Y-a.Y)/2,Z=(b.Z-a.Z)/2}
  local function along(axis)
   local v=half.X*axis.X+half.Y*axis.Y+half.Z*axis.Z
-  return math.max(-C.config.shift,math.min(C.config.shift,v))
+  return math.max(-limit,math.min(limit,v))
  end
  return along(right),along(up),right,up
 end
 
 local function smooth(t) t=math.max(0,math.min(1,t));return t*t*(3-2*t) end
 -- Cuánto abrir la lente para esa distancia (cm) y ese punto de la pantalla (1 = borde).
-function C.zoomTarget(distance,edge)
- local cfg=C.config
+function C.zoomTarget(distance,edge,cfg)
+ cfg=cfg or C.config
  return math.max(cfg.open*smooth((distance-cfg.near)/(cfg.far-cfg.near)),
-  C.maxZoom*smooth((edge-cfg.edgeFrom)/(cfg.edgeTo-cfg.edgeFrom)))
+  (cfg.edgeOpen or C.maxZoom)*smooth((edge-cfg.edgeFrom)/(cfg.edgeTo-cfg.edgeFrom)))
 end
 
 function C:frame(now,view,pc)
- local cfg=C.config
+ local cfg=self:settings()
  local track,applied,blend=self.api.camera_tracks()
  -- Un plano fijo o una escena: la cámara es la del juego.
  if not track then self:clear();return end
@@ -114,7 +119,7 @@ function C:frame(now,view,pc)
   local distance=math.sqrt((b.X-a.X)^2+(b.Y-a.Y)^2+(b.Z-a.Z)^2)
   if distance<=cfg.reach then
    -- El borde se mide como si la lente no estuviera abierta: abrirla no puede cerrarla.
-   zoom=C.zoomTarget(distance,view.edge*(1+applied/10000))
+   zoom=C.zoomTarget(distance,view.edge*(1+applied/10000),cfg)
    if self.api.camera_offset then goalRight,goalUp,right,up=self:shiftTarget(view,pc) end
   end
  end
