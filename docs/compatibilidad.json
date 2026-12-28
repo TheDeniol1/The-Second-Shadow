@@ -21,8 +21,8 @@
   "six_appearance_gameplay_test": "user_confirmed_dark_six_jumper_and_yellow_raincoat_transitions",
   "default_preferences": "configuracion/preferences-default.ini",
   "native_adapter": {
-    "file": "ln2_native_30.dll",
-    "sha256": "4c67d810ecec7c649785082b60d570f98b6b13b75ce8b51a9403dcc37ce5092f"
+    "file": "ln2_native_31.dll",
+    "sha256": "8741babcc91493a7ee8318e273ddd8bc13cc18f203b85513f3722e4c6b28e06b"
   },
   "mod_version": "1.0.0-beta.1",
   "steam_icons_adapter": {

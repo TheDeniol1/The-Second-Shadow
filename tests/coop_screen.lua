@@ -101,4 +101,32 @@ native.split_aim=function()error('boom')end
 now=now+.02;s:drive(cam,now,pc,pc2,a,b)
 assert(s.failed and not s:wants(state,{now=now,allowed=true,pc=pc,first=a,second=b}) and not state.splitFlipped,'an error only turns this camera off')
 StaticFindObject=findBefore
-print('PASS: dynamic camera split, join, sides, lens, aim, engine layout and fallback.')
+-- The fixed split uses the same halves, whole from the start.
+native.split_aim=function(...)calls[#calls+1]={'aim',...}end
+StaticFindObject=function()return {GetAddress=function()return 5 end}end
+s=new();a.at.Y,b.at.Y=-200,500;state.splitFlipped=nil
+cam:stop();cam:start();cam.amount,modes,calls=0,{},{}
+local shown=fades
+local function fixed(mode,seconds,frozen)
+ for _=1,math.floor(seconds/.02+.5) do now=now+.02;s:drive(cam,now,pc,pc2,a,b,mode,frozen) end
+end
+fixed(Screen.LEFT_RIGHT,1)
+assert(fades==shown+1 and s.p==1 and s.vertical and s.firstLeads and not s.failed,'side by side at once, P1 on the left')
+assert(table.concat(modes,','):find('2,fill1',1,true),'both views are filled')
+for _,call in ipairs(calls)do assert(call[1]=='aim','the engine layout is not touched') end
+assert(near(calls[#calls][3],.575) and calls[#calls][5]>0,'each half keeps the size of the characters and turns to its own')
+local turned=calls[#calls][5]
+fixed(Screen.LEFT_RIGHT,3,true)
+assert(calls[#calls][5]==turned,'a pause does not turn the views')
+s:close();cam:stop();s:reset();calls={}
+fixed(Screen.TOP_BOTTOM,.1)
+assert(not s.vertical and near(calls[#calls][3],1.4),'top and bottom has its own lens')
+s:close();assert(calls[#calls][1]=='rect' and #calls[#calls]==2,'and gives the views back')
+-- Back to dynamic: it starts from the whole screen.
+cam:stop()
+assert(not s:wants(state,{now=now,allowed=true,pc=pc,first=a,second=pawn(-100)}) and s.p==0 and not s.fixed,'the dynamic camera starts together')
+native.split_aim=function()error('boom')end
+s:close();logs={};fixed(Screen.LEFT_RIGHT,.2)
+assert(s.failed and cam.split and #logs==3,'an error leaves the plain split, and nothing repeats in the log: '..table.concat(logs,' | '))
+StaticFindObject=findBefore
+print('PASS: dynamic camera split, join, sides, lens, aim, engine layout and fallback; fixed split on the same halves.')

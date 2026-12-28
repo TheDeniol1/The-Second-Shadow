@@ -19,7 +19,7 @@ local PLACEHOLDER='logro_propio.png'       -- icono provisional de los logros de
 local TEXT={
  button={es='Logros',en='Achievements'},
  multiplayer={es='Multijugador',en='Multiplayer'},
- title={es='LOGROS',en='ACHIEVEMENTS'},
+ title={es='Logros',en='Achievements'},
  steam={es='Steam',en='Steam'},
  mod={es='The Second Shadow',en='The Second Shadow'},
  overlay={es='Ver en Steam',en='Open in Steam'},
@@ -246,7 +246,15 @@ function M:style(text,scale,alpha)
  if object then pcall(function() text:SetFont({FontObject=object,Size=size,TypefaceFontName=FName('None')}) end) end
  local c=g and g.color or WHITE
  pcall(function() text:SetColorAndOpacity({SpecifiedColor={R=c.R,G=c.G,B=c.B,A=alpha or 1},ColorUseRule=0}) end)
+ self:shadow(text)
  return text
+end
+
+-- La sombra de la letra, igual que en los botones del juego.
+function M:shadow(text)
+ local shadow=self.gameFont and self.gameFont.shadow
+ if not shadow then return end
+ pcall(function() text:SetShadowOffset(shadow.offset);text:SetShadowColorAndOpacity(shadow.color) end)
 end
 
 function M:makeText(tree,source,label,size,color)
@@ -271,30 +279,54 @@ function M:makeText(tree,source,label,size,color)
  return text
 end
 
-function M:makeButton(tree,template,label,size)
- local btn=StaticConstructObject(StaticFindObject('/Script/Helios.HeliosButton'),tree)
- local srcText
- if self.live(template) then
-  pcall(function() btn:SetStyle(template.WidgetStyle) end)
-  for _,p in ipairs({'mFadeTime','mMinScale','mMaxScale','mPressedScale','mPressedFadeTime','mMinOpacity','mMaxOpacity',
-   'mShouldPlayClickSound','IsFocusable','ClickMethod','TouchMethod','PressMethod'})do
-   pcall(function() btn[p]=template[p] end)
-  end
-  pcall(function() btn:SetRenderOpacity(template:GetRenderOpacity()) end)
-  pcall(function() srcText=template:GetContent() end)
-  if not self.live(srcText) then srcText=nil end
+-- El aspecto y la animación de un botón del juego (crecer y aclararse al elegirlo, hundirse al
+-- pulsarlo, fondo, márgenes) para los del mod. Se leen números sueltos: pasar estructuras del
+-- juego enteras de un objeto a otro lo cerraba.
+local BUTTON_FIELDS={'mFadeTime','mMinScale','mMaxScale','mPressedScale','mPressedFadeTime','mMinOpacity','mMaxOpacity',
+ 'mShouldPlayClickSound'}
+local COLOR,MARGIN={'R','G','B','A'},{'Left','Top','Right','Bottom'}
+local function numbers(from,names)
+ local result={}
+ for _,name in ipairs(names)do
+  local value=from[name]
+  assert(type(value)=='number',name)
+  result[name]=value
  end
- local text=self:makeText(tree,srcText,label,size)
- btn:SetContent(text)
- if srcText then
+ return result
+end
+function M.buttonLook(button)
+ local look={fields={},brushes={},parts={}}
+ for _,name in ipairs(BUTTON_FIELDS)do
   pcall(function()
-   local from,to=srcText.Slot,text.Slot
-   to:SetPadding(from.Padding)
-   to:SetHorizontalAlignment(from.HorizontalAlignment)
-   to:SetVerticalAlignment(from.VerticalAlignment)
+   local value=button[name]
+   if type(value)=='number' or type(value)=='boolean' then
+    look.fields[name]=value
+    look.parts[#look.parts+1]=name..'='..tostring(value)
+   end
   end)
  end
- return btn,text
+ pcall(function() look.background=numbers(button.BackgroundColor,COLOR) end)
+ for _,name in ipairs({'Normal','Hovered','Pressed','Disabled'})do
+  pcall(function()
+   local brush=button.WidgetStyle[name]
+   look.brushes[name]={draw=brush.DrawAs,tint=numbers(brush.TintColor.SpecifiedColor,COLOR)}
+   look.parts[#look.parts+1]=name..'='..tostring(brush.DrawAs)..'/'..tostring(look.brushes[name].tint.A)
+  end)
+ end
+ pcall(function() look.padding=numbers(button:GetContent().Slot.Padding,MARGIN) end)
+ return look
+end
+function M.applyLook(button,look)
+ for name,value in pairs(look.fields)do pcall(function() button[name]=value end) end
+ if look.background then pcall(function() button:SetBackgroundColor(look.background) end) end
+ for name,brush in pairs(look.brushes)do
+  pcall(function()
+   local mine=button.WidgetStyle[name]
+   if type(brush.draw)=='number' and mine.DrawAs~=brush.draw then mine.DrawAs=brush.draw end
+   local tint=mine.TintColor.SpecifiedColor
+   for _,channel in ipairs(COLOR)do if tint[channel]~=brush.tint[channel] then tint[channel]=brush.tint[channel] end end
+  end)
+ end
 end
 
 local function copySlot(from,to)
@@ -356,6 +388,11 @@ function M:matchGameText(menu,text)
   local c=src.ColorAndOpacity.SpecifiedColor
   text:SetColorAndOpacity({SpecifiedColor={R=c.R,G=c.G,B=c.B,A=c.A},ColorUseRule=0})
   self.gameFont={object=object,size=size,color={R=c.R,G=c.G,B=c.B}}
+  pcall(function()
+   local offset,shade=src.ShadowOffset,src.ShadowColorAndOpacity
+   self.gameFont.shadow={offset={X=offset.X,Y=offset.Y},color={R=shade.R,G=shade.G,B=shade.B,A=shade.A}}
+  end)
+  self:shadow(text)
  end)
  if not ok then self.log('Logros: no se copió el estilo del texto: '..tostring(err)) end
 end
@@ -403,9 +440,15 @@ function M:inject(menu)
    assert(self.live(btn),'no se creó el botón')
    local text=self:makeText(tree,nil,self:t(entry.key),30,WHITE)
    self:matchGameText(menu,text)
-   btn:SetContent(text)
    local anchor
    pcall(function() anchor=menu[entry.anchor(cls)] end)
+   local look=self.live(anchor) and M.buttonLook(anchor) or nil
+   if look then
+    M.applyLook(btn,look)
+    if not self.lookLogged then self.lookLogged=true;self.log('Menú del juego: botón copiado de '..entry.anchor(cls)..': '..table.concat(look.parts,' ')) end
+   end
+   btn:SetContent(text)
+   if look and look.padding then pcall(function() text.Slot:SetPadding(look.padding) end) end
    local okInsert,errInsert=pcall(M.insertBefore,panel,btn,self.live(anchor) and anchor or nil,self.live)
    if not okInsert then
     self.log('Menú del juego: inserción ordenada falló ('..tostring(errInsert)..'), se añade al final')
@@ -495,7 +538,7 @@ function M:buildScreen(pc)
  local root=new('CanvasPanel')
  tree.RootWidget=root
  local bg=new('Image')
- bg:SetColorAndOpacity({R=0,G=0,B=0,A=.93})
+ bg:SetColorAndOpacity({R=0,G=0,B=0,A=.6})
  full(root:AddChildToCanvas(bg))
  local column=new('VerticalBox')
  local cs=root:AddChildToCanvas(column)

@@ -50,12 +50,12 @@ end
 -- El menú con los botones del propio juego: las mismas filas y acciones que el dibujado.
 function Control:nativePages()
  local state=self.state
- state.native=require('native_page').new({kit=self.gameMenu,state=state,live=self.live,log=self.log,version=Menu.version,
+ state.native=require('native_page').new({kit=self.gameMenu,state=state,live=self.live,log=self.log,
   rows=Menu.rows,title=Menu.title,extra=Menu.extra,help=Menu.help,parent=Menu.parentPage,
   down=function(pc,name)return self.menuDown(pc,name) or self.gamepad:menuDown(name)end,
   pad=function(name)return state.menuPage=='controls' and state.controlsPad==true and self.gamepad:p2MenuDown(name)end,
   choose=function(action,pc)self:choose(action,self:bindingPage(),pc);self:syncControls(pc)end,
-  adjust=function(turn)self:adjust(turn)end,
+  adjust=function(turn,_,action)self:adjust(turn,action)end,
   capturing=function()return capturing(state)end,
   focused=function()return self.native:foreground()end})
 end
@@ -85,7 +85,7 @@ function Control:sixLocked(pc) return self:on('extras') and not self:canSelectSi
 function Control:applyCamera()
  local state,camera=self.state,self.camera
  camera:stop()
- camera.framing=state.cameraMode==2 or state.cameraMode==5
+ state.splitFlipped=false
  if state.cameraOriginal or (state.cameraMode~=3 and state.cameraMode~=4) then self.setSplit(self.p1(),false) end
  if camera.screen then camera.screen:close();camera.screen:reset();camera.screen.failed=nil end
  if self.modCamera() and state.enabled and self.native:ready() then camera:start() end
@@ -104,6 +104,17 @@ local function cameraMode(mode)
   self.state.cameraMode=mode
   self:applyCamera()
  end
+end
+-- Cámara desde la primera página: Compartida, Dividida (la última que se usó) o Dinámica.
+function Control:turnCamera(turn)
+ local state=self.state
+ if state.cameraOriginal then return end
+ local mode=state.cameraMode
+ if mode==3 or mode==4 then self.lastSplit=mode end
+ local choices={1,self.lastSplit or 4,5}
+ local at=mode==1 and 1 or mode==5 and 3 or 2
+ local new=choices[math.max(1,math.min(3,at+turn))]
+ if new~=mode then cameraMode(new)(self) end
 end
 local function firstPerson(index)
  return function(self) if self.camera.firstPerson:option(index) then self.save() end end
@@ -127,13 +138,12 @@ local pages={
  play={
   One=function(self) self.toggleCoop() end,
   Two=function(self) if self.state.online then self:go('online') end end},
- camera={One=cameraMode(1),Two=cameraMode(2),Three=cameraMode(3),Four=cameraMode(4),
-  Five=function(self) if not self.state.cameraOriginal then flip('fillScreen')(self) end end,
-  Six=function(self)
+ camera={One=cameraMode(1),Two=cameraMode(4),Three=cameraMode(3),Four=cameraMode(5),
+  Five=function(self)
    self.state.cameraOriginal=not self.state.cameraOriginal
    self:applyCamera()
   end,
-  Seven=go('firstPerson'),Eight=cameraMode(5)},
+  Six=go('firstPerson')},
  firstPerson={One=firstPerson(1),Two=firstPerson(2),Three=firstPerson(3)},
  separation={
   One=distance(function()return true end,function(s)s:cycleMode()end),
@@ -166,7 +176,7 @@ local pages={
    if self.tpControls.capture then return end
    self.state.tp.effects=not self.state.tp.effects;self.save()
   end},
- home={One=go('play'),Two=go('camera'),Four=go('extras'),Seven=go('gamepad'),Eight=go('separation'),
+ home={One=function(self) if self.state.online then self:go('play') else self.toggleCoop() end end,Two=go('camera'),Four=go('extras'),Seven=go('gamepad'),Eight=go('separation'),
   Three=function(self,pc)
    -- Jugando como Six, la opción 3 personaliza a Dark Six en vez de los sombreros de Mono.
    if self.state.playAsSix then self:go('sixStyle') return end
@@ -241,8 +251,10 @@ function Control:choose(action,config,pc)
 end
 
 -- Izquierda / derecha en una fila que se ajusta poco a poco, sin dar la vuelta.
-function Control:adjust(turn)
- if self.state.menuPage=='separation' then
+function Control:adjust(turn,action)
+ if self.state.menuPage=='home' then
+  if action=='Two' then self:turnCamera(turn) end
+ elseif self.state.menuPage=='separation' then
   self.separation:adjustTolerance(turn,false);self.clearSeparation();self.save()
  elseif self.state.menuPage=='firstPerson' then
   self.camera.firstPerson:adjustFov(turn,false);self.save()
@@ -328,7 +340,7 @@ function Control:cursor(pc,choice)
  local row=rows[cursor]
  local usable=row and not row.disabled
  local side=turn('Right','Left')
- if side~=0 and usable and row.adjust then self:adjust(side) end
+ if side~=0 and usable and row.adjust then self:adjust(side,row.action) end
  if self:edge('confirm',self:any(pc,{'Enter','Gamepad_FaceButton_Bottom'})) and not choice and usable then return row.action end
  return choice
 end

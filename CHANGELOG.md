@@ -4,7 +4,7 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 ## Versión
 
-- La versión pasa a **1.0.0-beta.1** y se ve arriba a la derecha del menú Multijugador. También es la primera línea que el mod escribe en `UE4SS.log`, así que cada reporte dice qué versión era.
+- La versión pasa a **1.0.0-beta.1** y se ve en **Multijugador → 4 · Extras**. También es la primera línea que el mod escribe en `UE4SS.log`, así que cada reporte dice qué versión era.
 - La versión vive en un solo archivo, `coop_version.lua`. `tools/empaquetar.py` la lee de ahí, comprueba que `package.json` y `docs/compatibilidad.json` dicen lo mismo y, al terminar, abre el ZIP para confirmar que trae todo.
 
 ## Opciones
@@ -70,18 +70,30 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 - El adaptador nativo ya no pide a Windows comprobar la memoria de la pila del juego, y recuerda las zonas comprobadas por bloque (1024 entradas en lugar de 8, que en la Escuela se pisaban entre sí). Las comprobaciones bajan a unas 60 por segundo.
 - El adaptador nativo se compila ahora con MinGW (instrucciones en `tools/native-build/README.md`).
 
-## Cámara dinámica
+## Cámaras
 
-- **Nuevo modo, basado en la cámara de Another Me.** En **Multijugador → 2 → 8 · Dinámica**, los dos comparten la cámara mientras caben en ella. Cuando uno se sale del cuadro la pantalla se divide sola, y se vuelve a unir cuando se reúnen.
-- La línea entra y sale animada, en vertical o en horizontal según hacia dónde se separaron, y cada jugador queda en el lado donde estaba.
-- Los personajes no se encogen al dividir. Si un jugador queda cerca del borde de su mitad, esa cámara gira un poco hacia él y vuelve sola.
-- La mitad de P1 empieza donde estaba la cámara compartida y la de P2 entra desde negro. En escenas, muertes y cargas se vuelve a pantalla completa.
-- No se combina con la primera persona de P2, que sigue en las dos divididas fijas. Los demás modos no cambian.
-- El adaptador nativo pasa a ser `ln2_native_30.dll`. Si no reconoce los datos de la pantalla dividida del motor, no los toca: el modo funciona igual, sin la línea animada, y lo anota en el registro.
+Las tres se rehicieron a partir de las de Another Me, el mod de Little Nightmares. Se eligen en la primera página, con izquierda y derecha en **Cámara**, o en **Multijugador → 2**.
+
+- **Compartida.** Mira al punto medio entre los dos y se abre poco a poco según lo lejos que estén. Sustituye a «Compartida estable» y a «Encuadre compartido». Ya no vuelve con P1 solo porque P2 entre en otra zona de la cámara: los sigue a los dos hasta unos 22 metros. En los planos fijos manda el juego.
+- **Dividida**, lado a lado o arriba y abajo. Los personajes conservan casi el mismo tamaño que a pantalla completa, cada mitad gira un poco hacia su jugador si se acerca al borde y la de P2 entra desde negro. Nunca hay barras negras, así que la opción «Llenar pantalla» desaparece.
+- **Dinámica.** Los dos comparten la cámara mientras caben en ella. Cuando uno se sale del cuadro la pantalla se divide sola, en vertical o en horizontal según hacia dónde se separaron, y se vuelve a unir cuando se reúnen. Cada jugador queda en el lado donde estaba.
+- **La línea de la dinámica ahora sí entra y sale animada.** El mod no reconocía la pantalla dividida de este motor, que tiene más formas de repartir la pantalla de las que esperaba, y cortaba de golpe. Si no la reconoce, el registro dice qué encontró.
+- Los movimientos de la cámara se suavizan en cada fotograma. Antes seguían el ritmo del mod y a muchos fps se notaban a saltos.
+- En pausa las vistas no se mueven, y en escenas, muertes y cargas se vuelve a pantalla completa.
+- La primera persona de P2 sigue disponible en las dos divididas.
+- El adaptador nativo pasa a ser `ln2_native_31.dll`.
+
+## Menús
+
+- **El menú Multijugador se ve como los del juego.** El título y su raya, y los iconos de Confirmar y Atrás de abajo a la derecha, son los del propio juego (los iconos cambian solos entre teclado y mando). Ya no oscurece el fondo ni escribe ayudas en las esquinas. Si alguna pieza no se puede usar, el mod pone la suya y lo anota en el registro.
+- **Los valores se ven uno al lado del otro**, con el elegido en blanco: Sí No, Compartida Dividida Dinámica. Izquierda y derecha los cambian.
+- El cooperativo se enciende y se apaga en la primera fila, sin entrar en otra página.
+- **El botón Multijugador del menú principal y de la pausa** copia el de Ajustes: letra, sombra, márgenes, y crece y se aclara igual al elegirlo.
 
 ## Choque entre jugadores
 
-- **Los dos Monos ya no se atraviesan.** Chocan entre sí, como Mono y Six. Si el juego o el teletransporte los coloca en el mismo sitio, no se quedan encajados: vuelven a chocar cuando se separan. En las escenas, los rescates y los impulsos no chocan.
+- **Los dos Monos ya no se atraviesan.** Chocan entre sí, como Mono y Six. El juego cambia el perfil de choque de cada Mono al andar, saltar o agarrarse, y con eso borraba el choque que ponía el mod: ahora se repone en cada paso y, si aun así se meten uno en otro, el que se mueve se aparta.
+- En escaleras, cornisas, escenas, rescates e impulsos no chocan. Después de saltar juntos se separan con suavidad en lugar de quedarse encajados.
 - Se apaga en **Multijugador → 4 → 8 · Choque entre jugadores** (`players.collision` en `preferences.ini`), por ejemplo si se estorban en un paso estrecho.
 
 ## Puntos de control

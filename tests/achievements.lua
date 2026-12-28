@@ -159,7 +159,7 @@ local menu=GameMenu.new({state=state,live=live,log=function()end,registry=regist
  playing=function() return true end})
 assert(menu:t('button')=='Logros','Spanish label')
 state.language='en'
-assert(menu:t('button')=='Achievements' and menu:t('title')=='ACHIEVEMENTS','English label')
+assert(menu:t('button')=='Achievements' and menu:t('title')=='Achievements','English label')
 local opened,closed=0,0
 menu.openScreen=function(self) self.open=true opened=opened+1 self.openedAt=os.clock() self.checkedPush=true end
 menu.closeScreen=function(self) self.open=false closed=closed+1 end

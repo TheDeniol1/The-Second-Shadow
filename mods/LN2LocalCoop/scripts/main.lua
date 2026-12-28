@@ -183,11 +183,11 @@ do
   state.cameraOriginal,state.cameraMode=true,1
  end
 end
--- The mod drives the shared camera in stable (1), shared framing (2) and, while the players are together,
--- dynamic (5), unless Original is on.
-local function modCamera()return not state.cameraOriginal and (state.cameraMode==1 or state.cameraMode==2 or state.cameraMode==5)end
-camera.framing=state.cameraMode==2 or state.cameraMode==5
-state.fillScreen=('\n'..savedPreferences..'\n'):match('\ncamera%.fill=1\r?\n')~=nil
+-- Modos guardados: 1 compartida, 3 dividida arriba y abajo, 4 dividida lado a lado, 5 dinámica.
+-- El 2 (Encuadre compartido) ya es la compartida. La cámara del mod sigue a los dos en la
+-- compartida y, mientras están juntos, en la dinámica, salvo con el Encuadre original.
+if state.cameraMode==2 then state.cameraMode=1 end
+local function modCamera()return not state.cameraOriginal and (state.cameraMode==1 or state.cameraMode==5)end
 camera.firstPerson:load(savedPreferences)
 -- La observación de consultas de jugador (Sujeto) es solo para investigar
 -- eventos nuevos: revisa cada consulta del juego y daba tirones en la Escuela.
@@ -318,7 +318,6 @@ local function save()
   f:write('separation.tolerance='..separation.tolerance..'\nseparation.notice='..(separation.notice and '1' or '0')
    ..'\nseparation.tv='..(separation.tv and '1' or '0')..'\n')
   f:write('camera.original='..(state.cameraOriginal and '1' or '0')..'\n')
-  f:write('camera.fill='..(state.fillScreen and '1' or '0')..'\n')
   f:write(camera.firstPerson:serialize())
   f:write('ui.language='..state.language..'\n')
   f:write('rescue.air='..(state.airRescue and '1' or '0')..'\n')
@@ -1305,16 +1304,14 @@ LoopInGameThreadWithDelay(16,safe(function()
   and live(pc.PlayerCameraManager) and live(driver.pc.PlayerCameraManager)
   and pc.Pawn:IsAlive() and (waitingForBoarding or death:holding() or not pc:IsMoveInputIgnored())
  local dynamic=state.cameraMode==5
+ local frozen=state.menu or death:holding() or (split and UE.GetGameplayStatics():IsGamePaused(pc))
  if dynamic then
-  split=camera.screen:wants(state,{now=now,allowed=not not split,
-   frozen=state.menu or death:holding() or (split and UE.GetGameplayStatics():IsGamePaused(pc)),
+  split=camera.screen:wants(state,{now=now,allowed=not not split,frozen=frozen,
    pc=pc,first=split and pc.Pawn,second=driver.pawn})
  end
  if setSplit(pc,not not split) then clearSeparation() end
- if state.split and dynamic then camera.screen:drive(camera,now,pc,driver.pc,pc.Pawn,driver.pawn)
- elseif state.split then
-  camera.screen:close()
-  camera:syncSplit(now,pc,state.fillScreen,state.cameraMode==3)
+ if state.split then
+  camera.screen:drive(camera,now,pc,driver.pc,pc.Pawn,driver.pawn,not dynamic and state.cameraMode or nil,frozen)
  elseif camera.split then
   camera:stop();camera.screen:close()
   if modCamera() and state.enabled and native:ready() then camera:start() end

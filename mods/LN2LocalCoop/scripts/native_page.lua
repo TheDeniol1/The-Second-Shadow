@@ -5,6 +5,11 @@
 -- ratón y los sonidos son los del juego. Las páginas comparten esa pantalla: al pasar de una
 -- a otra solo cambian los textos. Lo que dice cada fila y lo que hace sale de coop_menu y de
 -- las mismas acciones que la página dibujada (coop_ui), que vuelve sola si algo falla.
+--
+-- El aspecto también es el del juego: el título y su raya salen de su aviso de confirmación
+-- (WDG_ConfirmPrompt), los iconos de Confirmar y Atrás son su propia barra (WDG_InputIcons),
+-- que cambia sola entre teclado y mando, y las filas copian el botón de Ajustes. Sin fondo
+-- propio: detrás está el mismo que en el menú del que se viene.
 local Locale=require('coop_locale')
 local Page={}
 Page.__index=Page
@@ -22,15 +27,17 @@ local STOP=3                                -- EUINavigationRule
 local SIDE=720                              -- ancho de cada mitad de una fila
 local ROW_SIZE=42                           -- letra de las filas: la del botón del juego, si no es mayor
 local TOP=.195                              -- dónde empieza la lista, en altos de pantalla
+local HEAD=.07                              -- y dónde el título del juego
 local OPEN_LIMIT,CLOSE_LIMIT,SETTLE_LIMIT,FOCUS_LIMIT=1.5,1.5,1,2.5
 local BACK_LIMIT=.15                        -- lo que se espera al «volver» del juego
 local BLINK=.05                             -- fundido al volver de una página
 -- Valores del menú del juego del que se viene: así la página se comporta igual.
 local MENU_FIELDS={'mFadeTime','mShowMouseCursor','mShouldPlayBackSound','mForceFocusOnButtonPanel','mFlowDirection'}
-local BUTTON_FIELDS={'mFadeTime','mMinScale','mMaxScale','mPressedScale','mPressedFadeTime','mMinOpacity','mMaxOpacity',
- 'mShouldPlayClickSound'}
+local PROMPT='/Game/Blueprints/Widgets/Menues/WDG_ConfirmPrompt.WDG_ConfirmPrompt_C'
+local ICONS='/Game/Blueprints/Widgets/SpecializedWidgets/WDG_InputIcons.WDG_InputIcons_C'
+local CHOICES,FAINT=3,.38                   -- valores que caben en una fila; el que no está puesto
 
--- o: kit (game_menu), state, live, log, version, clock, focused()
+-- o: kit (game_menu), state, live, log, clock, focused()
 --    rows(state), title(page), extra(state), help(state), parent(page): lo que se muestra
 --    choose(accion,pc), adjust(sentido,pc), capturing(): lo que hace
 --    down(pc,tecla), pad(boton): teclas y mando de P1, y mando de P2 donde también vale
@@ -120,6 +127,23 @@ local function copy(from,to,fields)
  return table.concat(parts,' ')
 end
 
+-- Una clase del juego, cargándola si hace falta.
+function Page:class(path)
+ local class=StaticFindObject(path)
+ if not self.live(class) then
+  pcall(LoadAsset,(path:gsub('_C$','')))
+  class=StaticFindObject(path)
+ end
+ return assert(self.live(class) and class,'no está '..path)
+end
+
+-- Una pieza del juego. Si no se puede usar, la página pone la suya.
+function Page:piece(name,make)
+ local ok,result=pcall(make)
+ if ok and result then return result end
+ self.log('Página nativa: sin '..name..' del juego: '..tostring(result))
+end
+
 function Page:build(pc)
  local kit=self.kit
  local lib=StaticFindObject('/Script/UMG.Default__WidgetBlueprintLibrary')
@@ -143,27 +167,40 @@ function Page:build(pc)
   slot:SetAutoSize(true)
   return slot
  end
- local shade=new('Image')
- shade:SetColorAndOpacity({R=0,G=0,B=0,A=.62})
- local full=root:AddChildToCanvas(shade)
- full:SetAnchors({Minimum={X=0,Y=0},Maximum={X=1,Y=1}})
- full:SetOffsets({Left=0,Top=0,Right=0,Bottom=0})
  local screen={widget=w,tree=tree,rows={},byAddress={}}
- screen.title=text(66)
- pin(screen.title,.5,.075,.5)
- local line=new('Image')
- line:SetColorAndOpacity({R=.93,G=.93,B=.93,A=.7})
- local under=pin(line,.5,.162,.5)
- under:SetAutoSize(false)
- under:SetSize({X=250,Y=3})
- local version=text(26,.5)
- version:SetText(FText(self.o.version or ''))
- pin(version,.97,.03,1)
+ local headline=self:piece('título',function()
+  local prompt=lib:Create(pc,self:class(PROMPT),pc)
+  local title=prompt.TitleText
+  local box=title:GetParent()
+  assert(self.live(title) and self.live(box),'aviso sin título')
+  box:RemoveFromParent()
+  pin(box,.5,HEAD,.5)
+  screen.title,screen.headline=title,box
+  return box
+ end)
+ if not headline then
+  screen.title=text(66)
+  pin(screen.title,.5,.075,.5)
+  local line=new('Image')
+  line:SetColorAndOpacity({R=.93,G=.93,B=.93,A=.7})
+  local under=pin(line,.5,.162,.5)
+  under:SetAutoSize(false)
+  under:SetSize({X=250,Y=3})
+ end
+ screen.icons=self:piece('iconos',function()
+  local icons=lib:Create(pc,self:class(ICONS),pc)
+  assert(self.live(icons),'no se creó')
+  icons:SetVisibility(3) -- se ve, pero no recibe el ratón
+  local slot=root:AddChildToCanvas(icons)
+  slot:SetAnchors({Minimum={X=0,Y=0},Maximum={X=1,Y=1}})
+  slot:SetOffsets({Left=0,Top=0,Right=0,Bottom=0})
+  return icons
+ end)
  -- La nota va debajo de la lista, en la misma columna: así nunca se pisan. En la lista solo
  -- hay botones, porque es el ButtonPanel que recorre el juego. Una lista más alta que su
  -- marco se encoge hasta caber.
  local column,frame,scale,list=new('VerticalBox'),new('SizeBox'),new('ScaleBox'),new('VerticalBox')
- pin(column,.5,TOP,.5)
+ screen.columnSlot=pin(column,.5,TOP,.5)
  column:AddChildToVerticalBox(frame):SetHorizontalAlignment(CENTER)
  frame:AddChild(scale)
  scale:SetStretch(2)          -- EStretch::ScaleToFit
@@ -177,36 +214,47 @@ function Page:build(pc)
  local below=column:AddChildToVerticalBox(screen.note)
  below:SetHorizontalAlignment(CENTER)
  below:SetPadding({Left=0,Top=18,Right=0,Bottom=0})
- screen.help=text(24,.5)
- pin(screen.help,.045,.965,0,true)
  screen.hint=text(28,.85)
  pin(screen.hint,.955,.915,1)
+ screen.hint:SetVisibility(COLLAPSED)
 
  local host=kit.multi and kit.multi.host
  local model
  pcall(function() model=host.ButtonSettings end)
- if not self.live(model) then model=nil end
- local look=''
+ local look=self.live(model) and kit.buttonLook(model) or nil
  local function half(box,align,pad)
   local size=new('SizeBox')
   size:SetWidthOverride(align==CENTER and SIDE*2 or SIDE)
   box:AddChildToHorizontalBox(size)
-  local block=text(math.min(ROW_SIZE,base))
-  local slot=size:AddChild(block)
+  local line=new('HorizontalBox')
+  local slot=size:AddChild(line)
   pcall(function() slot:SetHorizontalAlignment(align) end)
   pcall(function() slot:SetPadding(pad) end)
-  return size,block
+  local function add(gap)
+   local block=text(math.min(ROW_SIZE,base))
+   local place=line:AddChildToHorizontalBox(block)
+   if gap then place:SetPadding({Left=0,Top=0,Right=gap,Bottom=0}) end
+   return block
+  end
+  return size,add(),add
  end
  local function row(index,gap)
   local button=StaticConstructObject(StaticFindObject('/Script/Helios.HeliosButton'),tree)
   assert(self.live(button),'no se creó el botón '..index)
-  if model then look=copy(model,button,BUTTON_FIELDS) end
+  if look then kit.applyLook(button,look) end
   local box=new('HorizontalBox')
   local r={index=index,button=button}
   r.left,r.label=half(box,RIGHT,{Left=0,Top=0,Right=24,Bottom=0})
-  r.right,r.value=half(box,LEFT,{Left=24,Top=0,Right=0,Bottom=0})
+  local option
+  r.right,r.value,option=half(box,LEFT,{Left=24,Top=0,Right=0,Bottom=0})
+  r.options={}
+  for i=1,CHOICES do
+   r.options[i]=option(36)
+   r.options[i]:SetVisibility(COLLAPSED)
+  end
   r.whole,r.plain=half(box,CENTER,{Left=0,Top=0,Right=0,Bottom=0})
   button:SetContent(box)
+  if look and look.padding then pcall(function() box.Slot:SetPadding(look.padding) end) end
   local slot=list:AddChildToVerticalBox(button)
   slot:SetHorizontalAlignment(CENTER)
   slot:SetPadding({Left=0,Top=gap or 2,Right=0,Bottom=2})
@@ -220,8 +268,9 @@ function Page:build(pc)
  local from=self.live(host) and copy(host,w,MENU_FIELDS) or ''
  pcall(function() screen.fadeTime=w.mFadeTime end)
  self.screen=screen
- self.log(string.format('Página nativa: creada; menú del juego: %s; botón del juego: %s; letra %s; alto %.0f',
-  from,look,tostring(base),screenHeight(pc)))
+ self.log(string.format('Página nativa: creada; menú del juego: %s; botón del juego: %s; letra %s; alto %.0f; título %s; iconos %s',
+  from,look and table.concat(look.parts,' ') or 'no',tostring(base),screenHeight(pc),
+  headline and 'del juego' or 'del mod',screen.icons and 'del juego' or 'del mod'))
  return screen
 end
 
@@ -232,8 +281,26 @@ local function put(block,cache,key,value)
  block:SetText(FText(value))
 end
 
+-- Los valores posibles, uno al lado del otro: el que está puesto en blanco y los demás tenues.
+function Page:offer(r,data)
+ local choices=data.choices and #data.choices<=CHOICES and data.choices or nil
+ for i,block in ipairs(r.options)do
+  local word=choices and choices[i]
+  if word then
+   put(block,r,'option'..i,word)
+   local alpha=(i==data.index and 1 or FAINT)*(data.disabled and .35 or 1)
+   if r['alpha'..i]~=alpha then r['alpha'..i]=alpha;block:SetOpacity(alpha) end
+  end
+  local visible=word~=nil
+  if (r['shown'..i] or false)~=visible then r['shown'..i]=visible;block:SetVisibility(visible and VISIBLE or COLLAPSED) end
+ end
+ local single=choices==nil
+ if r.single~=single then r.single=single;r.value:SetVisibility(single and VISIBLE or COLLAPSED) end
+end
+
 function Page:fill(r,data,label,value)
  r.data=data
+ self:offer(r,data)
  local kind=value and 'pair' or 'plain'
  if r.kind~=kind then
   r.kind=kind
@@ -253,12 +320,10 @@ function Page:fill(r,data,label,value)
  if not r.on then r.on=true;r.button:SetVisibility(VISIBLE) end
 end
 
--- Alto que puede ocupar la lista sin llegar a la nota, a los controles ni a las indicaciones.
-function Page:fit(notes,help)
+-- Alto que puede ocupar la lista sin que la nota llegue a los iconos de abajo.
+function Page:fit(notes)
  local s,height=self.screen,self.height or 1080
- local bottom=height*.905
- if help>0 then bottom=math.min(bottom,height*.965-help*42-10) end
- local room=math.floor(bottom-height*TOP-26-notes*45)
+ local room=math.floor(height*(.905-(s.top or TOP))-26-notes*45)
  if s.room~=room then s.room=room;s.frame:SetMaxDesiredHeight(room) end
 end
 
@@ -278,17 +343,48 @@ function Page:refresh()
  end
  self:fill(s.back,s.back.data,tr('Atrás'))
  put(s.title,s,'titleText',tr(o.title(self.page)))
+ self:prompts()
+ self:measure()
  put(s.hint,s,'hintText','Enter / A  '..tr('Confirmar')..'      Esc / B  '..tr('Atrás'))
  -- La fila elegida puede desaparecer: al conectar el mando de P2 hay menos botones que teclas.
  if self.selected and not self.selected.on then self:focus(s.rows[1]) end
- local extra,help=o.extra and o.extra(self.state) or {},o.help and o.help(self.state) or {}
+ local extra=o.extra and o.extra(self.state) or {}
+ -- Los botones de P2, en Mandos. Las teclas tienen su propia página.
+ local help=self.page=='gamepad' and o.help and o.help(self.state) or {}
  local note=self.selected and self.selected.data and self.selected.data.note
  local lines={note and Locale.notice(language,note) or ''}
  for _,line in ipairs(extra)do lines[#lines+1]=line end
+ for _,line in ipairs(help)do lines[#lines+1]=line end
  put(s.note,s,'noteText',table.concat(lines,'\n'))
- put(s.help,s,'helpText',table.concat(help,'\n'))
- self:fit(#lines,#help)
+ self:fit(#lines)
  if s.count~=#rows then s.count=#rows;self:link() end
+end
+
+-- El título del juego es más o menos alto según el idioma: la lista empieza debajo de su raya.
+function Page:measure()
+ local s=self.screen
+ if s.measured or not s.headline or self.phase~='open' then return end
+ local ok,size=pcall(function() return s.headline:GetDesiredSize().Y end)
+ if ok and type(size)=='number' and size<=0 and self.clock()-self.shownAt<1 then return end -- aún sin medir
+ s.measured=true
+ if not (ok and type(size)=='number' and size>0) then return end
+ local top=math.min(.32,HEAD+size/(self.height or 1080)+.03)
+ if top>TOP then
+  s.top=top
+  s.columnSlot:SetAnchors({Minimum={X=.5,Y=top},Maximum={X=.5,Y=top}})
+ end
+ self.log(string.format('Página nativa: título de %.0f de alto, la lista empieza en %.3f',size,s.top or TOP))
+end
+
+-- La barra de iconos del juego se rellena sola al mostrarse. Si llega vacía, va el texto.
+function Page:prompts()
+ local s=self.screen
+ if s.prompted or (s.icons and (self.phase~='open' or self.clock()-self.shownAt<.5)) then return end
+ s.prompted=true
+ local ok,count=pcall(function() return s.icons.LTR_HorizontalBox:GetChildrenCount()+s.icons.RTL_HorizontalBox:GetChildrenCount() end)
+ if ok and count>0 then return end
+ s.hint:SetVisibility(VISIBLE)
+ self.log('Página nativa: la barra de iconos del juego llegó vacía ('..tostring(count)..'), va el texto')
 end
 
 -- Filas visibles, con Atrás al final.
@@ -560,7 +656,8 @@ function Page:input(pc,now,fg)
  if not pick and (less or more) and focus and focus.data.value and not focus.data.disabled then
   local data=focus.data
   if data.adjust then
-   if self.o.adjust then self.o.adjust(more and 1 or -1,pc) end
+   if self.o.adjust then self.o.adjust(more and 1 or -1,pc,data.action) end
+  elseif data.choices and data.index==(more and #data.choices or 1) then return -- ya está en ese extremo
   elseif type(data.action)=='string' and not data.opens then pick=focus end
  end
  if pick then self:choose(pick,pc) end

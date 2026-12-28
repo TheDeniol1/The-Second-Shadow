@@ -1,7 +1,9 @@
--- Cámara dinámica: los dos comparten la cámara mientras caben en ella; cuando uno se sale,
--- la pantalla se divide sola y vuelve a unirse al reunirse. La línea entra y sale animada,
--- en vertical o en horizontal según cómo se separaron, y cada jugador queda en el lado donde
--- estaba. Adaptada de la cámara de Another Me (el mod de Little Nightmares).
+-- La pantalla dividida, adaptada de la de Another Me (el mod de Little Nightmares).
+-- Dinámica: los dos comparten la cámara mientras caben en ella; cuando uno se sale, la pantalla
+-- se divide sola y vuelve a unirse al reunirse. La línea entra y sale animada, en vertical o en
+-- horizontal según cómo se separaron, y cada jugador queda en el lado donde estaba.
+-- Dividida: las mismas dos mitades, siempre puestas. En las dos, cada mitad conserva el tamaño
+-- de los personajes y gira un poco hacia el suyo.
 local S={};S.__index=S
 S.config={
  splitEdge=.9, -- compartida: se divide si un jugador pasa de aquí (1 = borde) o queda detrás
@@ -11,11 +13,14 @@ S.config={
  minGap=1.5, -- segundos mínimos entre dividir y unir
  animTime=.45, -- lo que tarda la línea en entrar o salir
  fade=.5, -- la mitad de P2 entra desde negro
+ introFade=1, -- lo mismo en la dividida fija
  openVertical=1.15,openHorizontal=1.4, -- cuánto más abierta que la pantalla completa ve cada mitad
 }
 -- Cada mitad es más estrecha (o más baja) que el plano del nivel: si su jugador pasa de
 -- `edge`, esa cámara gira lo justo hacia él y vuelve despacio cuando está centrado.
 S.aiming={edge=.45,speed=3,back=.5,center=.2,max=25}
+
+S.LEFT_RIGHT,S.TOP_BOTTOM=4,3 -- modos de cámara de la dividida fija
 
 function S.new(api)
  return setmetatable({api=api,p=0,aim={0,0}},S)
@@ -64,7 +69,12 @@ function S:decide(first,second,aspect,now)
 end
 -- Escena, muerte, carga o menú principal: pantalla completa ya.
 function S:reset()
- self.want,self.p,self.changed,self.apartSince,self.last=false,0,nil,nil,nil
+ self.want,self.p,self.changed,self.apartSince,self.last,self.fixed=false,0,nil,nil,nil,nil
+end
+-- Dividida fija: las dos mitades enteras desde el primer momento, con P1 a la izquierda o arriba.
+function S:hold(vertical)
+ if self.vertical~=vertical or not self.fixed then self.aim={0,0} end
+ self.fixed,self.vertical,self.firstLeads,self.want,self.p=true,vertical,true,true,1
 end
 -- Rectángulos {ancho, alto, x, y} de P1 y P2; p: cuánto ha entrado la línea.
 function S.rects(vertical,firstLeads,p)
@@ -104,7 +114,9 @@ function S:project(camera,pawn,aspect)
 end
 -- ¿Dividida en este paso? view: {now, allowed, frozen, pc, first, second}.
 function S:update(view)
- if not view.allowed then self:reset();return false end
+ if not view.allowed or self.fixed then self:reset() end
+ if not view.allowed then return false end
+ self.frozen=view.frozen
  if view.frozen then self.last=nil;return self.want or self.p>0 end
  self.animated=self.api.native().split_rect~=nil and not self.rectFailed
  local camera=view.pc.PlayerCameraManager
@@ -122,26 +134,30 @@ function S:open(camera,pc2)
  self.aim,self.applied={0,0},nil
  self.opened=true
  local ok,err=pcall(function()
-  pc2.PlayerCameraManager:StartCameraFade(1,0,S.config.fade,{R=0,G=0,B=0,A=1},false,false)
+  pc2.PlayerCameraManager:StartCameraFade(1,0,self.fixed and S.config.introFade or S.config.fade,{R=0,G=0,B=0,A=1},false,false)
  end)
  if not ok then self.api.log('Cámara dinámica: '..tostring(err)) end
- self.api.log('Cámara dinámica: se divide '..(self.vertical and 'en vertical' or 'en horizontal')
-  ..(self.firstLeads and ', P1 a la izquierda o arriba' or ', P1 a la derecha o abajo'))
+ self.api.log('Pantalla dividida: '..(self.vertical and 'en vertical' or 'en horizontal')
+  ..(self.fixed and ' (fija)' or self.firstLeads and ', P1 a la izquierda o arriba' or ', P1 a la derecha o abajo'))
 end
 -- Coloca la línea y las dos vistas. Llamar cada paso mientras está dividida.
 function S:apply(now,pc,pc2,first,second)
  local native=self.api.native()
  local dt=self.applied and math.max(0,math.min(.1,now-self.applied)) or 0
  self.applied=now
- if not self.animated then self.firstLeads=true end
- local a,b=S.rects(self.vertical,self.firstLeads,self.animated and self.p or 1)
- if self.animated then
-  local ok,done=pcall(native.split_rect,self.api.viewport():GetAddress(),self.vertical and 1 or 0,
+ -- En pausa las cámaras no se mueven: girarlas a ciegas daría un salto al volver.
+ if self.frozen then dt=0 end
+ local animated=self.animated and not self.fixed
+ if not animated then self.firstLeads=true end
+ local a,b=S.rects(self.vertical,self.firstLeads,animated and self.p or 1)
+ if animated then
+  local ok,done,layouts,players=pcall(native.split_rect,self.api.viewport():GetAddress(),self.vertical and 1 or 0,
    a[1],a[2],a[3],a[4],b[1],b[2],b[3],b[4])
   if not (ok and done) then
    self.rectFailed,self.animated,self.firstLeads=true,false,true
    a,b=S.rects(self.vertical,true,1)
-   self.api.log('Cámara dinámica: sin línea animada ('..(ok and 'datos del motor distintos' or tostring(done))..')')
+   self.api.log('Cámara dinámica: sin línea animada ('..(ok and string.format('datos del motor distintos: %s formas, %s jugadores',
+    tostring(layouts),tostring(players)) or tostring(done))..')')
   end
  end
  self.rect={a,b}
@@ -166,11 +182,13 @@ function S:apply(now,pc,pc2,first,second)
   native.split_aim(index-1,factor,self.vertical and 0 or -turn,self.vertical and turn or 0,x,y,z)
  end
 end
--- Lo que usa el bucle principal. Un error aquí apaga solo esta cámara: se queda la compartida.
+-- Lo que usa el bucle principal. Un error aquí apaga solo esta parte: la dinámica se queda
+-- compartida y la dividida fija sigue con las dos vistas tal como las calcula el juego.
 function S:fail(err)
+ local again=self.failed
  self.failed=true
  self:close();self:reset()
- self.api.log('Cámara dinámica, se queda compartida: '..tostring(err))
+ if not again then self.api.log('Pantalla dividida, sin encuadre propio: '..tostring(err)) end
 end
 function S:wants(state,view)
  local split=false
@@ -182,11 +200,16 @@ function S:wants(state,view)
  state.splitFlipped=split and not self.firstLeads
  return split
 end
-function S:drive(camera,now,pc,pc2,first,second)
+-- fixed: el modo de la dividida fija (S.LEFT_RIGHT o S.TOP_BOTTOM). Sin él, la dinámica.
+function S:drive(camera,now,pc,pc2,first,second,fixed,frozen)
+ if fixed and not self.failed then
+  self:hold(fixed==S.LEFT_RIGHT)
+  self.frozen=frozen
+ end
  local ok,err=pcall(function()
   if not camera.split then self:open(camera,pc2);camera:stop() end
-  camera:syncSplit(now,pc,true,false)
-  self:apply(now,pc,pc2,first,second)
+  camera:syncSplit(now,pc)
+  if not self.failed then self:apply(now,pc,pc2,first,second) end
  end)
  if not ok then self:fail(err) end
 end

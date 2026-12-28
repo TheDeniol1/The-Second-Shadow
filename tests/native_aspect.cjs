@@ -24,6 +24,8 @@ static long long toint(lua_State *L,int i,int *ok){*ok=i<=L->count;return *ok?(l
 static double tonum(lua_State *L,int i,int *ok){*ok=i<=L->count;return *ok?L->value[i-1]:0;}
 static int pushed=-1;
 static void pushbool(lua_State *L,int v){(void)L;pushed=v;}
+static int counts[2],counted;
+static void pushint(lua_State *L,long long v){(void)L;counts[counted++&1]=(int)v;}
 static int luaerr(lua_State *L,const char *text){(void)L;(void)text;return -1;}
 static uintptr_t viewport_address;
 ${source.slice(start,end)}
@@ -83,14 +85,23 @@ int main(void){
  restore_split_aim(0);assert(shown[0]==1 && shown[2]==3 && shown[4]==5 && shown[6]==60);
  apply_split_aim(view,0);shown[0]=9;restore_split_aim(0);assert(shown[0]==9);
  shown[6]=60;ticks+=501;apply_split_aim(view,0);assert(shown[6]==60 && shown[0]==9);
+ // The turn and the offset travel over the next frames; the lens keeps up with the line.
+ split_aim(&aim);
+ lua_State next={{0,.6,0,20,0,0,-50},7};
+ assert(split_aim(&next)==0 && split_aims[0].yaw==10);
+ ease_split_aim(0,.016f);
+ assert(split_aims[0].factor==.6f && split_aims[0].yaw>12 && split_aims[0].yaw<14 && split_aims[0].offset[0]<75 && split_aims[0].offset[0]>60);
+ ease_split_aim(0,0);assert(split_aims[0].yaw<14);
+ for(int i=0;i<60;i++)ease_split_aim(0,.016f);
+ assert(fabsf(split_aims[0].yaw-20)<.01f && fabsf(split_aims[0].offset[0])<.01f && split_aims[0].offset[2]==-50);
  split_aim(&aim);camera_mode=1;apply_split_aim(view,0);assert(shown[6]==60);camera_mode=2;
  lua_State off={{0},1};split_aim(&off);apply_split_aim(view,0);assert(shown[6]==60);
  lua_State wrong={{0,.575,0,80,0,0,0},7};assert(split_aim(&wrong)==-1 && split_aims[0].factor==0);
  // Dynamic split: rectangles are written only over the engine's own values.
- float rows[7][8]={{1,1,0,0},{1,.5f,0,0,1,.5f,0,.5f},{.5f,1,0,0,.5f,1,.5f,0}};
- struct { void *data; int num,max; } layouts[7],info;
- for(int i=0;i<7;i++){layouts[i].data=rows[i];layouts[i].num=layouts[i].max=i==0?1:2;}
- info.data=layouts;info.num=info.max=7;
+ float rows[10][8]={{1,1,0,0},{1,.5f,0,0,1,.5f,0,.5f},{.5f,1,0,0,.5f,1,.5f,0}};
+ struct { void *data; int num,max; } layouts[10],info;
+ for(int i=0;i<10;i++){layouts[i].data=rows[i];layouts[i].num=layouts[i].max=i==0?1:2;}
+ info.data=layouts;info.num=info.max=10; // this game: rows and columns for three and four players too
  unsigned char viewport[0x100]={0};memcpy(viewport+0x58,&info,16);
  // The address does not fit a double exactly on every system: read it from the harness.
  viewport_address=(uintptr_t)viewport;
@@ -99,8 +110,8 @@ int main(void){
  assert(split_rect(&place)==1 && pushed==1 && rows[2][0]==.75f && rows[2][6]==.75f && rows[1][0]==1);
  lua_State back={{(double)viewport_address},1};
  split_rect(&back);assert(rows[2][0]==.5f && rows[2][6]==.5f);
- place.value[1]=0;rows[1][1]=.7f;assert(split_rect(&place)==1 && pushed==0 && rows[1][1]==.7f);
- place.value[1]=1;info.num=3;memcpy(viewport+0x58,&info,16);split_rect(&place);assert(pushed==0);
+ place.value[1]=0;rows[1][1]=.7f;assert(split_rect(&place)==3 && pushed==0 && counts[0]==10 && counts[1]==2 && rows[1][1]==.7f);
+ place.value[1]=1;info.num=2;memcpy(viewport+0x58,&info,16);split_rect(&place);assert(pushed==0);
  place.value[2]=0;assert(split_rect(&place)==-1);
  return 0;
 }`;

@@ -6,8 +6,8 @@ Idea para después de la 1.0: con la pantalla dividida activa, que cada jugador 
 
 ### Cómo se usa
 
-1. **Multijugador → 2 → 3 o 4** (pantalla dividida horizontal o vertical).
-2. **Multijugador → 2 → 7 · Primera persona P2 (experimental)** abre el submenú:
+1. **Multijugador → 2 → 2 o 3** (pantalla dividida lado a lado o arriba y abajo).
+2. **Multijugador → 2 → 6 · Primera persona P2 (experimental)** abre el submenú:
    - **1 · Activar**: Sí / No.
    - **2 · Campo de visión**: de 60° a 120°, de 5 en 5, con Izquierda / Derecha (la tecla 2 da la vuelta). Por defecto 85°.
    - **3 · Ver brazos**: Sí / No.
@@ -22,7 +22,7 @@ Probado en partida por Daniel: el movimiento funciona bien y, ocultando el cuerp
 - **Ocultar a P2 en su vista.** `SetOwnerNoSee` no sirve: la cámara de Helios no tiene al Mono como dueño de la vista. Lo que funciona es añadir el Mono y lo que lleva enganchado (sombrero) a `HiddenActors` del controlador de P2, que solo afecta a su mitad. Si un día esa lista no se pudiera ampliar desde Lua, se oculta la cabeza con `HideBoneByName` (en las dos vistas). Con **Ver brazos** solo se ocultan los accesorios y la cámara se adelanta para dejar la cabeza detrás.
 - **`main.lua`.** Después de decidir si hay pantalla dividida, llama a `camera.firstPerson:update(...)`. Solo se activa con la pantalla dividida en juego, sin escena bloqueando y sin Jugar como Six; en cualquier otro caso se apaga y vuelve la cámara normal. El giro que devuelve sustituye al de la cámara para mover a P2, y en primera persona la palanca derecha deja de apuntar la linterna. El objeto vive en `camera.firstPerson` (y `state.fp` para el menú) porque `main.lua` está en el límite de 200 variables locales: no añadas `local` nuevos al nivel superior.
 - **Menú.** Página `firstPerson` en `coop_menu.lua` (vuelve a `camera` con Atrás); textos en inglés en `coop_locale.lua`.
-- **Pruebas.** `npm run test:native` comprueba que la pose solo se escribe en la vista elegida y en modo dividido. `tests/main_hooks.lua` cuenta 7 opciones en la página de cámara.
+- **Pruebas.** `npm run test:native` comprueba que la pose solo se escribe en la vista elegida y en modo dividido. `tests/main_hooks.lua` cuenta las opciones en la página de cámara.
 
 ### Qué apunta el log
 

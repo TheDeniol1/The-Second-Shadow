@@ -370,58 +370,55 @@ local camera=Camera.new({
   lastZoom=amount
  end,
 },live,function(err)error(err)end)
-local volume=object(44)
-function volume:GetUnscaledBoxExtent() return {X=100,Y=100,Z=100} end
-function volume:K2_GetComponentToWorld() return self.offset or 0 end
-local follow=object(41)
-follow.mEditablePlayerVolume=volume
-local nextFollow=object(42)
-nextFollow.mEditablePlayerVolume=setmetatable({offset=150},{__index=volume})
 local oldFindAll=FindAllOf
-FindAllOf=function()return {follow,nextFollow}end
+FindAllOf=function()return {}end
+local offset={0,0,0}
+camera.api.camera_offset=function(x,y,z)offset={x,y,z} end
+local cameraMath={valid=true,IsValid=function()return true end,HasAnyInternalFlags=function()return false end,
+ GetRightVector=function()return {X=1,Y=0,Z=0}end,GetUpVector=function()return {X=0,Y=0,Z=1}end}
 StaticFindObject=function(path)
  if path:find('DollhouseCameraActor',1,true) then return object(45) end
  if path:find('CameraBlendVolume',1,true) then return object(48) end
- return {valid=true,InverseTransformLocation=function(_,offset,p)return {X=p.X-offset,Y=p.Y,Z=p.Z}end}
+ return cameraMath
 end
-local view={edge=1.04,firstLocation={X=0,Y=0,Z=0},secondLocation={X=80,Y=0,Z=10}}
-camera:start()
-for i=0,30 do camera:update(i*.05,view) end
-check(math.abs(math.deg(2*math.atan(math.tan(math.rad(30))*(1+lastZoom)))-80)<.001,
- 'near the edge, zoom opens gradually to 80 degrees from the normal 60')
-view.edge=.8
-camera:update(1.55,view)
-check(lastZoom>0,'the measured lens expansion cannot immediately close the frame')
-view.edge=.5
-for i=32,69 do camera:update(i*.05,view) end
-check(lastZoom==0,'zoom returns smoothly after both players move inward')
-view.edge=1.05
-camera:update(3.5,view);camera:update(3.55,view)
-check(lastZoom>0,'zoom reopens after the players approach the edge')
-blend=42
-view.secondLocation.X=110
-camera:update(3.6,view)
-check(lastZoom>0,'adding a follow camera retains zoom for players in adjacent volumes')
-track,blend=42,nil
-view.firstLocation.X=80
-camera:update(3.65,view)
-check(lastZoom>0,'zoom continues when the adjacent follow camera takes over')
-view.secondLocation.X=280
-local beforeLeaving=lastZoom
-camera:update(3.7,view)
-check(lastZoom>0 and lastZoom<beforeLeaving,'zoom eases back instead of snapping when P2 enters another zone')
-for i=75,99 do camera:update(i*.05,view) end
-check(lastZoom==0,'zoom finishes closing while P2 stays in another zone')
-view.secondLocation.X=80;view.edge=1.05
-camera:update(5,view);camera:update(5.05,view)
-check(lastZoom>0,'zoom reopens after P2 returns')
-view.edge=nil
-camera:update(5.1,view)
-check(lastZoom>0,'a hidden player eases the lens back instead of snapping')
-view.edge=1.05
-track=nil
-camera:update(5.15,view);camera:update(5.2,view)
-check(lastZoom==0,'a fixed shot uses the original lens')
+local follow=object(41)
+follow.PlayerCameraManager=object(47)
+follow.PlayerCameraManager.GetCameraRotation=function()return {}end
+do
+ -- Two players in the shared camera: it looks between them and opens with their distance.
+ local clock,view=0,{edge=.3,firstLocation={X=0,Y=0,Z=0},secondLocation={X=200,Y=0,Z=20}}
+ local function run(seconds)
+  for _=1,math.floor(seconds/.02+.5) do clock=clock+.02;camera:update(clock,view,follow) end
+ end
+ camera:start();run(3)
+ check(math.abs(offset[1]-100)<1 and offset[2]==0 and math.abs(offset[3]-10)<.2,'the view centres between both players')
+ check(lastZoom==0,'and keeps the original lens while they are together')
+ view.secondLocation={X=800,Y=0,Z=0}
+ local last,widest=lastZoom,0
+ for _=1,150 do run(.02);widest=math.max(widest,lastZoom-last);check(lastZoom>=last,'the lens never goes back');last=lastZoom end
+ check(lastZoom>.1 and lastZoom<.25 and widest<.02,'it opens little by little as they part')
+ check(math.abs(offset[1]-400)<2,'following the point between them')
+ view.secondLocation.X=1500;run(3)
+ check(math.abs(lastZoom-Camera.config.open)<.001 and offset[1]==Camera.config.shift or math.abs(offset[1]-Camera.config.shift)<1,'up to a limit')
+ view.edge=1.04;run(3)
+ check(math.abs(math.deg(2*math.atan(math.tan(math.rad(30))*(1+lastZoom)))-80)<.01,'at the edge it opens to 80 degrees from the normal 60')
+ view.edge=1.04/(1+lastZoom);run(1)
+ check(math.abs(lastZoom-Camera.maxZoom)<.01,'the opened lens cannot close itself')
+ view.secondLocation.X=2500;run(.1)
+ check(lastZoom>.1 and offset[1]>0,'too far apart, it eases back to P1')
+ run(4)
+ check(lastZoom==0 and offset[1]==0 and not camera.shifted,'all the way')
+ view.edge,view.secondLocation.X=.3,800;run(3)
+ blend=42;run(.02);check(lastZoom>.1,'adding a follow camera keeps the framing')
+ track,blend=42,nil;run(.02);check(lastZoom>.1,'and so does the adjacent camera taking over')
+ track=43;run(.02);check(lastZoom<.02,'a cut to an unrelated camera starts again')
+ run(3);local edge=view.edge
+ view.edge=nil;run(.1);check(lastZoom>.05,'a hidden player eases the view back instead of snapping')
+ view.edge=edge;run(3)
+ track=nil;run(.02)
+ check(lastZoom==0 and offset[1]==0 and offset[3]==0,'a fixed shot is the original view at once')
+ track=41;run(1)
+end
 camera:stop()
 check(table.concat(cameraModes,',')=='1,0','shared camera is enabled and restored with the mod lifecycle')
 local splitWorld=object(46)
@@ -432,73 +429,16 @@ camera.api.split_camera_scan=function(world,blendClass)
  scans=scans+1
 end
 local fillCalls={}
-do
-local fillAspects={}
-camera.api.camera_fill=function(value,aspect)fillCalls[#fillCalls+1]=value;fillAspects[#fillAspects+1]=aspect or 'nil' end
-camera:syncSplit(3,follow,true)
-camera:syncSplit(3.1,follow,false)
-check(fillAspects[1]==0 and fillAspects[2]=='nil','vertical split fill keeps the native lens')
-local layoutLib={GetViewportSize=function(_,pc)check(pc==follow,'viewport size comes from P1');return {X=1920,Y=1080}end}
-local findBeforeLayout=StaticFindObject
-StaticFindObject=function(path)
- if path=='/Script/UMG.Default__WidgetLayoutLibrary' then return layoutLib end
- return findBeforeLayout(path)
-end
-local liveBeforeLayout=camera.live
-camera.live=function(o)return o==layoutLib or liveBeforeLayout(o)end
-fillCalls,fillAspects={},{}
-camera:syncSplit(3.2,follow,true,true)
-check(fillCalls[1]==1 and math.abs(fillAspects[1]-32/9)<1e-6,'horizontal split fill sends one half-height view aspect')
-camera.live=liveBeforeLayout
-StaticFindObject=findBeforeLayout
-for i=#fillCalls,1,-1 do fillCalls[i]=nil end
-fillCalls[1],fillCalls[2]=1,0
-end
+camera.api.camera_fill=function(value,aspect)fillCalls[#fillCalls+1]=value..':'..(aspect or 'off') end
+camera:syncSplit(3,follow)
+camera:syncSplit(3.1,follow)
 check(scans==1,'split refreshes the camera scan at most twice per second')
 camera:stop()
-check(table.concat(fillCalls,',')=='1,0,0','fill screen updates immediately despite scan throttling and restores on stop')
+check(table.concat(fillCalls,',')=='1:0,1:0,0:off','both halves are always filled and the bars come back on stop')
 check(table.concat(cameraModes,',')=='1,0,2,0','split camera state is scoped to split mode')
-do
- -- Shared framing: the view moves towards the point between both players, eases back and resets on cuts.
- local offset={0,0,0}
- camera.api.camera_offset=function(x,y,z)offset={x,y,z} end
- local lib={valid=true,InverseTransformLocation=function(_,o,p)return {X=p.X-o,Y=p.Y,Z=p.Z}end,
-  GetRightVector=function()return {X=1,Y=0,Z=0}end,GetUpVector=function()return {X=0,Y=0,Z=1}end}
- local findBefore=StaticFindObject
- StaticFindObject=function(path)
-  if path:find('KismetMathLibrary',1,true) then return lib end
-  return findBefore(path)
- end
- local pc={PlayerCameraManager={valid=true,GetCameraRotation=function()return {} end}}
- local liveBefore=camera.live
- camera.live=function(o)return o==lib or o==pc.PlayerCameraManager or liveBefore(o)end
- camera.mathLib=nil;camera.framing=true;track,blend=41,nil
- camera:start()
- local framed={edge=.5,firstLocation={X=0,Y=0,Z=0},secondLocation={X=80,Y=0,Z=10}}
- for i=0,80 do camera:update(10+i*.05,framed,pc) end
- check(math.abs(offset[1]-40)<1 and offset[2]==0 and math.abs(offset[3]-5)<.2,
-  'shared framing centres the view between both players on the camera plane')
- check(lastZoom==0,'shared framing does not open the lens while both players fit')
- framed.secondLocation={X=600,Y=0,Z=0}
- local before=offset[1]
- camera:update(14.1,framed,pc)
- check(offset[1]>0 and offset[1]<before,'framing eases back when P2 leaves the camera zone')
- for i=1,80 do camera:update(14.1+i*.05,framed,pc) end
- check(offset[1]==0 and offset[3]==0,'framing returns fully to the follow camera')
- framed.secondLocation={X=80,Y=0,Z=10}
- for i=0,20 do camera:update(20+i*.05,framed,pc) end
- check(offset[1]>0,'framing resumes when both players are back')
- track=nil
- camera:update(21.1,framed,pc)
- check(offset[1]==0 and offset[2]==0 and offset[3]==0,'a fixed shot drops the framing at once')
- camera:stop();camera.framing=false
- camera.live=liveBefore
- StaticFindObject=findBefore
- camera.api.camera_offset=nil
-end
 FindAllOf=oldFindAll
 StaticFindObject=originalFind
-print('PASS: shared camera gates, opening cap, edge hysteresis and cleanup.')
+print('PASS: shared camera midpoint, distance and edge lens, limits, camera changes and cleanup.')
 local function pawn(alive,world)return {valid=true,alive=alive,world=world or 1}end
 local death
 do
@@ -604,28 +544,49 @@ do
   capsule.SetCollisionResponseToChannel=function(self,channel,value)self.response=value;self.changes=self.changes+1 end
   capsule.GetScaledCapsuleRadius=function(self)return self.r end
   capsule.GetScaledCapsuleHalfHeight=function(self)return self.h end
-  return {valid=true,CapsuleComponent=capsule,at={X=x,Y=0,Z=0},K2_GetActorLocation=function(self)return self.at end}
+  local pawn={valid=true,CapsuleComponent=capsule,at={X=x,Y=0,Z=0},velocity={X=0,Y=0,Z=0},CharacterMovement={valid=true,MovementMode=1}}
+  pawn.K2_GetActorLocation=function(self)return self.at end
+  pawn.GetVelocity=function(self)return self.velocity end
+  pawn.K2_SetActorLocation=function(self,at,sweep,_,teleport)
+   check(sweep==true and teleport==false,'the players are only moved with a sweep');self.at=at
+  end
+  return pawn
  end
- local a,b=mono(0),mono(10)
+ local a,b=mono(0),mono(60)
  local solid=C.new({live=live,same=rawequal,log=function()logs=logs+1 end})
+ local clock=0
+ local function step(first,second,seconds)clock=clock+(seconds or .016);solid:tick(first,second,clock)end
  local function both(value)return a.CapsuleComponent.response==value and b.CapsuleComponent.response==value end
- solid:tick(a,b,0);check(both(1),'players placed together are not locked')
- b.at.X=43;solid:tick(a,b,.1);check(both(1),'and need a real gap')
- b.at.X=47;solid:tick(a,b,.2);check(both(2) and logs==1,'separated players block each other')
- b.at.X=39;solid:tick(a,b,.3);check(both(2) and a.CapsuleComponent.changes==1,'touching keeps blocking without repeated calls')
- b.at.X=30;solid:tick(a,b,.4);check(both(1),'a deep overlap releases them')
- b.at.X=60;solid:tick(a,b,.5);check(both(2),'and they block again once apart')
- b.at.X=400;solid:tick(a,b,.6);check(both(1),'a teleport stops the collision')
- solid:tick(a,b,1.5);check(both(1),'for a moment');solid:tick(a,b,1.7);check(both(2),'then it returns')
- b.at={X=0,Y=0,Z=100};solid:tick(a,b,3);solid:tick(a,b,4.1);check(both(2),'one player may stand over the other')
- solid:tick(nil,nil,5);check(both(1),'scenes, deaths and rescues restore the game response')
- solid:tick(a,b,6);check(both(2),'it resumes afterwards')
- b.valid=false;b.CapsuleComponent.valid=false;solid:tick(a,b,7)
- check(a.CapsuleComponent.response==1,'losing P2 restores P1');b=mono(200)
- solid:tick(a,b,.1);check(both(2),'a new body works after the clock restarts')
- a.CapsuleComponent.response=1;solid:reset();check(both(1),'reset leaves the game as it was')
+ step(a,b);check(both(2) and logs==1,'separated players block each other')
+ step(a,b);check(a.CapsuleComponent.changes==1,'without repeated calls')
+ a.CapsuleComponent.response,b.CapsuleComponent.response=1,1 -- el juego cambia el perfil de choque al andar
+ step(a,b);check(both(2) and solid.resets==2,'the block comes back when the game removes it')
+ -- P1 atraviesa el bloqueo andando: retrocede P1 y P2 no se mueve.
+ a.velocity.X=200;a.at={X=22,Y=0,Z=0};step(a,b)
+ check(a.at.X<22 and b.at.X==60 and both(2),'the one who walks in steps back, the other stays')
+ for _=1,20 do step(a,b)end
+ check(math.abs(b.at.X-a.at.X-45)<1,'until both bodies fit')
+ -- Aunque empuje sin parar no llega a atravesarlo.
+ for _=1,120 do a.at.X=a.at.X+200*.016;step(a,b)end
+ check(b.at.X-a.at.X>35 and b.at.X==60,'walking against the other never goes through')
+ a.velocity.X=0
+ -- Colocados en el mismo sitio: sin bloqueo, y cada uno hacia un lado.
+ b.at={X=a.at.X,Y=0,Z=0};step(a,b);check(both(1),'placed together the block does not lock them')
+ for _=1,60 do step(a,b)end
+ check(math.abs(a.at.X-b.at.X)>=44 and both(2),'they drift apart and block again')
+ b.at={X=a.at.X+400,Y=0,Z=0};step(a,b);check(both(1),'a teleport stops the collision')
+ step(a,b,.9);check(both(1),'for a moment');step(a,b,.2);check(both(2),'then it returns')
+ b.at={X=a.at.X,Y=0,Z=85};local x=a.at.X;step(a,b,.016);step(a,b,1.1);step(a,b)
+ check(both(2) and a.at.X==x,'one player may stand over the other')
+ b.CharacterMovement.MovementMode=6;step(a,b);check(both(1),'ladders and ledges let them pass');b.CharacterMovement.MovementMode=1
+ step(nil,nil);check(both(1),'scenes, deaths and rescues restore the game response')
+ step(a,b);check(both(2),'it resumes afterwards')
+ b.valid=false;b.CapsuleComponent.valid=false;step(a,b)
+ check(a.CapsuleComponent.response==1,'losing P2 restores P1');b=mono(400)
+ clock=0;solid.graceUntil=500;step(a,b);step(a,b);check(both(2),'a new body works after the clock restarts')
+ solid:reset();check(both(1),'reset leaves the game as it was');check(logs==2,'and leaves a summary in the log')
  a.K2_GetActorLocation=function()error('boom')end
- solid:tick(a,b,9);solid:tick(a,b,9.1);check(solid.failed and logs==2,'an error turns it off once')
+ step(a,b);step(a,b);check(solid.failed and logs==3,'an error turns it off once')
 end
 print('PASS: both Monos block each other and never lock when placed together.')
 print('PASS: shared death, single restart, simultaneous death, loading and subsequent respawn.')
