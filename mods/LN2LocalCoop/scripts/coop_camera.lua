@@ -57,7 +57,10 @@ function C:syncSplit(now,pc)
  self.splitScanAt=now
  self.blendClass=self.blendClass or StaticFindObject('/Script/CameraSystemRuntime.CameraBlendVolume')
  if not self.live(self.blendClass) then self.blendClass=nil;return end
- local count=self.api.split_camera_scan(pc:GetWorld():GetAddress(),self.blendClass:GetAddress())
+ -- Las cámaras secundarias de un plano (si el nivel las tiene) también guardan hacia dónde van.
+ local extra=StaticFindObject('/Script/CameraSystemRuntime.DollhouseAdditionalCamera')
+ local count=self.api.split_camera_scan(pc:GetWorld():GetAddress(),self.blendClass:GetAddress(),
+  self.live(extra) and extra:GetAddress() or 0)
  if count and count>0 and not self.splitReady then
   self.splitReady=true
   self.log('Transiciones de pantalla dividida: '..count..' camaras registradas')

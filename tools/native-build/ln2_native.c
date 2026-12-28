@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <stdio.h>
 #include "lua-rvas.h"
 #include "runtime-identity.h"
 typedef struct lua_State lua_State;
@@ -950,7 +951,7 @@ static void apply_first_person(unsigned char *view,int index){
 /* Dynamic split: each half keeps the scale of the full view, turns slightly towards its own
    player and starts where the shared camera was. Applied to the displayed POV after the game
    computes it and taken back before the next update, so the game never reads our values. */
-typedef struct { float factor,pitch,yaw,offset[3]; } SplitAim;
+typedef struct { float factor,pitch,yaw,offset[3],ratio; } SplitAim;
 typedef struct { uintptr_t view; float time,original[7],applied[7]; } SplitPov;
 static SplitAim split_aims[2],split_goals[2];
 static SplitPov split_povs[2];
@@ -968,11 +969,38 @@ static float ease_share(float delta){
  if(!(delta>0))return 0;
  return delta>=.1f?1:(float)(1-exp(-24*delta));
 }
-/* The lens follows the dividing line exactly; the turn and the offset are eased per frame. */
+/* The dividing line, as Lua wants it and as it is on screen: P1's and P2's {width,height,x,y}. */
+typedef struct { uintptr_t viewport; int layout,on,stepped[2]; float goal[8],shown[8]; } SplitLine;
+static SplitLine split_line;
+static float *split_rects(uintptr_t viewport,int layout);
+/* Side by side, the lens of each half depends on its width. */
+static float line_width(const float *rects,int index){
+ return split_line.on && split_line.layout==1?rects[index*4]:1;
+}
+/* One step per rendered frame, whichever view the game computes first. */
+static void step_split_line(int index,float delta){
+ SplitLine *line=&split_line;
+ if(line->stepped[index])line->stepped[0]=line->stepped[1]=0;
+ int first=!line->stepped[0] && !line->stepped[1];
+ line->stepped[index]=1;
+ if(!first || !line->on)return;
+ float share=ease_share(delta),left=0;
+ for(int i=0;i<8;i++){
+  line->shown[i]+=(line->goal[i]-line->shown[i])*share;
+  if(fabsf(line->goal[i]-line->shown[i])>left)left=fabsf(line->goal[i]-line->shown[i]);
+ }
+ if(left<.0005f)memcpy(line->shown,line->goal,sizeof(line->shown));
+ float *data=split_rects(line->viewport,line->layout);
+ if(data)memcpy(data,line->shown,sizeof(line->shown));
+}
+/* The lens follows the line that is on screen; the rest is eased per frame. */
 static void ease_split_aim(int index,float delta){
  SplitAim *aim=&split_aims[index],*goal=&split_goals[index];
  float share=ease_share(delta);
- aim->factor=goal->factor;
+ step_split_line(index,delta);
+ if(goal->factor<=0)return;
+ aim->ratio+=(goal->ratio-aim->ratio)*share;
+ aim->factor=aim->ratio*line_width(split_line.shown,index);
  aim->pitch+=(goal->pitch-aim->pitch)*share;
  aim->yaw+=(goal->yaw-aim->yaw)*share;
  for(int i=0;i<3;i++)aim->offset[i]+=(goal->offset[i]-aim->offset[i])*share;
@@ -1011,6 +1039,7 @@ static int split_aim(lua_State *L){
  }
  if(!(value[0]>=.1f))return luaerr(L,"Invalid split lens factor");
  memcpy(&split_goals[index],value,sizeof(value));
+ split_goals[index].ratio=value[0]/line_width(split_line.goal,(int)index);
  if(split_aims[index].factor<=0)split_aims[index]=split_goals[index];
  split_aim_stamp=GetTickCount();
  return 0;
@@ -1044,13 +1073,15 @@ static float *split_rects(uintptr_t viewport,int layout){
  }
  return data;
 }
-/* split_rect(viewport, layout, 8 numbers) places both halves; split_rect(viewport) restores them.
+/* split_rect(viewport, layout, 8 numbers) places both halves: at once the first time, then the
+   line moves towards them on every rendered frame. split_rect(viewport) restores the engine's.
    Returns false, the layouts and the players found when the engine data is not the expected one. */
 static int split_rect(lua_State *L){
  int valid=0;uintptr_t viewport=(uintptr_t)toint(L,1,&valid);
  if(!valid)return luaerr(L,"Expected the game viewport");
  if(game_thread && GetCurrentThreadId()!=game_thread)return luaerr(L,"Split rectangles must run on the game thread");
  if(gettop(L)<10){
+  split_line.on=0;
   for(int i=0;i<2;i++){
    float *data=split_known[i]?split_rects(viewport,i):0;
    if(data)memcpy(data,split_default[i],32);
@@ -1066,7 +1097,15 @@ static int split_rect(lua_State *L){
   value[i]=(float)v;
  }
  float *data=split_rects(viewport,(int)layout);
- if(data)memcpy(data,value,32);
+ if(!data)split_line.on=0;
+ else{
+  if(!split_line.on || split_line.layout!=(int)layout || split_line.viewport!=viewport){
+   memcpy(split_line.shown,value,sizeof(value));
+   memcpy(data,value,sizeof(value));
+  }
+  split_line.on=1;split_line.layout=(int)layout;split_line.viewport=viewport;
+  memcpy(split_line.goal,value,sizeof(value));
+ }
  pushbool(L,data!=0);
  if(data)return 1;
  pushint(L,split_layouts);pushint(L,split_players);
@@ -1086,11 +1125,121 @@ static int camera_fill(lua_State *L){
  if(!enabled){restore_aspect(&aspect_overrides[0]);restore_aspect(&aspect_overrides[1]);}
  return 0;
 }
+/* Both views use the same camera actors of the level, and the game keeps in them where each
+   camera is going. Besides the blend weight (0x2d0, already known) every number that one player's
+   update changes in a camera is found by comparing it before and after, and from then on each
+   player has their own copy. Only plain numbers (and the switches next to them) are kept apart:
+   pointers, lists and identifiers are never touched. */
+enum { shot_words=200, shot_blocks=8, shot_report=20 };
+enum { shot_follow, shot_blend, shot_extra };
+typedef struct { uint32_t *at; int count,label; } ShotBlock;
 typedef struct {
  uint64_t weak;
  uintptr_t swapped;
  unsigned char first[5],second[5];
+ int kind,tail,seen;
+ unsigned char apart[shot_words];
+ uint32_t before[shot_words],first_words[shot_words],second_words[shot_words],left[shot_words];
 } SplitCameraActor;
+static int shot_apart[shot_report],shot_apart_count; /* offsets found, for the log */
+static int shot_shared[shot_report],shot_shared_count;
+static void shot_note(int *list,int *count,int label){
+ for(int i=0;i<*count;i++)if(list[i]==label)return;
+ if(*count<shot_report)list[(*count)++]=label;
+}
+static int shot_span(ShotBlock *out,int n,uintptr_t base,int from,int to,int label){
+ out[n].at=base?(uint32_t*)(base+from):0;
+ out[n].count=to>from?(to-from)/4:0;
+ out[n].label=label+from;
+ return n+1;
+}
+/* SceneComponent: relative transform and velocity 0x11c, ComponentToWorld 0x1c0, camera lens 0x1f0. */
+static int shot_component(ShotBlock *out,int n,uintptr_t actor,int offset){
+ uintptr_t component=*(uintptr_t*)(actor+offset);
+ if(!readable(component,0x1f4))component=0;
+ n=shot_span(out,n,component,0x11c,0x14c,offset<<12);
+ return shot_span(out,n,component,0x1c0,0x1f4,offset<<12);
+}
+static int shot_layout(const SplitCameraActor *entry,uintptr_t actor,ShotBlock *out){
+ int n=0;
+ if(entry->kind==shot_extra){
+  n=shot_span(out,n,actor,0x27c,entry->tail,0);
+  return shot_component(out,n,actor,0x260);
+ }
+ n=shot_span(out,n,actor,0x2d8,0x3b0,0);
+ if(entry->kind==shot_blend)return n;
+ n=shot_span(out,n,actor,0x44c,0x450,0);
+ n=shot_span(out,n,actor,0x460,entry->tail,0);
+ n=shot_component(out,n,actor,0x3b0);
+ return shot_component(out,n,actor,0x3b8);
+}
+static int shot_number(uint32_t bits){
+ float value;memcpy(&value,&bits,4);value=fabsf(value);
+ return bits==0 || bits==0x80000000u || (value>=1e-6f && value<1e7f);
+}
+static int shot_switch(uint32_t bits){return !(bits&0xfefefefeu);}
+static int shot_pointer(uint32_t low,uint32_t high){return high>=0x10 && high<=0x7fff && !(low&7);}
+/* Words of one camera that the update just changed: adds the plain ones to `apart`. */
+static void shot_learn(SplitCameraActor *entry,const ShotBlock *blocks,int count,int second){
+ for(int pass=0;pass<3;pass++){
+  int base=0;
+  for(int b=0;b<count;b++){
+   const uint32_t *now=blocks[b].at,*was=entry->before+base;
+   unsigned char *apart=entry->apart+base;
+   int size=blocks[b].count;
+   base+=size;
+   if(!now)continue;
+   for(int i=0;i<size;i++){
+    if(now[i]==was[i] || apart[i])continue;
+    int plain;
+    if(pass==0){
+     int pair=((uintptr_t)(now+i)&4)?i-1:i+1;
+     plain=shot_number(now[i]) && shot_number(was[i]);
+     if(plain && pair>i && pair<size)
+      plain=!shot_pointer(now[i],now[pair]) && !shot_pointer(was[i],was[pair]);
+    }else plain=shot_switch(now[i]) && shot_switch(was[i]) &&
+     ((i>0 && apart[i-1]) || (i+1<size && apart[i+1]));
+    if(plain){
+     apart[i]=1;
+     int at=(int)(apart-entry->apart)+i;
+     if(second)entry->first_words[at]=was[i];else entry->second_words[at]=was[i];
+     shot_note(shot_apart,&shot_apart_count,blocks[b].label+i*4);
+    }else if(pass==2)shot_note(shot_shared,&shot_shared_count,blocks[b].label+i*4);
+   }
+  }
+ }
+}
+/* Before an update: put P2's own numbers in place if it is theirs, and remember what there is.
+   A number that changed since the last update was moved by the level itself: that is for both. */
+static void shot_begin(SplitCameraActor *entry,uintptr_t actor,int second){
+ ShotBlock blocks[shot_blocks];
+ int count=shot_layout(entry,actor,blocks),at=0;
+ for(int b=0;b<count;b++)for(int i=0;i<blocks[b].count;i++,at++){
+  uint32_t *word=blocks[b].at;
+  if(!word)continue;
+  if(entry->seen && entry->apart[at] && word[i]!=entry->left[at])entry->second_words[at]=word[i];
+  if(second && entry->apart[at]){
+   entry->first_words[at]=word[i];
+   if(word[i]!=entry->second_words[at])word[i]=entry->second_words[at];
+  }
+  entry->before[at]=word[i];
+ }
+}
+static void shot_end(SplitCameraActor *entry,uintptr_t actor,int second){
+ ShotBlock blocks[shot_blocks];
+ int count=shot_layout(entry,actor,blocks),at=0;
+ shot_learn(entry,blocks,count,second);
+ entry->seen=1;
+ for(int b=0;b<count;b++)for(int i=0;i<blocks[b].count;i++,at++){
+  uint32_t *word=blocks[b].at;
+  if(!word)continue;
+  if(second && entry->apart[at]){
+   entry->second_words[at]=word[i];
+   if(word[i]!=entry->first_words[at])word[i]=entry->first_words[at];
+  }
+  entry->left[at]=word[i];
+ }
+}
 static SplitCameraActor *split_actors;
 static size_t split_count,split_capacity;
 static int split_updating,split_clear_pending;
@@ -1108,7 +1257,7 @@ static uintptr_t resolve_camera_actor(uint64_t *weak){
  return (uintptr_t)((ResolveWeak)(game+0xee2420))(weak);
 }
 
-static void register_split_actor(lua_State *L,uintptr_t actor){
+static void register_split_actor(lua_State *L,uintptr_t actor,int kind){
  typedef void (*AssignWeak)(void*,void*);
  uint64_t weak=0;
  ((AssignWeak)(game+0xedfcc0))(&weak,(void*)actor);
@@ -1123,6 +1272,11 @@ static void register_split_actor(lua_State *L,uintptr_t actor){
  SplitCameraActor *entry=&split_actors[split_count++];
  memset(entry,0,sizeof(*entry));
  entry->weak=weak;
+ entry->kind=kind;
+ /* The numbers a class adds after its last known property (UStruct::PropertiesSize 0x50). */
+ int from=kind==shot_extra?0x27c:0x460,size=*(int*)(*(uintptr_t*)(actor+0x10)+0x50);
+ entry->tail=kind==shot_blend || size<from || size>0x1000?from:size>from+0x120?from+0x120:size&~3;
+ if(kind==shot_extra)return;
  /* Seed the secondary view from its current native tracks when split mode starts. */
  if(readable(second_view,0x26e4)){
   int count=*(int*)(second_view+0x26e0);
@@ -1143,6 +1297,7 @@ static int split_camera_scan(lua_State *L){
  if(!valid || !readable(world,0x158))return 0;
  uintptr_t blend_class=(uintptr_t)toint(L,2,&valid);
  if(!valid || GetCurrentThreadId()!=game_thread || camera_mode!=2 || split_updating)return 0;
+ uintptr_t extra_class=gettop(L)>=3?(uintptr_t)toint(L,3,&valid):0;
  /* Use the world's loaded levels to include cameras owned by streamed sublevels. */
  uintptr_t levels=*(uintptr_t*)(world+0x148);
  int level_count=*(int*)(world+0x150);
@@ -1163,23 +1318,28 @@ static int split_camera_scan(lua_State *L){
    uintptr_t actor=*(uintptr_t*)item;
    if(!actor || (*(unsigned int*)(item+8)&0x30000000u))continue;
    uintptr_t type=*(uintptr_t*)(actor+0x10);
-   if(type!=dollhouse_class && type!=blend_class)continue;
+   int kind=type==dollhouse_class?shot_follow:type==blend_class?shot_blend:shot_extra;
+   if(kind==shot_extra && (!extra_class || type!=extra_class))continue;
    uintptr_t level=*(uintptr_t*)(actor+0x20);
    for(int j=0;j<level_count;j++)
-    if(((uintptr_t*)levels)[j]==level){register_split_actor(L,actor);break;}
+    if(((uintptr_t*)levels)[j]==level){register_split_actor(L,actor,kind);break;}
   }
  }
  pushint(L,split_count);
  return 1;
 }
 
-static void update_split_camera(CameraUpdate update,void *view,float delta){
+/* One player's camera update with their own state in every camera of the level. The actors
+   always hold P1's; P2's is only there during P2's update. */
+static void update_split_camera(CameraUpdate update,void *view,float delta,int second){
  if(split_updating){update(view,delta);return;}
  split_updating=1;
  for(size_t i=0;i<split_count;i++){
   SplitCameraActor *entry=&split_actors[i];
   entry->swapped=resolve_camera_actor(&entry->weak);
   if(!entry->swapped)continue;
+  shot_begin(entry,entry->swapped,second);
+  if(!second || entry->kind==shot_extra)continue;
   unsigned char *blend=(unsigned char*)(entry->swapped+0x2d0);
   memcpy(entry->first,blend,sizeof(entry->first));
   memcpy(blend,entry->second,sizeof(entry->second));
@@ -1188,12 +1348,63 @@ static void update_split_camera(CameraUpdate update,void *view,float delta){
  for(size_t i=0;i<split_count;i++){
   SplitCameraActor *entry=&split_actors[i];
   if(!entry->swapped || resolve_camera_actor(&entry->weak)!=entry->swapped)continue;
+  shot_end(entry,entry->swapped,second);
+  if(!second || entry->kind==shot_extra)continue;
   unsigned char *blend=(unsigned char*)(entry->swapped+0x2d0);
   memcpy(entry->second,blend,sizeof(entry->second));
   memcpy(blend,entry->first,sizeof(entry->first));
  }
  split_updating=0;
  if(split_clear_pending)clear_split_actors();
+}
+/* While the camera is shared, P2's view stands still. When the screen splits it would start from
+   where it was last time and travel to P2 in sight of everyone: that way is made at once, and the
+   first image counts as a cut (bGameCameraCutThisFrame) so nothing of the old one is mixed in. */
+static int second_settled,second_cut;
+static void settle_second_view(CameraUpdate update,unsigned char *view){
+ if(second_settled || !split_count)return;
+ second_settled=1;
+ for(int i=0;i<30;i++)update_split_camera(update,view,.1f,1);
+ second_cut=1;
+}
+/* For the log: how often each view turned back on itself or jumped, as the game computed it. */
+typedef struct { float last[5],step[5]; int frames,shakes,jumps; } ViewWatch;
+static ViewWatch view_watches[2];
+static void watch_view(const unsigned char *view,int index){
+ ViewWatch *watch=&view_watches[index];
+ const float *pov=(const float*)(view+0x1a20);
+ float step[5],dot=0,size=0,before=0;
+ for(int i=0;i<5;i++)step[i]=pov[i]-watch->last[i];
+ for(int i=0;i<3;i++){dot+=step[i]*watch->step[i];size+=step[i]*step[i];before+=watch->step[i]*watch->step[i];}
+ if(watch->frames>0 && size>150*150)watch->jumps++;
+ else if(watch->frames>1){
+  int turned=dot<0 && size>.25f && before>.25f && before<150*150;
+  for(int i=3;i<5;i++)
+   if(step[i]*watch->step[i]<0 && fabsf(step[i])>.1f && fabsf(watch->step[i])>.1f && fabsf(step[i])<90)turned=1;
+  watch->shakes+=turned;
+ }
+ memcpy(watch->last,pov,sizeof(watch->last));
+ memcpy(watch->step,step,sizeof(watch->step));
+ watch->frames++;
+}
+static int shot_list(char *text,int room,const int *list,int count){
+ int used=0;
+ text[0]=0;
+ for(int i=0;i<count && used<room-16;i++)
+  used+=list[i]>>12?snprintf(text+used,room-used,"%s%x+%x",i?" ":"",list[i]>>12,list[i]&0xfff)
+   :snprintf(text+used,room-used,"%s%x",i?" ":"",list[i]);
+ return used;
+}
+/* split_report() -> frames, P1's shakes and jumps, P2's shakes and jumps, offsets kept apart,
+   offsets that changed but are still shared. Starts counting again. */
+static int split_report(lua_State *L){
+ char text[shot_report*12+32];
+ pushint(L,view_watches[0].frames);
+ for(int i=0;i<2;i++){pushint(L,view_watches[i].shakes);pushint(L,view_watches[i].jumps);}
+ memset(view_watches,0,sizeof(view_watches));
+ shot_list(text,sizeof(text),shot_apart,shot_apart_count);pushstr(L,text);
+ shot_list(text,sizeof(text),shot_shared,shot_shared_count);pushstr(L,text);
+ return 7;
 }
 
 static int gameplay_view(unsigned char *view){
@@ -1342,10 +1553,14 @@ static void camera_update(void *camera,float delta){
  unsigned char *view=camera;
  if((uintptr_t)view==second_view && owns_second() &&
     *(uintptr_t*)(owner+0x2b0)==second_view && *(uintptr_t*)(view+0x218)==owner){
+  if(second_cut){view[0x26a1]&=~4;second_cut=0;}
   if(camera_mode==2){
    restore_split_aim(1);
    restore_aspect(&aspect_overrides[1]);
-   update_split_camera(update,view,delta);
+   settle_second_view(update,view);
+   update_split_camera(update,view,delta,1);
+   if(second_cut)view[0x26a1]|=4;
+   watch_view(view,1);
    apply_aspect(view,1);
    ease_split_aim(1,delta);
    if(first_person_on[1])apply_first_person(view,1);else apply_split_aim(view,1);
@@ -1360,7 +1575,8 @@ static void camera_update(void *camera,float delta){
  restore_split_aim(0);
  restore_aspect(&aspect_overrides[0]);
  feed_focus(view,delta);
- update(camera,delta);
+ if(camera_mode==2){update_split_camera(update,view,delta,0);watch_view(view,0);}
+ else update(camera,delta);
  take_back_focus();
  apply_aspect(view,0);
  if(first_person_on[0] && camera_mode==2){apply_first_person(view,0);return;}
@@ -1430,6 +1646,7 @@ static int shared_camera(lua_State *L){
   first_view=second_view=dollhouse_class=zoom_tracks[0]=zoom_tracks[1]=0;
   zoom_request=zoom_eased=0;
   camera_mode=0;
+  second_settled=0;
   clear_split_actors();
   if(camera_update_slot && replace_camera_update(camera_update_slot,(void*)camera_update,game+0x52a750))
    camera_update_slot=NULL;
@@ -1456,6 +1673,7 @@ static int shared_camera(lua_State *L){
  first_view=first_camera;
  second_view=second_camera;
  dollhouse_class=follow_class;
+ if(enabled!=2 || camera_mode!=2)second_settled=0;
  camera_mode=(int)enabled;
  return 0;
 }
@@ -1723,6 +1941,7 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  field(L,"first_person",first_person);
  field(L,"split_aim",split_aim);
  field(L,"split_rect",split_rect);
+ field(L,"split_report",split_report);
  field(L,"gadget",gadget);
  field(L,"raw_move",raw_move);field(L,"key_ids",key_ids);
  field(L,"raw_face",raw_face);

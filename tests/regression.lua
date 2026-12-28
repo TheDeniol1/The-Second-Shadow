@@ -379,6 +379,7 @@ local cameraMath={valid=true,IsValid=function()return true end,HasAnyInternalFla
 StaticFindObject=function(path)
  if path:find('DollhouseCameraActor',1,true) then return object(45) end
  if path:find('CameraBlendVolume',1,true) then return object(48) end
+ if path:find('DollhouseAdditionalCamera',1,true) then return object(49) end
  return cameraMath
 end
 local follow=object(41)
@@ -435,8 +436,8 @@ check(table.concat(cameraModes,',')=='1,0','shared camera is enabled and restore
 local splitWorld=object(46)
 follow.GetWorld=function()return splitWorld end
 local scans=0
-camera.api.split_camera_scan=function(world,blendClass)
- check(world==46 and blendClass==48,'split scans the loaded levels of its own world')
+camera.api.split_camera_scan=function(world,blendClass,extraClass)
+ check(world==46 and blendClass==48 and extraClass==49,'split scans the loaded levels of its own world')
  scans=scans+1
 end
 local fillCalls={}

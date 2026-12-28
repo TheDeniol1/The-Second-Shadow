@@ -2,7 +2,7 @@
 local M={};M.__index=M
 function M.new(root,live,log)
  local self=setmetatable({live=live,log=log},M)
- for _,filename in ipairs({'ln2_native_32.dll'}) do
+ for _,filename in ipairs({'ln2_native_33.dll'}) do
   local ok,api=pcall(function()
    local loader,err=package.loadlib(root..filename,'luaopen_ln2_native')
    assert(loader,err)

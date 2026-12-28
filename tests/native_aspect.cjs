@@ -90,7 +90,7 @@ int main(void){
  lua_State next={{0,.6,0,20,0,0,-50},7};
  assert(split_aim(&next)==0 && split_aims[0].yaw==10);
  ease_split_aim(0,.016f);
- assert(split_aims[0].factor==.6f && split_aims[0].yaw>12 && split_aims[0].yaw<14 && split_aims[0].offset[0]<75 && split_aims[0].offset[0]>60);
+ assert(split_aims[0].factor>.5f && split_aims[0].factor<.7f && split_aims[0].yaw>12 && split_aims[0].yaw<14 && split_aims[0].offset[0]<75 && split_aims[0].offset[0]>60);
  ease_split_aim(0,0);assert(split_aims[0].yaw<14);
  for(int i=0;i<60;i++)ease_split_aim(0,.016f);
  assert(fabsf(split_aims[0].yaw-20)<.01f && fabsf(split_aims[0].offset[0])<.01f && split_aims[0].offset[2]==-50);
@@ -108,6 +108,18 @@ int main(void){
  lua_State place={{(double)viewport_address,1,.75,1,0,0,.25,1,.75,0},10};
  assert((uintptr_t)place.value[0]==viewport_address);
  assert(split_rect(&place)==1 && pushed==1 && rows[2][0]==.75f && rows[2][6]==.75f && rows[1][0]==1);
+ // Afterwards the line moves with the rendered frames, once per frame, and the lens with it.
+ lua_State half={{(double)viewport_address,1,.5,1,0,0,.5,1,.5,0},10};
+ lua_State wide_lens={{0,.75,0,0,0,0,0},7},narrow={{0,.5,0,0,0,0,0},7};
+ split_aims[0].factor=0;split_aim(&wide_lens);split_rect(&half);split_aim(&narrow);
+ assert(rows[2][0]==.75f);
+ ease_split_aim(0,.016f);
+ float moved=rows[2][0];assert(moved<.75f && moved>.5f && fabsf(split_aims[0].factor-moved)<1e-6f);
+ assert(fabsf(rows[2][0]+rows[2][4]-1)<1e-6f && fabsf(rows[2][6]-moved)<1e-6f);
+ ease_split_aim(1,.016f);assert(rows[2][0]==moved);
+ ease_split_aim(0,.016f);assert(rows[2][0]<moved);
+ for(int i=0;i<40;i++)ease_split_aim(0,.016f);
+ assert(rows[2][0]==.5f && split_aims[0].factor==.5f);
  lua_State back={{(double)viewport_address},1};
  split_rect(&back);assert(rows[2][0]==.5f && rows[2][6]==.5f);
  place.value[1]=0;rows[1][1]=.7f;assert(split_rect(&place)==3 && pushed==0 && counts[0]==10 && counts[1]==2 && rows[1][1]==.7f);

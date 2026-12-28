@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "test": "node tests/run.cjs",
-    "test:native": "node tests/native_aspect.cjs && node tests/native_focus.cjs",
+    "test:native": "node tests/native_aspect.cjs && node tests/native_focus.cjs && node tests/native_split.cjs",
     "test:subject": "node tests/native_subject.cjs && node tests/native_readable.cjs"
   },
   "devDependencies": {

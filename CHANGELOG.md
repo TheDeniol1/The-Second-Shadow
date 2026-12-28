@@ -82,10 +82,12 @@ Las tres se rehicieron a partir de las de Another Me, el mod de Little Nightmare
 - **La dinámica se divide a tiempo.** Usaba el mismo encuadre que la compartida, que se estira hasta tener a los dos lejísimos, y casi nunca llegaba a dividirse. Ahora solo los sigue juntos mientras están cerca, y se une cuando los dos caben de verdad en la pantalla completa.
 - **La dinámica ya no se apaga al dividirse.** En el primer instante la mitad que entra es una rendija, el adaptador nativo rechazaba esa lente y el error dejaba la cámara compartida hasta reiniciar el juego.
 - **La línea de la dinámica ahora sí entra y sale animada.** El mod no reconocía la pantalla dividida de este motor, que tiene más formas de repartir la pantalla de las que esperaba, y cortaba de golpe. Si no la reconoce, el registro dice qué encontró.
+- **Cada mitad tiene su propia cámara.** Las dos vistas usan las mismas cámaras del nivel, y el juego guarda dentro de ellas hacia dónde va cada una: el movimiento de un jugador podía tirar de la vista del otro. El adaptador compara cada cámara antes y después de cada vista y guarda por separado para cada jugador los números que cambian. Nunca toca punteros ni listas.
+- **La mitad de P2 entra ya en su sitio.** Empezaba donde se quedó la última vez y viajaba hasta P2 a la vista de todos. La línea y la lente avanzan ahora juntas en cada fotograma. Al volver a pantalla completa, el registro anota si las vistas temblaron o saltaron (línea «Pantalla dividida: … fotogramas»).
 - Los movimientos de la cámara se suavizan en cada fotograma. Antes seguían el ritmo del mod y a muchos fps se notaban a saltos.
 - En pausa las vistas no se mueven, y en escenas, muertes y cargas se vuelve a pantalla completa.
 - La primera persona de P2 sigue disponible en las dos divididas.
-- El adaptador nativo pasa a ser `ln2_native_32.dll`.
+- El adaptador nativo pasa a ser `ln2_native_33.dll`.
 
 ## Menús
 

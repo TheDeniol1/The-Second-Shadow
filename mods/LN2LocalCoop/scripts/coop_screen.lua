@@ -12,6 +12,7 @@ S.config={
  mergeEdge=.6, -- dividida: se une si los dos caben dentro de esto en la pantalla completa de P1
  minGap=1.5, -- segundos mínimos entre dividir y unir
  animTime=.45, -- lo que tarda la línea en entrar o salir
+ settle=.1, -- la línea en pantalla va un poco por detrás: se la espera antes de quitarla
  openVertical=1.15,openHorizontal=1.4, -- cuánto más abierta que la pantalla completa ve cada mitad
 }
 -- Cada mitad es más estrecha (o más baja) que el plano del nivel: si su jugador pasa de
@@ -64,11 +65,15 @@ function S:decide(first,second,aspect,now)
  end
  local step=self.animated==false and 1 or dt/cfg.animTime
  self.p=self.want and math.min(1,self.p+step) or math.max(0,self.p-step)
- return self.want or self.p>0
+ local whole=self:whole()
+ self.tail=whole and math.max(0,(self.tail or 0)-dt) or self.animated==false and 0 or cfg.settle
+ return not whole or self.tail>0
 end
+-- Pedida la pantalla completa y con la línea ya fuera.
+function S:whole() return not self.want and self.p<=0 end
 -- Escena, muerte, carga o menú principal: pantalla completa ya.
 function S:reset()
- self.want,self.p,self.changed,self.apartSince,self.last,self.fixed=false,0,nil,nil,nil,nil
+ self.want,self.p,self.changed,self.apartSince,self.last,self.fixed,self.tail=false,0,nil,nil,nil,nil,0
 end
 -- Dividida fija: las dos mitades enteras desde el primer momento, con P1 a la izquierda o arriba.
 function S:hold(vertical)
@@ -116,7 +121,7 @@ function S:update(view)
  if not view.allowed or self.fixed then self:reset() end
  if not view.allowed then return false end
  self.frozen=view.frozen
- if view.frozen then self.last=nil;return self.want or self.p>0 end
+ if view.frozen then self.last=nil;return not self:whole() or (self.tail or 0)>0 end
  self.animated=self.api.native().split_rect~=nil and not self.rectFailed
  local camera=view.pc.PlayerCameraManager
  local aspect=16/9 -- a pantalla completa el juego mantiene su proporción
@@ -232,6 +237,15 @@ function S:drive(camera,now,pc,pc2,first,second,fixed,frozen)
  end)
  if not ok then self:fail(err) end
 end
+-- Para el registro: si las vistas temblaron o saltaron, y qué guarda cada cámara por separado.
+function S:report()
+ local native=self.api.native()
+ if not native.split_report then return end
+ local frames,shake1,jump1,shake2,jump2,apart,shared=native.split_report()
+ if (frames or 0)<30 then return end
+ self.api.log(string.format('Pantalla dividida: %d fotogramas; vaivenes P1 %d y P2 %d, saltos P1 %d y P2 %d; por jugador [%s], aún comunes [%s]',
+  frames,shake1,shake2,jump1,jump2,apart,shared))
+end
 -- Vuelve a la pantalla completa y deja el motor con sus valores.
 function S:close()
  if not self.opened then return end
@@ -239,6 +253,7 @@ function S:close()
  self.openedAt,self.described=nil,nil
  local native=self.api.native()
  local ok,err=pcall(function()
+  self:report()
   if native.split_aim then native.split_aim(0);native.split_aim(1) end
   local viewport=self.api.viewport()
   if native.split_rect and self.api.live(viewport) then native.split_rect(viewport:GetAddress()) end

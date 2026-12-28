@@ -26,7 +26,7 @@ static double tonum(lua_State *L,int i,int *ok){*ok=i<=L->count;return *ok?L->va
 static long long pushed;
 static void pushint(lua_State *L,long long v){(void)L;pushed=v;}
 static int luaerr(lua_State *L,const char *text){(void)L;(void)text;return -1;}
-${slice('static float ease_share(','/* The lens follows')}
+${slice('static float ease_share(','/* The dividing line, as Lua')}
 ${slice('/* Shared focus, the way','static int camera_tracks(unsigned char')}
 ${slice('/* camera_focus(weight','static int use_item(')}
 static unsigned char view[0x2800],pawn[0x200],root[0x200],actor[0x300],volume[0x420],second_actor[0x300],second_volume[0x420];

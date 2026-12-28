@@ -47,7 +47,8 @@ assert(step(.2) and s.vertical and s.firstLeads and s.p>0 and s.p<1,'leaving by 
 local before=s.p;assert(step(1,{frozen=true}) and s.p==before,'a pause keeps the line where it was')
 assert(step(.6) and s.p==1,'the line finishes')
 b.at.Y=300;assert(step(.1) and s.p<1,'the line leaves animated')
-assert(not step(.6) and s.p==0,'and the screen is whole again')
+step(.36);assert(s.p==0 and step(.02),'the line on screen has time to arrive')
+assert(not step(.24) and s.p==0,'and the screen is whole again')
 b.at.Y=-950;assert(not step(.5),'it does not split again at once')
 assert(step(1.5) and s.vertical and not s.firstLeads,'P2 on the left takes the left half')
 b.at.Y=-100;assert(step(.3) and s.want,'coming straight back does not flicker')
@@ -81,8 +82,11 @@ assert(calls[3][2]==1 and calls[3][6]==0,'P2 has its own view')
 for i=1,60 do now=now+.02;s:update({now=now,allowed=true,pc=pc,first=a,second=b});s:apply(now,pc,pc2,a,b) end
 assert(near(calls[#calls-1][3],.575),'and eases into its own framing')
 assert(calls[#calls][5]>0 and calls[#calls][4]==0,"P2's half turns towards P2")
+native.split_report=function()return 60,2,0,3,1,'2e0','310' end
 calls={};s:close();assert(#calls==3 and calls[3][1]=='rect' and #calls[3]==2 and not s.rect,'leaving restores the engine layout')
 s:close();assert(#calls==3,'only once')
+assert(logs[#logs]:find('60 fotogramas; vaivenes P1 2 y P2 3, saltos P1 0 y P2 1; por jugador [2e0], aún comunes [310]',1,true),'the log measures both views: '..logs[#logs])
+native.split_report=nil
 -- Unexpected engine data: the split still works, without the animated line.
 native_ok=false;s:open({},pc2);s:apply(now,pc,pc2,a,b)
 assert(s.rectFailed and s.rect[1][1]==.5 and s.firstLeads and logs[#logs]:find('sin línea animada',1,true),'fallback to fixed halves')
