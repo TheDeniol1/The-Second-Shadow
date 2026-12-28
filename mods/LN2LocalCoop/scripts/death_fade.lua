@@ -33,19 +33,26 @@ function F.new(live)
   local camera=manager(pc)
   if camera then camera:StopCameraFade() end
  end
- -- Para el registro: qué tenía previsto el juego para esta muerte.
+ -- Lo que el juego tiene previsto para esta muerte.
+ local function plan(pc)
+  for _,handler in pairs(FindAllOf('DeathHandler') or {}) do
+   local data=live(handler) and handler.mDeathHandlingData
+   if live(data) then
+    local target=handler.mControllerToRespawnPlayerWith
+    if not live(target) or target:GetAddress()==pc:GetAddress() then return data end
+   end
+  end
+ end
+ -- Lo que espera el juego antes de oscurecer; nil si no se sabe.
+ function self.wait(pc)
+  local ok,seconds=pcall(function()return plan(pc).mTimeBeforeRespawn end)
+  return ok and type(seconds)=='number' and seconds>=0 and seconds or nil
+ end
  function self.describe(pc)
   local ok,text=pcall(function()
-   for _,handler in pairs(FindAllOf('DeathHandler') or {}) do
-    local data=live(handler) and handler.mDeathHandlingData
-    if live(data) then
-     local target=handler.mControllerToRespawnPlayerWith
-     if not live(target) or target:GetAddress()==pc:GetAddress() then
-      return string.format('%s, fundido %s, reaparece %s, espera %s s',data:GetFName():ToString(),
-       tostring(data.mTriggerDeathFade),tostring(data.mRespawnAfterTimeout),tostring(data.mTimeBeforeRespawn))
-     end
-    end
-   end
+   local data=plan(pc)
+   if data then return string.format('%s, fundido %s, reaparece %s, espera %s s',data:GetFName():ToString(),
+    tostring(data.mTriggerDeathFade),tostring(data.mRespawnAfterTimeout),tostring(data.mTimeBeforeRespawn)) end
    return 'sin datos del juego'
   end)
   return ok and text or 'sin datos del juego'

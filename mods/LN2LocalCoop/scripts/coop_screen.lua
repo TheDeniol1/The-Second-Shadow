@@ -18,6 +18,7 @@ S.config={
 -- `edge`, esa cámara gira lo justo hacia él y vuelve despacio cuando está centrado.
 S.aiming={edge=.45,speed=3,back=.5,center=.2,max=25}
 
+S.minFactor,S.maxFactor=.1,4 -- los límites de split_aim en ln2_native
 S.LEFT_RIGHT,S.TOP_BOTTOM=4,3 -- modos de cámara de la dividida fija
 
 function S.new(api)
@@ -197,6 +198,9 @@ function S:apply(now,pc,pc2,first,second)
    factor=factor*(1+carry.zoom*ease)
    if carry.offset then x,y,z=carry.offset[1]*ease,carry.offset[2]*ease,carry.offset[3]*ease end
   end
+  -- Al entrar o salir la línea, la media pantalla es una rendija de un 2 %: el adaptador no
+  -- admite lentes tan cerradas y su error apagaba la dinámica entera.
+  factor=math.max(S.minFactor,math.min(S.maxFactor,factor))
   native.split_aim(index-1,factor,self.vertical and 0 or -turn,self.vertical and turn or 0,x,y,z)
  end
 end

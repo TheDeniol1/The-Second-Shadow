@@ -79,6 +79,7 @@ Las tres se rehicieron a partir de las de Another Me, el mod de Little Nightmare
 - **Dinámica.** Los dos comparten la cámara mientras caben en ella. Cuando uno se sale del cuadro la pantalla se divide sola, en vertical o en horizontal según hacia dónde se separaron, y se vuelve a unir cuando se reúnen. Cada jugador queda en el lado donde estaba.
 - **La mitad de P2 ya no sale en negro.** El mod la hacía entrar con un fundido del motor que la cámara de este juego no hace avanzar, y se quedaba en negro. Ahora se ve desde el primer momento. El registro dice a qué distancia queda la cámara de P2.
 - **La dinámica se divide a tiempo.** Usaba el mismo encuadre que la compartida, que se estira hasta tener a los dos lejísimos, y casi nunca llegaba a dividirse. Ahora solo los sigue juntos mientras están cerca, y se une cuando los dos caben de verdad en la pantalla completa.
+- **La dinámica ya no se apaga al dividirse.** En el primer instante la mitad que entra es una rendija, el adaptador nativo rechazaba esa lente y el error dejaba la cámara compartida hasta reiniciar el juego.
 - **La línea de la dinámica ahora sí entra y sale animada.** El mod no reconocía la pantalla dividida de este motor, que tiene más formas de repartir la pantalla de las que esperaba, y cortaba de golpe. Si no la reconoce, el registro dice qué encontró.
 - Los movimientos de la cámara se suavizan en cada fotograma. Antes seguían el ritmo del mod y a muchos fps se notaban a saltos.
 - En pausa las vistas no se mueven, y en escenas, muertes y cargas se vuelve a pantalla completa.
@@ -105,7 +106,8 @@ Las tres se rehicieron a partir de las de Another Me, el mod de Little Nightmare
 - Se apaga en **Multijugador → 4 → 7 · Aparición rápida de P2** (`spawn.quick` en `preferences.ini`). Al llegar a otra zona, en una partida nueva y con Jugar como Six la espera es la de antes.
 - Cuando P2 no encuentra sitio, el registro dice qué ve en cada lado de P1 (línea «Aparicion de P2, por que espera»).
 - **La muerte de P2 ya no corta a negro de golpe.** El cuerpo de P2 se queda donde murió, se ve su animación y las dos vistas se oscurecen a la vez, con la duración del fundido del propio juego, antes de volver al punto de control. En pantalla dividida la división se mantiene hasta el negro. Si el juego recarga por su cuenta o P1 muere mientras tanto, el mod no pide otra recarga. Reiniciar por distancia entre jugadores usa el mismo fundido.
-- El registro dice cómo terminó cada muerte de P2 y cuánto tardó (línea «Muerte de P2»).
+- **P2 ya no desaparece cuando muere P1.** Se queda donde estaba, sin control, hasta que el juego vuelve al punto de control. En pantalla dividida se conservan las dos mitades y la de P2 se oscurece. Con Jugar como Six se limpia al momento, como antes.
+- El registro dice cómo terminó cada muerte y cuánto tardó (líneas «Muerte de P1» y «Muerte de P2»).
 - Corregido: P2 no llegaba a soltar el objeto al morir, porque su cuerpo ya se había retirado cuando el mod lo buscaba.
 - Si alguien muere mientras P2 lleva un objeto, P2 lo suelta antes de volver al punto de control. Antes el objeto quedaba enganchado al cuerpo retirado de P2: no se podía volver a coger y un jugador quedaba en T-pose.
 - Las copias de objetos que usa P2 se borran en cada muerte y se vuelven a crear, para que ninguna quede enganchada tras el punto de control. El registro dice qué llevaba P2 al morir.

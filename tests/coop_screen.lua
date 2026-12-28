@@ -4,8 +4,16 @@ local function near(a,b)return math.abs(a-b)<1e-6 end
 local logs,calls={},{}
 local native_ok
 local function valid()return true end
+-- The same limits as split_aim in ln2_native.c.
+local function aim(index,factor,...)
+ if factor then
+  if not (factor>=.1 and factor<=4) then error('Invalid split lens factor') end
+  for i,v in ipairs({...}) do if not (math.abs(v)<=(i<3 and 45 or 1000)) then error('Invalid split aim') end end
+ end
+ calls[#calls+1]={'aim',index,factor,...}
+end
 local native={split_rect=function(viewport,...)calls[#calls+1]={'rect',viewport,...};return native_ok~=false end,
- split_aim=function(...)calls[#calls+1]={'aim',...}end}
+ split_aim=aim}
 local lib={GetForwardVector=function()return {X=1,Y=0,Z=0}end,GetRightVector=function()return {X=0,Y=1,Z=0}end,
  GetUpVector=function()return {X=0,Y=0,Z=1}end}
 local cleared,black=0,false
@@ -101,13 +109,13 @@ for i=1,40 do
 end
 assert(wants and state.splitVertical and not state.splitFlipped and table.concat(modes,','):find('1,fill0,0,2,fill1',1,true),
  'the shared camera hands over to both views once: '..table.concat(modes,','))
-assert(s.carry.zoom==.1 and not s.failed,'keeping its zoom')
+assert(s.carry.zoom==.1 and not s.failed,'keeping its zoom, from the first sliver of the line')
 native.split_aim=function()error('boom')end
 now=now+.02;s:drive(cam,now,pc,pc2,a,b)
 assert(s.failed and not s:wants(state,{now=now,allowed=true,pc=pc,first=a,second=b}) and not state.splitFlipped,'an error only turns this camera off')
 StaticFindObject=findBefore
 -- The fixed split uses the same halves, whole from the start.
-native.split_aim=function(...)calls[#calls+1]={'aim',...}end
+native.split_aim=aim
 StaticFindObject=function()return {GetAddress=function()return 5 end}end
 s=new();a.at.Y,b.at.Y=-200,500;state.splitFlipped=nil
 cam:stop();cam:start();cam.amount,modes,calls=0,{},{}

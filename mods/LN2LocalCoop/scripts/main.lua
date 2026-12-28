@@ -591,23 +591,29 @@ local death=Death.new({live=live,same=same,sameWorld=world,
  clock=function(pc)return UE.GetGameplayStatics():GetTimeSeconds(pc)end,
  real=os.clock,
  -- P2 se queda donde murió, con la animación del juego, hasta que la pantalla está en negro.
+ -- Si muere P1, P2 sigue a la vista hasta que el juego vuelve al punto de control.
  hold=function(who,lost)
   clearSeparation()
   hoist:reset()
   if ledgeRescue then ledgeRescue:reset() end
   driver:stop()
-  if not lost then dropHeld(driver.pawn,'P2') end
-  log(who..(lost and ' se perdio fuera de camara' or ' murio')..'; fundido antes del punto de control ('..DeathFade.describe(driver.pc)..')')
+  if not lost and who=='P2' then dropHeld(driver.pawn,'P2') end
+  log(who..(lost and ' se perdio fuera de camara' or ' murio')..'; fundido antes del punto de control ('..DeathFade.describe(who=='P1' and not lost and p1() or driver.pc)..')')
  end,
  confirmed=function(first)spawn:confirmReload(first)end,
- ended=function(reason,seconds)
-  log(string.format('Muerte de P2: %s tras %.1f s',reason=='juego' and 'el juego recargo solo'
+ ended=function(reason,seconds,who)
+  log(string.format('Muerte de %s: %s tras %.1f s',who,reason=='juego' and 'el juego recargo solo'
    or reason=='P1' and 'P1 murio tambien; sigue la muerte del juego' or 'fundido completo, recarga pedida por el mod',seconds))
  end,
- fadeTime=DeathFade.seconds,fadeGrace=DeathFade.grace,
- fade=function(amount)DeathFade.set(amount,p1(),driver.pc)end,
+ -- Con P2 llevando a Six no hay cuerpo de Mono que conservar: se limpia al momento, como antes.
+ keeps=function()return not state.playAsSix end,
+ fadeTime=DeathFade.seconds,fadeGrace=DeathFade.grace,fadeWait=DeathFade.wait,
+ fade=function(amount,onlySecond)DeathFade.set(amount,driver.pc,not onlySecond and p1() or nil)end,
  unfadeSecond=function()DeathFade.clear(driver.pc)end,
- unfade=function()DeathFade.clear(p1());DeathFade.clear(driver.pc)end})
+ unfade=function(onlySecond)
+  if not onlySecond then DeathFade.clear(p1()) end
+  DeathFade.clear(driver.pc)
+ end})
 local collision=require('coop_collision').new({live=live,same=same,log=log})
 tpNative=TPNative.new({UE=UE,live=live,same=same,world=world,p1=p1,driver=driver,
  state=state,spawn=spawn,death=death,log=log,input=function() return p2Input(p1()) end,
@@ -1131,7 +1137,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   local okSecret,secretError=pcall(secretEnding.observe,secretEnding,pc.Pawn,driver.pawn,true,state.playAsSix)
   if not okSecret then log('Final oculto: '..tostring(secretError)) end
  end
- if death.veil then death:updateVeil(playable and pc.Pawn:IsAlive()) end
+ if death.veil then death:updateVeil(playable and (pc.Pawn:IsAlive() or death:holding()),pc) end
  local soloFinale,lastHit=spawnNative:sixFinale(pc,playing)
  if soloFinale and state.enabled then retireDarkSix(pc,lastHit) end
  if secretEnding.armed then
@@ -1298,11 +1304,11 @@ LoopInGameThreadWithDelay(16,safe(function()
  tpNative:update(now)
  state.tp.notice=teleport.notice
  state.rescueNotice=ledgeRescue:noticeText() or lift:noticeText() or sixControl:noticeText()
- -- La muerte de P2 se ve en su mitad: la pantalla sigue dividida hasta el fundido a negro.
+ -- La muerte de uno se ve en su mitad y el otro sigue en la suya: la pantalla sigue dividida hasta el fundido a negro.
  local split=not cameraBlocked and not state.cameraOriginal and state.cameraMode>=3 and state.enabled and spawn.phase=='active' and not spawn.pending and (not death.pending or death:holding())
   and pc and world(pc,driver.pc) and world(pc.Pawn,driver.pawn) and same(driver.pc.Pawn,driver.pawn)
   and live(pc.PlayerCameraManager) and live(driver.pc.PlayerCameraManager)
-  and pc.Pawn:IsAlive() and (waitingForBoarding or death:holding() or not pc:IsMoveInputIgnored())
+  and (death:holding() or pc.Pawn:IsAlive() and (waitingForBoarding or not pc:IsMoveInputIgnored()))
  local dynamic=state.cameraMode==5
  camera.dynamic=dynamic
  local frozen=state.menu or death:holding() or (split and UE.GetGameplayStatics():IsGamePaused(pc))

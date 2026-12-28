@@ -521,6 +521,37 @@ do
  first=start();death:updateVeil(false);realTime=5.1;death:updateVeil(false)
  check(shade==nil and not death.pending,'leaving to the main menu clears an unfinished death')
  first=start();death:reset();check(shade==nil,'turning co-op off clears the fade')
+ -- P1's death: P2 stays in sight until the game asks for the checkpoint.
+ local api,only=death.api
+ api.keeps=function()return true end
+ api.fadeWait=function()return .5 end
+ local fade,unfade=api.fade,api.unfade
+ api.fade=function(amount,second)only=second;fade(amount)end
+ api.unfade=function(second)only=second;unfade()end
+ local second=pawn(true)
+ local function dies()
+  death:reset();gameTime,realTime,shade=0,0,nil
+  first=pawn(false);check(not death:update({},first,second),'P1 death blocks control')
+  return #events,reloads
+ end
+ count,asked=dies()
+ check(#events==count and death:holding() and shade==0 and only,'P2 is not removed when P1 dies')
+ gameTime=.4;death:update({},first,second);check(shade==0,"it waits as long as the game does")
+ gameTime=1;death:update({},first,second);check(shade>.4 and shade<.6 and only,"only P2's half is darkened by the mod")
+ gameTime=9;realTime=9;death:update({},first,second);death:updateVeil(true,{})
+ check(shade==1 and #events==count and reloads==asked,'and it keeps waiting for the game, which restarts by itself')
+ check(death:reloading());death:update({},first,second)
+ check(#events==count+1 and events[#events]=='P1' and reloads==asked,'P2 leaves when the checkpoint is asked, only once')
+ check(not death:update({},first,nil) and death:update({},pawn(true),nil),'and the new pawn ends it')
+ count=dies();death:updateVeil(false,nil)
+ check(#events==count+1 and not death:holding() and death.pending,'if the game takes P1 away first, P2 is cleaned up at once')
+ realTime=20;death:updateVeil(false,nil);check(shade==nil and only,"and only P2's view is given back")
+ count=dies();death:update({},pawn(true),second);check(#events==count+1,'a new P1 also ends it')
+ count=dies();death:reset();first=pawn(true);death:update({},first,pawn(false));check(not only and not death.veil.second,"P2's own death darkens both")
+ death:reset();api.keeps=function()return false end;first=pawn(false)
+ count=#events;death:update({},first,second);check(#events==count+1,'with P2 as Six it is cleaned up at once, as before')
+ api.keeps,api.fadeWait,api.fade,api.unfade=nil,nil,fade,unfade
+ death:reset()
 end
 do
  local calls={}
