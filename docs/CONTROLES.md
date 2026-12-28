@@ -30,17 +30,17 @@ Con mando, P2 se mueve con la palanca izquierda y usa por defecto **A** saltar, 
 
 | Opción | Función |
 | --- | --- |
-| **1** | Elegir modalidad. **1 · Local** invita o retira a P2. El modo en línea no entra en la 1.0 y no aparece en el menú. [Cómo va a funcionar](EN-LINEA.md). |
-| **2** | Elegir el modo de cámara. |
+| **1** | Activar o desactivar el cooperativo (invita o retira a P2, como **F7**). El modo en línea no entra en la 1.0 y no aparece en el menú. [Cómo va a funcionar](EN-LINEA.md). |
+| **2** | Elegir la cámara. Con **Izquierda** / **Derecha** se cambia sin salir de la primera página. |
 | **3** | Elegir el sombrero de P2 en la pantalla de sombreros del juego. Lo elegido es para P2 y P1 conserva el suyo. Si no cambias nada, P2 mantiene su elección (por defecto, seguir a P1). |
-| **4** | Abrir Extras. **1** indicador de estado, **2** agarre en el aire al ofrecer la mano, **3** impulso de compañero, **4 · Compatibilidad** (**1** interruptor de los Eventos de P2, **2** Menús nativos), **5 · Jugar como Six** (solo desde el menú principal del juego), **6 · Idioma** y **7 · Aparición rápida de P2** (al volver a un punto de control, P2 aparece y se levanta a la vez que P1). |
+| **4** | Abrir Extras. **1** indicador de estado, **2** agarre en el aire al ofrecer la mano, **3** impulso de compañero, **4 · Compatibilidad** (**1** interruptor de los Eventos de P2, **2** Menús nativos), **5 · Jugar como Six** (solo desde el menú principal del juego), **6 · Idioma**, **7 · Aparición rápida de P2** (al volver a un punto de control, P2 aparece y se levanta a la vez que P1) y **8 · Choque entre jugadores** (los dos Monos no pueden ocupar el mismo sitio). |
 | **5** | **Controles del jugador 2.** Si P2 tiene un mando asignado (opción **7**), cambias sus botones; si no, sus teclas. Selecciona la acción, pulsa **Enter** (o **A** en el mando de P2) y luego la tecla o el botón nuevo. **Esc** cancela; en el mando, también **Start**. Si eliges un botón que ya tenía otra acción, se intercambian. **Restablecer botones** vuelve a los del mando por defecto. |
 | **6** | Reasignar las teclas de teletransporte y activar o desactivar el efecto de televisión. |
 | **7** | Asignar un mando a P1, a P2 o uno a cada jugador. |
 | **8** | **Distancia entre jugadores.** **1 · Al separarse**: *Desactivado*, *Reiniciar al checkpoint* o *Reagrupar*. **2 · Tolerancia**: segundos fuera de cámara antes de actuar, de 3 a 30 (**Izquierda** / **Derecha** o la cruceta para ajustar). **3 · Aviso en pantalla**: cuenta atrás antes de actuar. **4 · Efecto de TV** al reagrupar. |
 | **9** | Ver los logros: tus logros de Steam (solo lectura) y los logros propios de The Second Shadow. **Q** / **E** o **LB** / **RB** cambian de pestaña; **Esc** o **B** vuelven al menú Multijugador. |
 
-El menú está hecho con los botones del propio juego: flechas o cruceta para moverse, **Enter** o **A** para confirmar, y **Izquierda** / **Derecha** para cambiar el valor de la fila elegida. Los números de la tabla también funcionan. **Esc**, **B** o **Retroceso** vuelven un nivel y, desde la primera página, al menú del juego. Las preferencias se guardan en `scripts/preferences.ini`. **F8** escribe un diagnóstico en el registro del mod.
+El menú está hecho con los botones, el título y los iconos del propio juego: flechas o cruceta para moverse, **Enter** o **A** para confirmar, y **Izquierda** / **Derecha** para cambiar el valor de la fila elegida. Los números de la tabla también funcionan. **Esc**, **B** o **Retroceso** vuelven un nivel y, desde la primera página, al menú del juego. Las preferencias se guardan en `scripts/preferences.ini`. **F8** escribe un diagnóstico en el registro del mod.
 
 Si algo del menú no responde, los números siguen funcionando: **4**, **4** y **2** apagan los **Menús nativos** y el mod vuelve a dibujar el menú él mismo.
 
@@ -54,13 +54,12 @@ En algunas escenas el juego mueve a Six por su cuenta; P2 recupera el control al
 
 ### Modos de cámara
 
-- **Multijugador → 2 → 1 · Compartida estable.** Prioriza a P1. En los planos compatibles, abre el encuadre gradualmente hasta 80° para dar espacio a ambos.
-- **Multijugador → 2 → 2 · Encuadre compartido.** Enfoca a ambos jugadores: mueve la cámara con suavidad hacia el punto entre los dos y abre el encuadre si hace falta.
-- **Multijugador → 2 → 3 · Dividida horizontal.** P1 arriba, P2 abajo, con seguimiento independiente y el audio anclado a la cámara de P1.
-- **Multijugador → 2 → 4 · Dividida vertical.** P1 a la izquierda, P2 a la derecha, con seguimiento independiente y el audio anclado a la cámara de P1.
-- **Multijugador → 2 → 5 · Llenar pantalla.** Quita las barras negras de cada vista en ambas orientaciones. En la horizontal se conserva la altura original de la cámara y se ve más escena a los lados, sin zoom. Al desactivarlo se recupera el encuadre original. El modo de cámara y esta opción se guardan.
-- **Multijugador → 2 → 6 · Encuadre original.** Sí o No. Con Sí, el mod no toca la cámara y queda la del juego tal cual; las opciones 1 a 5 se desactivan. La flecha que señala al compañero fuera de cuadro sigue activa.
-- **Multijugador → 2 → 7 · Primera persona P2 (experimental).** Solo con pantalla dividida: P2 ve desde los ojos de su Mono y mira con la palanca derecha. Submenú con **Activar**, **Campo de visión** (60° a 120°) y **Ver brazos**. [Cómo funciona](PRIMERA-PERSONA.md).
+- **Multijugador → 2 → 1 · Compartida.** La cámara del juego sigue el punto medio entre los dos, sin salirse del plano en el que está P1, y se abre poco a poco según lo lejos que estén. En las escenas manda el juego.
+- **Multijugador → 2 → 2 · Dividida.** P1 a la izquierda y P2 a la derecha. Cada mitad sigue a su jugador, sin barras negras, y el audio sale de la cámara de P1.
+- **Multijugador → 2 → 3 · Dividida horizontal.** Lo mismo, con P1 arriba y P2 abajo.
+- **Multijugador → 2 → 4 · Dinámica.** Juntos comparten la cámara; cuando uno se sale del cuadro la pantalla se divide sola (en vertical o en horizontal, según hacia dónde se separaron) y se une al reunirse. No usa la primera persona.
+- **Multijugador → 2 → 5 · Encuadre original.** Sí o No. Con Sí, el mod no toca la cámara y queda la del juego tal cual; las opciones 1 a 4 se desactivan. La flecha que señala al compañero fuera de cuadro sigue activa.
+- **Multijugador → 2 → 6 · Primera persona P2 (experimental).** Solo con la cámara Dividida: P2 ve desde los ojos de su Mono y mira con la palanca derecha. Submenú con **Activar**, **Campo de visión** (60° a 120°) y **Ver brazos**. [Cómo funciona](PRIMERA-PERSONA.md).
 
 P2 apunta y mueve la cámara como P1 en el juego original: con la **palanca derecha** del mando o sus teclas de apuntar (por defecto **Num 8 4 5 6**; con el preset del teclado numérico, **Inicio**, **Fin**, **Supr** y **Av Pág**). En pantalla dividida mueve su propia vista y, si lleva la linterna, la apunta. En cámara compartida solo apunta la linterna: la cámara sigue siendo la de P1 y P2 no la mueve. Esto solo funciona cuando P2 juega como Mono; con **Jugar como Six**, el stick derecho y las teclas de apuntar no hacen nada.
 
@@ -112,7 +111,7 @@ En el pantano, ambos deben agacharse bajo cobertura para que el Cazador no los d
 
 | Opción | Valor inicial |
 | --- | --- |
-| Cámara | Compartida estable, sin llenar pantalla |
+| Cámara | Compartida |
 | Idioma | Español |
 | Indicador de estado | Visible |
 | Mando | Asignado a P1 |
@@ -122,6 +121,7 @@ En el pantano, ambos deben agacharse bajo cobertura para que el Cazador no los d
 | Impulso de compañero | Activado |
 | Eventos de P2 | Activados (se apagan en Multijugador → 4 → 4 · Compatibilidad) |
 | Aparición rápida de P2 | Activada |
+| Choque entre jugadores | Activado |
 | P2 | Dos Monos, con el sombrero que siga al de P1 |
 
 Las teclas son las de esta guía.

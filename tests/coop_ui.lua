@@ -170,7 +170,7 @@ for _,viewport in ipairs({{1366,768},{800,600},{600,950},{2560,1080}})do
  menu.draw(hud,w,h,{menuPage='camera',cameraMode=4},{})
  local title=texts['Modos de cámara']
  assert(title.align==.5 and math.abs(title.x-w/2)<.001,'the title is centered like the game menus')
- local option=texts['Compartida estable']
+ local option=texts['Compartida']
  assert(option.align==.5 and math.abs(option.x-w/2)<.001,'options are centered')
  local back=texts['Atrás']
  assert(back.align==1 and back.x<=w and back.y<h and back.y>option.y,'Back prompt sits bottom right, below the options')

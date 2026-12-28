@@ -370,150 +370,125 @@ local camera=Camera.new({
   lastZoom=amount
  end,
 },live,function(err)error(err)end)
-local volume=object(44)
-function volume:GetUnscaledBoxExtent() return {X=100,Y=100,Z=100} end
-function volume:K2_GetComponentToWorld() return self.offset or 0 end
-local follow=object(41)
-follow.mEditablePlayerVolume=volume
-local nextFollow=object(42)
-nextFollow.mEditablePlayerVolume=setmetatable({offset=150},{__index=volume})
 local oldFindAll=FindAllOf
-FindAllOf=function()return {follow,nextFollow}end
+FindAllOf=function()return {}end
+local focus={}
+camera.api.camera_focus=function(...)focus={...};return 120 end
+local cameraMath={valid=true,IsValid=function()return true end,HasAnyInternalFlags=function()return false end,
+ GetRightVector=function()return {X=1,Y=0,Z=0}end,GetUpVector=function()return {X=0,Y=0,Z=1}end}
 StaticFindObject=function(path)
  if path:find('DollhouseCameraActor',1,true) then return object(45) end
  if path:find('CameraBlendVolume',1,true) then return object(48) end
- return {valid=true,InverseTransformLocation=function(_,offset,p)return {X=p.X-offset,Y=p.Y,Z=p.Z}end}
+ if path:find('DollhouseAdditionalCamera',1,true) then return object(49) end
+ return cameraMath
 end
-local view={edge=1.04,firstLocation={X=0,Y=0,Z=0},secondLocation={X=80,Y=0,Z=10}}
-camera:start()
-for i=0,30 do camera:update(i*.05,view) end
-check(math.abs(math.deg(2*math.atan(math.tan(math.rad(30))*(1+lastZoom)))-80)<.001,
- 'near the edge, zoom opens gradually to 80 degrees from the normal 60')
-view.edge=.8
-camera:update(1.55,view)
-check(lastZoom>0,'the measured lens expansion cannot immediately close the frame')
-view.edge=.5
-for i=32,69 do camera:update(i*.05,view) end
-check(lastZoom==0,'zoom returns smoothly after both players move inward')
-view.edge=1.05
-camera:update(3.5,view);camera:update(3.55,view)
-check(lastZoom>0,'zoom reopens after the players approach the edge')
-blend=42
-view.secondLocation.X=110
-camera:update(3.6,view)
-check(lastZoom>0,'adding a follow camera retains zoom for players in adjacent volumes')
-track,blend=42,nil
-view.firstLocation.X=80
-camera:update(3.65,view)
-check(lastZoom>0,'zoom continues when the adjacent follow camera takes over')
-view.secondLocation.X=280
-local beforeLeaving=lastZoom
-camera:update(3.7,view)
-check(lastZoom>0 and lastZoom<beforeLeaving,'zoom eases back instead of snapping when P2 enters another zone')
-for i=75,99 do camera:update(i*.05,view) end
-check(lastZoom==0,'zoom finishes closing while P2 stays in another zone')
-view.secondLocation.X=80;view.edge=1.05
-camera:update(5,view);camera:update(5.05,view)
-check(lastZoom>0,'zoom reopens after P2 returns')
-view.edge=nil
-camera:update(5.1,view)
-check(lastZoom>0,'a hidden player eases the lens back instead of snapping')
-view.edge=1.05
-track=nil
-camera:update(5.15,view);camera:update(5.2,view)
-check(lastZoom==0,'a fixed shot uses the original lens')
+local follow=object(41)
+follow.PlayerCameraManager=object(47)
+follow.PlayerCameraManager.GetCameraRotation=function()return {}end
+do
+ -- Two players in the shared camera: the game follows the midpoint and the lens opens with their distance.
+ local clock,view=0,{edge=.3,firstLocation={X=0,Y=0,Z=0},secondLocation={X=200,Y=0,Z=20}}
+ local said,frozen={},false
+ local realLog=camera.log
+ camera.log=function(text)said[#said+1]=text end
+ camera.screen={project=function(_,_,pawn)return {x=pawn:K2_GetActorLocation().X/1000,y=0}end}
+ local function run(seconds)
+  for _=1,math.floor(seconds/.02+.5) do clock=clock+.02;camera:update(clock,view,follow,frozen) end
+ end
+ camera:start();run(.1)
+ check(focus[1]>0 and focus[1]<.3,'the focus travels little by little')
+ run(3)
+ check(math.abs(focus[1]-.5)<.001 and focus[2]==Camera.config.limit and focus[3]==0 and focus[6]==200 and focus[8]==20,'to the midpoint between both')
+ check(lastZoom==0 and #said==0,'and keeps the original lens while they are together')
+ view.secondLocation={X=800,Y=0,Z=0}
+ local last,widest=lastZoom,0
+ for _=1,150 do run(.02);widest=math.max(widest,lastZoom-last);check(lastZoom>=last,'the lens never goes back');last=lastZoom end
+ check(lastZoom>.1 and lastZoom<.25 and widest<.02,'it opens little by little as they part')
+ check(#said==1 and said[1]:find('separados 800 cm, el foco va 120 cm',1,true) and said[1]:find('P2 (0.80, 0.00)',1,true),'the log measures the framing once settled: '..tostring(said[1]))
+ view.edge=1.3;run(1)
+ check(math.abs(lastZoom-last)<.001,'a jump near the border does not pump the lens')
+ view.secondLocation.X=1500;run(3)
+ check(math.abs(lastZoom-Camera.config.open)<.001,'up to a limit')
+ frozen=true;local zoomBefore=lastZoom;focus={};run(2);check(focus[1]==.5 or math.abs(focus[1]-.5)<.001,'a pause keeps the framing alive')
+ check(lastZoom==zoomBefore,'and still');frozen=false
+ view.secondLocation.X=2500;run(.1)
+ check(lastZoom>.1 and focus[1]>.2,'too far apart, it eases back to P1')
+ run(4)
+ check(lastZoom==0 and focus[1]==0,'all the way')
+ view.secondLocation.X=1500;camera.dynamic=true;run(3)
+ check(focus[2]==Camera.dynamicConfig.limit and math.abs(lastZoom-Camera.dynamicConfig.open)<.001,'dynamic barely stretches the shared view, so the one who leaves reaches the edge and it splits')
+ camera.dynamic=nil
+ view.secondLocation.X=800;run(3)
+ blend=42;run(.02);check(lastZoom>.1,'adding a follow camera keeps the framing')
+ track,blend=42,nil;run(.02);check(lastZoom>.1,'and so does the adjacent camera taking over')
+ track=43;run(.02);check(lastZoom<.02,'a cut to an unrelated camera starts again')
+ run(3);local kept=view
+ view=nil;run(.1);check(lastZoom>.05 and focus[1]>.2 and focus[1]<.45 and focus[6]==800,'a hidden player eases the view back instead of snapping')
+ run(4);check(focus[1]==0 and not camera.sent,'and lets go of the last known place')
+ view=kept;run(3)
+ track=nil;run(.02)
+ check(lastZoom==0,'a fixed shot has the original lens at once')
+ track=41;run(1)
+ camera.log=realLog
+end
 camera:stop()
 check(table.concat(cameraModes,',')=='1,0','shared camera is enabled and restored with the mod lifecycle')
 local splitWorld=object(46)
 follow.GetWorld=function()return splitWorld end
 local scans=0
-camera.api.split_camera_scan=function(world,blendClass)
- check(world==46 and blendClass==48,'split scans the loaded levels of its own world')
+camera.api.split_camera_scan=function(world,blendClass,extraClass)
+ check(world==46 and blendClass==48 and extraClass==49,'split scans the loaded levels of its own world')
  scans=scans+1
 end
 local fillCalls={}
-do
-local fillAspects={}
-camera.api.camera_fill=function(value,aspect)fillCalls[#fillCalls+1]=value;fillAspects[#fillAspects+1]=aspect or 'nil' end
-camera:syncSplit(3,follow,true)
-camera:syncSplit(3.1,follow,false)
-check(fillAspects[1]==0 and fillAspects[2]=='nil','vertical split fill keeps the native lens')
-local layoutLib={GetViewportSize=function(_,pc)check(pc==follow,'viewport size comes from P1');return {X=1920,Y=1080}end}
-local findBeforeLayout=StaticFindObject
-StaticFindObject=function(path)
- if path=='/Script/UMG.Default__WidgetLayoutLibrary' then return layoutLib end
- return findBeforeLayout(path)
-end
-local liveBeforeLayout=camera.live
-camera.live=function(o)return o==layoutLib or liveBeforeLayout(o)end
-fillCalls,fillAspects={},{}
-camera:syncSplit(3.2,follow,true,true)
-check(fillCalls[1]==1 and math.abs(fillAspects[1]-32/9)<1e-6,'horizontal split fill sends one half-height view aspect')
-camera.live=liveBeforeLayout
-StaticFindObject=findBeforeLayout
-for i=#fillCalls,1,-1 do fillCalls[i]=nil end
-fillCalls[1],fillCalls[2]=1,0
-end
+camera.api.camera_fill=function(value,aspect)fillCalls[#fillCalls+1]=value..':'..(aspect or 'off') end
+camera:syncSplit(3,follow)
+camera:syncSplit(3.1,follow)
 check(scans==1,'split refreshes the camera scan at most twice per second')
 camera:stop()
-check(table.concat(fillCalls,',')=='1,0,0','fill screen updates immediately despite scan throttling and restores on stop')
+check(table.concat(fillCalls,',')=='1:0,1:0,0:off','both halves are always filled and the bars come back on stop')
 check(table.concat(cameraModes,',')=='1,0,2,0','split camera state is scoped to split mode')
-do
- -- Shared framing: the view moves towards the point between both players, eases back and resets on cuts.
- local offset={0,0,0}
- camera.api.camera_offset=function(x,y,z)offset={x,y,z} end
- local lib={valid=true,InverseTransformLocation=function(_,o,p)return {X=p.X-o,Y=p.Y,Z=p.Z}end,
-  GetRightVector=function()return {X=1,Y=0,Z=0}end,GetUpVector=function()return {X=0,Y=0,Z=1}end}
- local findBefore=StaticFindObject
- StaticFindObject=function(path)
-  if path:find('KismetMathLibrary',1,true) then return lib end
-  return findBefore(path)
- end
- local pc={PlayerCameraManager={valid=true,GetCameraRotation=function()return {} end}}
- local liveBefore=camera.live
- camera.live=function(o)return o==lib or o==pc.PlayerCameraManager or liveBefore(o)end
- camera.mathLib=nil;camera.framing=true;track,blend=41,nil
- camera:start()
- local framed={edge=.5,firstLocation={X=0,Y=0,Z=0},secondLocation={X=80,Y=0,Z=10}}
- for i=0,80 do camera:update(10+i*.05,framed,pc) end
- check(math.abs(offset[1]-40)<1 and offset[2]==0 and math.abs(offset[3]-5)<.2,
-  'shared framing centres the view between both players on the camera plane')
- check(lastZoom==0,'shared framing does not open the lens while both players fit')
- framed.secondLocation={X=600,Y=0,Z=0}
- local before=offset[1]
- camera:update(14.1,framed,pc)
- check(offset[1]>0 and offset[1]<before,'framing eases back when P2 leaves the camera zone')
- for i=1,80 do camera:update(14.1+i*.05,framed,pc) end
- check(offset[1]==0 and offset[3]==0,'framing returns fully to the follow camera')
- framed.secondLocation={X=80,Y=0,Z=10}
- for i=0,20 do camera:update(20+i*.05,framed,pc) end
- check(offset[1]>0,'framing resumes when both players are back')
- track=nil
- camera:update(21.1,framed,pc)
- check(offset[1]==0 and offset[2]==0 and offset[3]==0,'a fixed shot drops the framing at once')
- camera:stop();camera.framing=false
- camera.live=liveBefore
- StaticFindObject=findBefore
- camera.api.camera_offset=nil
-end
 FindAllOf=oldFindAll
 StaticFindObject=originalFind
-print('PASS: shared camera gates, opening cap, edge hysteresis and cleanup.')
+print('PASS: shared camera midpoint, distance and edge lens, limits, camera changes and cleanup.')
+local function pawn(alive,world)return {valid=true,alive=alive,world=world or 1}end
+local death
+do
 local Death=require('coop_death')
 local reloads,events=0,{}
-local function pawn(alive,world)return {valid=true,alive=alive,world=world or 1}end
-local death=Death.new({live=live,same=function(a,b)return a==b end,
+local gameTime,realTime,shade,holds,cleared=0,0,nil,0,0
+death=Death.new({live=live,same=function(a,b)return a==b end,
  sameWorld=function(a,b)return a.world==b.world end,alive=function(p)return p.alive end,
  begin=function(who)events[#events+1]=who end,
- restart=function()check(#events>0,'cleanup precedes checkpoint request');reloads=reloads+1 end})
+ restart=function()check(#events>0,'cleanup precedes checkpoint request');reloads=reloads+1 end,
+ clock=function()return gameTime end,real=function()return realTime end,
+ hold=function()holds=holds+1 end,fadeTime=function()return 1 end,fadeGrace=function()return 2 end,
+ fade=function(amount)shade=amount end,unfadeSecond=function()end,unfade=function()shade=nil;cleared=cleared+1 end})
+-- Runs P2's death until its body may go; returns the darkest view seen before the cleanup.
+local function finish(first,second)
+ local before=#events
+ for i=1,300 do
+  gameTime=gameTime+.016
+  check(not death:update({},first,second),'P2 death keeps control blocked')
+  if #events>before then return i*.016 end
+ end
+end
 local d1,d2=pawn(true),pawn(false)
-check(not death:update({},d1,d2) and reloads==1 and events[1]=='P2','P2 death restarts the shared checkpoint')
+check(not death:update({},d1,d2) and reloads==0 and #events==0 and holds==1 and death:holding() and shade==0,'P2 death stays on screen first')
+gameTime=gameTime+1;death:update({},d1,d2)
+check(shade==0 and #events==0,'the view is clear while the death plays')
+gameTime=gameTime+.7;death:update({},d1,d2)
+check(shade>.3 and shade<.7 and reloads==0,'the screen darkens before anything is removed')
+for i=1,20 do death:update({},d1,d2) end
+check(shade>.3 and shade<.7 and reloads==0,'a paused game holds the fade')
+gameTime=gameTime+.6
+check(not death:update({},d1,d2) and shade==1 and reloads==1 and events[1]=='P2' and not death:holding(),'in full black P2 death restarts the shared checkpoint')
 for i=1,100 do check(not death:update({},d1,nil),'wait for native reload, even while P1 still alive') end
 check(reloads==1,'pending death never repeatedly requests checkpoint')
 check(not death:update({},nil,nil),'missing pawn while loading keeps the latch')
 d1.alive=false;check(not death:update({},d1,nil),'wait while native primary death runs')
 d1.alive=true;check(death:update({},d1,nil),'same primary pawn may revive after death')
-d2=pawn(false);check(not death:update({},d1,d2) and reloads==2,'a later death can reload again')
+d2=pawn(false);check(finish(d1,d2) and reloads==2,'a later death can reload again')
 d1=pawn(true);check(death:update({},d1,nil),'replacement primary pawn completes reload')
 d1.alive=false;d2.alive=false
 check(not death:update({},d1,d2) and events[#events]=='P1' and reloads==2,'simultaneous deaths use only native P1 restart')
@@ -523,9 +498,142 @@ check(death:update({},d1,pawn(false,2)) and reloads==2,'old-world P2 never resta
 d1.alive=false;check(not death:update({},d1,nil) and reloads==2,'P1 death does not duplicate native restart')
 death:reset();d1.alive=true
 check(death:update({},d1,pawn(true)),'disable clears pending death state')
-check(death:lose({},d1,'P1') and events[#events]=='P1' and reloads==3,'offscreen P1 uses the shared checkpoint')
+check(death:lose({},d1,'P1') and reloads==2 and finish(d1,nil)<1.1 and events[#events]=='P1' and reloads==3,'offscreen P1 fades at once and uses the shared checkpoint')
 check(not death:lose({},d1,'P2') and not death:update({},d1,nil) and reloads==3,'offscreen loss latches a single reload')
+do
+ local function start()
+  death:reset();gameTime,realTime,shade=0,0,nil
+  local first=pawn(true);death:update({},first,pawn(false))
+  return first,#events,reloads
+ end
+ local first,count,asked=start()
+ check(death:reloading() and #events==count,'a reload by the game never cleans up inside its own call')
+ death:update({},first,nil)
+ check(#events==count+1 and reloads==asked and not death:reloading(),'a reload by the game is not requested twice')
+ check(death:update({},pawn(true),nil),'and ends with the new pawn')
+ first,count,asked=start()
+ death:update({},pawn(true),nil);check(#events==count+1 and reloads==asked,'a new P1 pawn means the game reloaded')
+ first,count,asked=start();death:confirmReload(first);death:update({},first,nil)
+ check(reloads==asked and death:update({},first,nil),'a confirmed checkpoint with the same pawn also ends it')
+ first,count,asked=start();first.alive=false;death:update({},first,nil)
+ check(#events==count+1 and reloads==asked,'P1 dying meanwhile leaves the reload to the game')
+ first.alive=true;check(death:update({},first,nil),'and finishes when P1 is back')
+ -- The black screen always ends.
+ first=start();finish(first,nil);check(shade==1,'black while the checkpoint loads')
+ death:updateVeil(false);realTime=5;death:updateVeil(false);check(shade==1,'still loading')
+ first=pawn(true);death:update({},first,nil);death:updateVeil(true);realTime=6;death:updateVeil(true)
+ check(shade==1,'the game gets time to clear the view itself');realTime=7.1;death:updateVeil(true)
+ check(shade==nil and not death.veil,'then the fade is removed')
+ first=start();finish(first,nil);death:updateVeil(false);realTime=15.1;death:updateVeil(false)
+ check(shade==nil,'a reload that never ends cannot keep the screen black')
+ first=start();death:updateVeil(false);realTime=5.1;death:updateVeil(false)
+ check(shade==nil and not death.pending,'leaving to the main menu clears an unfinished death')
+ first=start();death:reset();check(shade==nil,'turning co-op off clears the fade')
+ -- P1's death: P2 stays in sight until the game asks for the checkpoint.
+ local api,only=death.api
+ api.keeps=function()return true end
+ api.fadeWait=function()return .5 end
+ local fade,unfade=api.fade,api.unfade
+ api.fade=function(amount,second)only=second;fade(amount)end
+ api.unfade=function(second)only=second;unfade()end
+ local second=pawn(true)
+ local function dies()
+  death:reset();gameTime,realTime,shade=0,0,nil
+  first=pawn(false);check(not death:update({},first,second),'P1 death blocks control')
+  return #events,reloads
+ end
+ count,asked=dies()
+ check(#events==count and death:holding() and shade==0 and only,'P2 is not removed when P1 dies')
+ gameTime=.4;death:update({},first,second);check(shade==0,"it waits as long as the game does")
+ gameTime=1;death:update({},first,second);check(shade>.4 and shade<.6 and only,"only P2's half is darkened by the mod")
+ gameTime=9;realTime=9;death:update({},first,second);death:updateVeil(true,{})
+ check(shade==1 and #events==count and reloads==asked,'and it keeps waiting for the game, which restarts by itself')
+ check(death:reloading());death:update({},first,second)
+ check(#events==count+1 and events[#events]=='P1' and reloads==asked,'P2 leaves when the checkpoint is asked, only once')
+ check(not death:update({},first,nil) and death:update({},pawn(true),nil),'and the new pawn ends it')
+ count=dies();death:updateVeil(false,nil)
+ check(#events==count+1 and not death:holding() and death.pending,'if the game takes P1 away first, P2 is cleaned up at once')
+ realTime=20;death:updateVeil(false,nil);check(shade==nil and only,"and only P2's view is given back")
+ count=dies();death:update({},pawn(true),second);check(#events==count+1,'a new P1 also ends it')
+ count=dies();death:reset();first=pawn(true);death:update({},first,pawn(false));check(not only and not death.veil.second,"P2's own death darkens both")
+ death:reset();api.keeps=function()return false end;first=pawn(false)
+ count=#events;death:update({},first,second);check(#events==count+1,'with P2 as Six it is cleaned up at once, as before')
+ api.keeps,api.fadeWait,api.fade,api.unfade=nil,nil,fade,unfade
+ death:reset()
+end
+do
+ local calls={}
+ local function camera()return {valid=true,SetManualCameraFade=function(_,a)calls[#calls+1]=a end,StopCameraFade=function()calls[#calls+1]='stop' end}end
+ local fade=require('death_fade').new(live)
+ local a,b={valid=true,PlayerCameraManager=camera()},{valid=true,PlayerCameraManager=camera()}
+ local find=StaticFindObject
+ StaticFindObject=function()return {mDeathAndRespawnFadeTime=.8,mPostRespawnDelayBeforeFadeToGame=.5}end
+ check(fade.seconds()==.8 and math.abs(fade.grace()-1.8)<1e-6,'the fade lasts as long as the native one')
+ StaticFindObject=function()return nil end
+ check(fade.seconds()==1,'and has a safe default')
+ StaticFindObject=find
+ fade.set(.5,a,b);check(#calls==2 and calls[2]==.5,'both views darken together')
+ fade.set(.5,nil,a);check(#calls==3,'a missing player does not stop the other view')
+ b.valid=false;fade.clear(b);fade.clear(a);check(#calls==4 and calls[4]=='stop','only live cameras are cleared')
+end
+print('PASS: P2 death stays on screen, both views fade and the game never reloads twice.')
+do
+ local C=require('coop_collision')
+ local logs=0
+ local function mono(x)
+  local capsule={valid=true,response=1,r=20,h=45,changes=0}
+  capsule.GetCollisionObjectType=function()return 14 end
+  capsule.GetCollisionResponseToChannel=function(self,channel)check(channel==14,'the other Mono sets the channel');return self.response end
+  capsule.SetCollisionResponseToChannel=function(self,channel,value)self.response=value;self.changes=self.changes+1 end
+  capsule.GetScaledCapsuleRadius=function(self)return self.r end
+  capsule.GetScaledCapsuleHalfHeight=function(self)return self.h end
+  local pawn={valid=true,CapsuleComponent=capsule,at={X=x,Y=0,Z=0},velocity={X=0,Y=0,Z=0},CharacterMovement={valid=true,MovementMode=1}}
+  pawn.K2_GetActorLocation=function(self)return self.at end
+  pawn.GetVelocity=function(self)return self.velocity end
+  pawn.K2_SetActorLocation=function(self,at,sweep,_,teleport)
+   check(sweep==true and teleport==false,'the players are only moved with a sweep');self.at=at
+  end
+  return pawn
+ end
+ local a,b=mono(0),mono(60)
+ local solid=C.new({live=live,same=rawequal,log=function()logs=logs+1 end})
+ local clock=0
+ local function step(first,second,seconds)clock=clock+(seconds or .016);solid:tick(first,second,clock)end
+ local function both(value)return a.CapsuleComponent.response==value and b.CapsuleComponent.response==value end
+ step(a,b);check(both(2) and logs==1,'separated players block each other')
+ step(a,b);check(a.CapsuleComponent.changes==1,'without repeated calls')
+ a.CapsuleComponent.response,b.CapsuleComponent.response=1,1 -- el juego cambia el perfil de choque al andar
+ step(a,b);check(both(2) and solid.resets==2,'the block comes back when the game removes it')
+ -- P1 atraviesa el bloqueo andando: retrocede P1 y P2 no se mueve.
+ a.velocity.X=200;a.at={X=22,Y=0,Z=0};step(a,b)
+ check(a.at.X<22 and b.at.X==60 and both(2),'the one who walks in steps back, the other stays')
+ for _=1,20 do step(a,b)end
+ check(math.abs(b.at.X-a.at.X-45)<1,'until both bodies fit')
+ -- Aunque empuje sin parar no llega a atravesarlo.
+ for _=1,120 do a.at.X=a.at.X+200*.016;step(a,b)end
+ check(b.at.X-a.at.X>35 and b.at.X==60,'walking against the other never goes through')
+ a.velocity.X=0
+ -- Colocados en el mismo sitio: sin bloqueo, y cada uno hacia un lado.
+ b.at={X=a.at.X,Y=0,Z=0};step(a,b);check(both(1),'placed together the block does not lock them')
+ for _=1,60 do step(a,b)end
+ check(math.abs(a.at.X-b.at.X)>=44 and both(2),'they drift apart and block again')
+ b.at={X=a.at.X+400,Y=0,Z=0};step(a,b);check(both(1),'a teleport stops the collision')
+ step(a,b,.9);check(both(1),'for a moment');step(a,b,.2);check(both(2),'then it returns')
+ b.at={X=a.at.X,Y=0,Z=85};local x=a.at.X;step(a,b,.016);step(a,b,1.1);step(a,b)
+ check(both(2) and a.at.X==x,'one player may stand over the other')
+ b.CharacterMovement.MovementMode=6;step(a,b);check(both(1),'ladders and ledges let them pass');b.CharacterMovement.MovementMode=1
+ step(nil,nil);check(both(1),'scenes, deaths and rescues restore the game response')
+ step(a,b);check(both(2),'it resumes afterwards')
+ b.valid=false;b.CapsuleComponent.valid=false;step(a,b)
+ check(a.CapsuleComponent.response==1,'losing P2 restores P1');b=mono(400)
+ clock=0;solid.graceUntil=500;step(a,b);step(a,b);check(both(2),'a new body works after the clock restarts')
+ solid:reset();check(both(1),'reset leaves the game as it was');check(logs==2,'and leaves a summary in the log')
+ a.K2_GetActorLocation=function()error('boom')end
+ step(a,b);step(a,b);check(solid.failed and logs==3,'an error turns it off once')
+end
+print('PASS: both Monos block each other and never lock when placed together.')
 print('PASS: shared death, single restart, simultaneous death, loading and subsequent respawn.')
+end
 
 local separation=require('coop_separation').new(false)
 local now=0
@@ -1266,6 +1374,7 @@ do
  check(stops==1,'checkpoint cleanup releases its unfinished wake clip')
 end
 print('PASS: native checkpoint events unblock both lifecycle gates and preserve later animation ownership.')
+dofile('tests/coop_screen.lua')
 dofile('tests/coop_ui.lua')
 dofile('tests/coop_call.lua')
 dofile('tests/six_appearance.lua')

@@ -19,7 +19,7 @@ local PLACEHOLDER='logro_propio.png'       -- icono provisional de los logros de
 local TEXT={
  button={es='Logros',en='Achievements'},
  multiplayer={es='Multijugador',en='Multiplayer'},
- title={es='LOGROS',en='ACHIEVEMENTS'},
+ title={es='Logros',en='Achievements'},
  steam={es='Steam',en='Steam'},
  mod={es='The Second Shadow',en='The Second Shadow'},
  overlay={es='Ver en Steam',en='Open in Steam'},
@@ -246,7 +246,15 @@ function M:style(text,scale,alpha)
  if object then pcall(function() text:SetFont({FontObject=object,Size=size,TypefaceFontName=FName('None')}) end) end
  local c=g and g.color or WHITE
  pcall(function() text:SetColorAndOpacity({SpecifiedColor={R=c.R,G=c.G,B=c.B,A=alpha or 1},ColorUseRule=0}) end)
+ self:shadow(text)
  return text
+end
+
+-- La sombra de la letra, igual que en los botones del juego.
+function M:shadow(text)
+ local shadow=self.gameFont and self.gameFont.shadow
+ if not shadow then return end
+ pcall(function() text:SetShadowOffset(shadow.offset);text:SetShadowColorAndOpacity(shadow.color) end)
 end
 
 function M:makeText(tree,source,label,size,color)
@@ -271,30 +279,54 @@ function M:makeText(tree,source,label,size,color)
  return text
 end
 
-function M:makeButton(tree,template,label,size)
- local btn=StaticConstructObject(StaticFindObject('/Script/Helios.HeliosButton'),tree)
- local srcText
- if self.live(template) then
-  pcall(function() btn:SetStyle(template.WidgetStyle) end)
-  for _,p in ipairs({'mFadeTime','mMinScale','mMaxScale','mPressedScale','mPressedFadeTime','mMinOpacity','mMaxOpacity',
-   'mShouldPlayClickSound','IsFocusable','ClickMethod','TouchMethod','PressMethod'})do
-   pcall(function() btn[p]=template[p] end)
-  end
-  pcall(function() btn:SetRenderOpacity(template:GetRenderOpacity()) end)
-  pcall(function() srcText=template:GetContent() end)
-  if not self.live(srcText) then srcText=nil end
+-- El aspecto y la animación de un botón del juego (crecer y aclararse al elegirlo, hundirse al
+-- pulsarlo, fondo, márgenes) para los del mod. Se leen números sueltos: pasar estructuras del
+-- juego enteras de un objeto a otro lo cerraba.
+local BUTTON_FIELDS={'mFadeTime','mMinScale','mMaxScale','mPressedScale','mPressedFadeTime','mMinOpacity','mMaxOpacity',
+ 'mShouldPlayClickSound'}
+local COLOR,MARGIN={'R','G','B','A'},{'Left','Top','Right','Bottom'}
+local function numbers(from,names)
+ local result={}
+ for _,name in ipairs(names)do
+  local value=from[name]
+  assert(type(value)=='number',name)
+  result[name]=value
  end
- local text=self:makeText(tree,srcText,label,size)
- btn:SetContent(text)
- if srcText then
+ return result
+end
+function M.buttonLook(button)
+ local look={fields={},brushes={},parts={}}
+ for _,name in ipairs(BUTTON_FIELDS)do
   pcall(function()
-   local from,to=srcText.Slot,text.Slot
-   to:SetPadding(from.Padding)
-   to:SetHorizontalAlignment(from.HorizontalAlignment)
-   to:SetVerticalAlignment(from.VerticalAlignment)
+   local value=button[name]
+   if type(value)=='number' or type(value)=='boolean' then
+    look.fields[name]=value
+    look.parts[#look.parts+1]=name..'='..tostring(value)
+   end
   end)
  end
- return btn,text
+ pcall(function() look.background=numbers(button.BackgroundColor,COLOR) end)
+ for _,name in ipairs({'Normal','Hovered','Pressed','Disabled'})do
+  pcall(function()
+   local brush=button.WidgetStyle[name]
+   look.brushes[name]={draw=brush.DrawAs,tint=numbers(brush.TintColor.SpecifiedColor,COLOR)}
+   look.parts[#look.parts+1]=name..'='..tostring(brush.DrawAs)..'/'..tostring(look.brushes[name].tint.A)
+  end)
+ end
+ pcall(function() look.padding=numbers(button:GetContent().Slot.Padding,MARGIN) end)
+ return look
+end
+function M.applyLook(button,look)
+ for name,value in pairs(look.fields)do pcall(function() button[name]=value end) end
+ if look.background then pcall(function() button:SetBackgroundColor(look.background) end) end
+ for name,brush in pairs(look.brushes)do
+  pcall(function()
+   local mine=button.WidgetStyle[name]
+   if type(brush.draw)=='number' and mine.DrawAs~=brush.draw then mine.DrawAs=brush.draw end
+   local tint=mine.TintColor.SpecifiedColor
+   for _,channel in ipairs(COLOR)do if tint[channel]~=brush.tint[channel] then tint[channel]=brush.tint[channel] end end
+  end)
+ end
 end
 
 local function copySlot(from,to)
@@ -356,6 +388,11 @@ function M:matchGameText(menu,text)
   local c=src.ColorAndOpacity.SpecifiedColor
   text:SetColorAndOpacity({SpecifiedColor={R=c.R,G=c.G,B=c.B,A=c.A},ColorUseRule=0})
   self.gameFont={object=object,size=size,color={R=c.R,G=c.G,B=c.B}}
+  pcall(function()
+   local offset,shade=src.ShadowOffset,src.ShadowColorAndOpacity
+   self.gameFont.shadow={offset={X=offset.X,Y=offset.Y},color={R=shade.R,G=shade.G,B=shade.B,A=shade.A}}
+  end)
+  self:shadow(text)
  end)
  if not ok then self.log('Logros: no se copió el estilo del texto: '..tostring(err)) end
 end
@@ -382,10 +419,23 @@ function M:panelReady(menu)
  return ok and ready==true
 end
 
+-- ¿Este menú ya tiene el botón? El juego crea una pausa nueva cada vez y puede reutilizar la
+-- dirección de la anterior: solo cuenta si el botón sigue en el panel de este menú.
+function M:has(menu)
+ local entry=self.injected[menu:GetAddress()]
+ if not entry then return false end
+ if entry.failed then return self.live(entry.menu) end
+ local ok,same=pcall(function()
+  local button=entry.added[1].button
+  return self.live(button) and button:GetParent():GetAddress()==menu.ButtonPanel:GetAddress()
+ end)
+ return ok and same==true
+end
+
 function M:inject(menu)
  if not self.live(menu) then return end
  local key=menu:GetAddress()
- if self.injected[key] then return end
+ if self:has(menu) then return end
  local cls=className(menu)
  if not (cls and HOSTS[cls]) then return end
  self.injected[key]={menu=menu,failed=true}
@@ -403,9 +453,15 @@ function M:inject(menu)
    assert(self.live(btn),'no se creó el botón')
    local text=self:makeText(tree,nil,self:t(entry.key),30,WHITE)
    self:matchGameText(menu,text)
-   btn:SetContent(text)
    local anchor
    pcall(function() anchor=menu[entry.anchor(cls)] end)
+   local look=self.live(anchor) and M.buttonLook(anchor) or nil
+   if look then
+    M.applyLook(btn,look)
+    if not self.lookLogged then self.lookLogged=true;self.log('Menú del juego: botón copiado de '..entry.anchor(cls)..': '..table.concat(look.parts,' ')) end
+   end
+   btn:SetContent(text)
+   if look and look.padding then pcall(function() text.Slot:SetPadding(look.padding) end) end
    local okInsert,errInsert=pcall(M.insertBefore,panel,btn,self.live(anchor) and anchor or nil,self.live)
    if not okInsert then
     self.log('Menú del juego: inserción ordenada falló ('..tostring(errInsert)..'), se añade al final')
@@ -429,14 +485,40 @@ function M:inject(menu)
  if not ok then self.log('Menú del juego: no se pudo añadir el botón a '..tostring(cls)..': '..tostring(err)) end
 end
 
-function M:hookHost(cls)
- if self.hooked[cls] then return end
- local path='/Game/Blueprints/Widgets/Menues/'..cls:gsub('_C$','')..'.'..cls..':OnSetupMenu'
- local ok=pcall(RegisterHook,path,function(ctx)
-  local menu=ctx:get()
-  pcall(self.inject,self,menu)
- end)
- self.hooked[cls]=ok and 'hook' or 'poll'
+-- El botón se pone antes de que el menú se dibuje por primera vez, para que salga con los del
+-- juego: cuando el juego lo apila o empieza a mostrarlo y, si esos avisos no llegan, en el
+-- siguiente fotograma (drainPending).
+M.SHOWING={'/Script/Helios.HeliosMenuWidget:OnMenuPushed','/Script/Helios.HeliosMenuWidget:OnStartFadingIn'}
+function M:prepare(menu,via)
+ if not (self.live(menu) and HOSTS[className(menu) or '']) then return false end
+ if self:has(menu) or not self:panelReady(menu) then return false end
+ self:inject(menu)
+ local placed=not self.injected[menu:GetAddress()].failed
+ if placed then self.log('Menú del juego: botón puesto '..via) end
+ return placed
+end
+function M:watchShowing()
+ for _,path in ipairs(M.SHOWING)do
+  local ok,err=pcall(RegisterHook,path,function(ctx)
+   pcall(function() self:prepare(ctx:get(),'al abrirse') end)
+  end)
+  if not ok then self.log('Menú del juego: sin aviso '..path..': '..tostring(err)) end
+ end
+end
+-- Menús nuevos que aún no tienen el botón. Barato si no hay ninguno: corre en cada fotograma.
+function M:drainPending()
+ if not self.pending then return end
+ local keep={}
+ self.waiting=self.waiting or {}
+ for _,menu in ipairs(self.pending)do
+  if self.live(menu) and not self:has(menu) and not self:prepare(menu,'antes de mostrarse') then
+   local key=menu:GetAddress()
+   self.waiting[key]=self.waiting[key] or os.clock()
+   -- Si no se pueden leer los botones del juego, se añade igual con el menú ya a la vista.
+   if os.clock()-self.waiting[key]>1.5 and shown(menu) then self:inject(menu) else keep[#keep+1]=menu end
+  end
+ end
+ if #keep==0 then self.pending,self.waiting=nil,nil else self.pending=keep end
 end
 
 function M:watchMenus()
@@ -495,7 +577,7 @@ function M:buildScreen(pc)
  local root=new('CanvasPanel')
  tree.RootWidget=root
  local bg=new('Image')
- bg:SetColorAndOpacity({R=0,G=0,B=0,A=.93})
+ bg:SetColorAndOpacity({R=0,G=0,B=0,A=.6})
  full(root:AddChildToCanvas(bg))
  local column=new('VerticalBox')
  local cs=root:AddChildToCanvas(column)
@@ -1040,30 +1122,7 @@ end
 
 function M:tick(pc,dt)
  local state=self.state
- -- Menús nuevos pendientes de recibir el botón (respaldo si el hook OnSetupMenu no llega).
- if self.pending then
-  local keep={}
-  for _,menu in ipairs(self.pending)do
-   if self.live(menu) then
-    local key=menu:GetAddress()
-    self.seen=self.seen or {}
-    self.seen[key]=self.seen[key] or os.clock()
-    -- En cuanto el juego ha puesto sus botones en el panel se añade el nuestro.
-    -- La espera de 1,5 s queda solo como respaldo si no se pueden leer.
-    local waited=os.clock()-self.seen[key]
-    if shown(menu) and (waited>1.5 or (waited>.1 and self:panelReady(menu))) then self:inject(menu) else
-     keep[#keep+1]=menu
-     self.waitLogged=self.waitLogged or {}
-     if os.clock()-self.seen[key]>5 and not self.waitLogged[key] then
-      self.waitLogged[key]=true
-      local okP,panel=pcall(function() return menu.ButtonPanel end)
-      self.log('Logros: el menú sigue sin mostrarse ('..tostring(className(menu))..', panel='..tostring(okP and self.live(panel))..')')
-     end
-    end
-   end
-  end
-  self.pending=#keep>0 and keep or nil
- end
+ self:drainPending()
  -- Idioma del botón.
  for key,entry in pairs(self.injected)do
   if entry.failed then
@@ -1261,6 +1320,7 @@ function M.install(o)
   pcall(function() self:loadIconHelper() end)
  end
  self:watchMenus()
+ self:watchShowing()
  local last=os.clock()
  -- Mismo hilo que el bucle principal del mod: LoopAsync ejecuta Lua en otro hilo
 -- a la vez que el juego y corrompía el estado de Lua (cierres del juego).
@@ -1272,6 +1332,11 @@ function M.install(o)
    local pc=o.p1 and o.p1()
    if pc then self:tick(pc,dt) end
   end)
+  if not ok and err~=self.lastError then self.lastError=err self.log('Menú del juego: '..tostring(err)) end
+ end)
+ LoopInGameThreadWithDelay(1,function()
+  if not self.pending then return end
+  local ok,err=pcall(self.drainPending,self)
   if not ok and err~=self.lastError then self.lastError=err self.log('Menú del juego: '..tostring(err)) end
  end)
  self.log('Menú del juego: botones listos')

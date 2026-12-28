@@ -302,7 +302,7 @@ function UI:sync(pc,state,preset,first,second)
  local signature
  if state.menu then
   local pad=state.gamepad or {}
-  signature=table.concat({'menu',state.menuPage or 'home',state.cameraMode or 1,tostring(state.fillScreen),tostring(state.cameraOriginal),
+  signature=table.concat({'menu',state.menuPage or 'home',state.cameraMode or 1,tostring(state.cameraOriginal),
    state.controls and state.controls.revision or 0,tp.controls and tp.controls.revision or 0,
    state.padControls and state.padControls.revision or 0,tostring(state.controlsPad),tostring(state.controlsSlot),
    tostring(pad.p2Slot and pad:p2Slot()),tostring(pad.secondSlot),
@@ -316,7 +316,7 @@ function UI:sync(pc,state,preset,first,second)
  else
   local badge=state.showStatus and (state.rescueNotice or (tp.notice and tp.notice~='' and tp.notice) or state.status)or ''
   signature=table.concat({'badge',tostring(state.showStatus),tostring(state.enabled),badge,tp.flashFrame or '',state.separationCountdown or '',
-   splitCall or '',splitCall and state.cameraMode or '',splitCall and tostring(state.callRescue) or '',state.language or 'es',size},'|')
+   splitCall or '',splitCall and state.cameraMode..tostring(state.splitVertical)..tostring(state.splitFlipped) or '',splitCall and tostring(state.callRescue) or '',state.language or 'es',size},'|')
  end
  if self.hidden or self.mouseMode~=state.menu then
   self.widget:SetVisibility(state.menu and 4 or 3)
@@ -378,12 +378,13 @@ function UI:sync(pc,state,preset,first,second)
  if not state.menu and state.separationCountdown and self.layout.countdown then self.layout.countdown(hud,w,h,state,nil) end
  if tp.flashFrame and self.layout.static then self.layout.static(hud,w,h,tp.flashFrame)end
  if splitCall and not state.menu then
-  local vertical=state.cameraMode==4
+  local vertical=state.cameraMode==4 or (state.cameraMode==5 and state.splitVertical)
+  local firstSide=(splitCall==1)~=(state.splitFlipped==true) -- el aviso sale en la mitad del otro
   local scale=math.min(1,w/760,h/500)
   local width,height=184*scale,35*scale
-  local center=vertical and (splitCall==1 and .75 or .25) or .5
+  local center=vertical and (firstSide and .75 or .25) or .5
   local x=center*w-width/2
-  local y=(not vertical and splitCall==1 and .56 or .06)*h
+  local y=(not vertical and firstSide and .56 or .06)*h
   local color=markerColors[splitCall]
   hud:DrawRect({R=.022,G=.036,B=.047,A=.94},x,y,width,height)
   hud:DrawRect(color,x,y,2*scale,height)

@@ -9,7 +9,7 @@ local off={R=.93,G=.93,B=.93,A=.24}
 local line={R=.93,G=.93,B=.93,A=.7}
 local shade={R=0,G=0,B=0,A=.62}
 local faded=dim
-local cameraModes={'Compartida estable','Encuadre compartido','Dividida horizontal','Dividida vertical'}
+local cameraModes={[1]='Compartida',[3]='Dividida horizontal',[4]='Dividida',[5]='Dinámica'}
 local numberKeys={'One','Two','Three','Four','Five','Six','Seven','Eight','Nine'}
 M.numberKeys=numberKeys
 -- Páginas que se recorren con arriba / abajo y se confirman con Enter o A.
@@ -31,7 +31,19 @@ end
 
 -- Filas de una página, como las del menú del juego: texto centrado o etiqueta y valor.
 -- opens: la fila lleva a otra página o invita al jugador 2; izquierda y derecha no la activan.
+-- toggle: Sí o No. choices e index: los valores posibles y el puesto; la página del juego los
+-- enseña uno al lado del otro, como sus Ajustes, y la dibujada solo el elegido (value).
 function M.rows(state)
+ local rows=M.pageRows(state)
+ for _,r in ipairs(rows)do
+  if r.toggle~=nil then
+   r.choices,r.index={Locale.text(state.language,'Sí'),Locale.text(state.language,'No')},r.toggle and 1 or 2
+  end
+  if r.choices then r.value=r.value or r.choices[r.index] end
+ end
+ return rows
+end
+function M.pageRows(state)
  local tr=function(m,...) return Locale.text(state.language,m,...) end
  local yes=function(v) return tr(v and 'Sí' or 'No') end
  local page=state.menuPage or 'home'
@@ -47,34 +59,33 @@ function M.rows(state)
   end
   return rows
  elseif page=='camera' then
-  local details={'Sigue al jugador 1 y amplía la vista para incluir a ambos.','Enfoca a ambos jugadores.',
-   'Jugador 1 arriba y jugador 2 abajo.','Jugador 1 a la izquierda y jugador 2 a la derecha.'}
   local original=state.cameraOriginal
   local locked='Desactiva Encuadre original para elegir.'
-  local rows={}
-  for i,name in ipairs(cameraModes)do
-   rows[i]={action=numberKeys[i],label=name,chosen=not original and i==(state.cameraMode or 1),disabled=original,
-    note=original and locked or details[i]}
+  local function mode(key,id,note)
+   return {action=key,label=cameraModes[id],chosen=not original and id==(state.cameraMode or 1),disabled=original,note=original and locked or note}
   end
-  rows[5]={action='Five',label='Llenar pantalla',value=yes(state.fillScreen),disabled=original,
-   note=original and locked or 'Quita las barras negras de las dos vistas divididas.'}
-  rows[6]={action='Six',label='Encuadre original',value=yes(original),
-   note='La cámara del juego tal cual. Desactiva las demás opciones de cámara.'}
   local divided=not original and (state.cameraMode==3 or state.cameraMode==4)
   local fp=state.fp
-  rows[7]={action='Seven',label='Primera persona P2 (experimental)',value=yes(fp and fp.enabled),opens=true,
-   note=divided and 'Prototipo: P2 ve desde los ojos de su Mono. Palanca derecha para mirar.' or 'Solo con pantalla dividida.'}
-  return rows
+  return {
+   mode('One',1,'Sigue el punto medio entre los dos y se abre cuando se alejan.'),
+   mode('Two',4,'Siempre dos mitades: jugador 1 a la izquierda y jugador 2 a la derecha.'),
+   mode('Three',3,'Siempre dos mitades: jugador 1 arriba y jugador 2 abajo.'),
+   mode('Four',5,'Juntos comparten la cámara; al separarse, la pantalla se divide sola.'),
+   {action='Five',label='Encuadre original',toggle=not not original,
+    note='La cámara del juego tal cual. Desactiva las demás opciones de cámara.'},
+   {action='Six',label='Primera persona P2 (experimental)',value=yes(fp and fp.enabled),opens=true,
+    note=divided and 'Prototipo: P2 ve desde los ojos de su Mono. Palanca derecha para mirar.' or state.cameraMode==5 and 'No disponible con la cámara dinámica.' or 'Solo con pantalla dividida.'},
+  }
  elseif page=='firstPerson' then
   local fp=state.fp or {}
   local missing=not (fp.available and fp:available())
   local lock='El adaptador nativo no está disponible.'
   return {
-   {action='One',label='Activar',value=yes(fp.enabled),disabled=missing,
-    note=missing and lock or 'Solo con pantalla dividida (Modos de cámara 3 o 4). Palanca derecha para mirar.'},
+   {action='One',label='Activar',toggle=not not fp.enabled,disabled=missing,
+    note=missing and lock or 'Solo con la cámara Dividida. Palanca derecha para mirar.'},
    {action='Two',label='Campo de visión',value=tr('%d°',fp.fov or 85),disabled=missing,adjust=true,
     note=missing and lock or 'Izquierda y derecha para ajustar.'},
-   {action='Three',label='Ver brazos',value=yes(fp.arms),disabled=missing,
+   {action='Three',label='Ver brazos',toggle=not not fp.arms,disabled=missing,
     note=missing and lock or 'Muestra el cuerpo de P2 con la cámara delante de la cara; la cabeza queda detrás.'},
   }
  elseif page=='extras' then
@@ -83,16 +94,18 @@ function M.rows(state)
   if state.sixAppearanceFailed then sixNote='Bloqueado en partida. Apariencia de Six no disponible.'
   elseif state.sixLocked then sixNote='Bloqueado durante la partida.' end
   return {
-   {action='One',label='Indicador de estado',value=tr(state.showStatus and 'Visible' or 'Oculto')},
-   {action='Two',label='Rescate aéreo',value=yes(state.airRescue),note='Permite atrapar al compañero mientras cae.'},
-   {action='Three',label='Impulso de compañero',value=yes(state.jumpAssist),
+   {action='One',label='Indicador de estado',choices={tr('Visible'),tr('Oculto')},index=state.showStatus and 1 or 2},
+   {action='Two',label='Rescate aéreo',toggle=not not state.airRescue,note='Permite atrapar al compañero mientras cae.'},
+   {action='Three',label='Impulso de compañero',toggle=not not state.jumpAssist,
     note=tr('P1 F3 · P2 %s · El compañero pulsa agarre.',tr(Bindings.pretty(boostKey)))},
    {action='Four',label='Compatibilidad',note='Ajustes para cuando una parte del juego falla en cooperativo.'},
-   {action='Five',label='Jugar como Six',value=yes(state.playAsSix),disabled=state.sixLocked,note=sixNote},
-   {action='Six',label='Idioma',value=state.language=='en' and 'English' or 'Español'},
-   {action='Seven',label='Aparición rápida de P2',value=yes(state.quickSpawn),
+   {action='Five',label='Jugar como Six',toggle=not not state.playAsSix,disabled=state.sixLocked,note=sixNote},
+   {action='Six',label='Idioma',choices={'Español','English'},index=state.language=='en' and 2 or 1},
+   {action='Seven',label='Aparición rápida de P2',toggle=not not state.quickSpawn,
     note=state.quickSpawn and 'Al volver al punto de control, P2 aparece y se levanta a la vez que P1.'
      or 'P2 espera suelo libre junto a P1 y se levanta cuando pulsa una de sus teclas.'},
+   {action='Eight',label='Choque entre jugadores',toggle=not not state.collision,
+    note=state.collision and 'Los dos Monos no pueden ocupar el mismo sitio, como Mono y Six.' or 'Los dos Monos se atraviesan.'},
   }
  elseif page=='sixStyle' then
   -- Personalizar a Dark Six: P2 vestida de Six cuando la Six de la historia no está.
@@ -102,7 +115,7 @@ function M.rows(state)
   local look=looks[style.sixLook] and style.sixLook or 'dark'
   local outfit=outfits[style.sixOutfit] and style.sixOutfit or 'auto'
   return {
-   {action='One',label='Aspecto',value=tr(looks[look]),
+   {action='One',label='Aspecto',choices={tr(looks.dark),tr(looks.normal)},index=look=='dark' and 1 or 2,
     note=look=='dark' and 'La Six de sombra, con el efecto de holograma.' or 'Six sin efecto de sombra, como la de la historia.'},
    {action='Two',label='Ropa',value=tr(outfits[outfit]),
     note=outfit=='auto' and 'La misma ropa que lleva Six en ese punto de la historia.' or 'Siempre esta ropa. La Six de la historia conserva la suya.'},
@@ -110,10 +123,10 @@ function M.rows(state)
  elseif page=='compat' then
   -- Eventos de P2 viene encendido. Apagarlo es una salida para cuando un evento se atasca.
   return {
-   {action='One',label='Eventos de P2',value=yes(state.eventRedirect),
+   {action='One',label='Eventos de P2',toggle=not not state.eventRedirect,
     note=state.eventRedirect and 'P2 puede usar llaves, palancas y pasillos. Desactívalo solo si un evento se atasca.'
      or 'Llaves, palancas y pasillos solo responden al jugador 1, como en el juego original.'},
-   {action='Two',label='Menús nativos',value=yes(state.nativeMenu),
+   {action='Two',label='Menús nativos',toggle=not not state.nativeMenu,
     note=state.nativeMenu and 'El menú Multijugador usa los botones del propio juego. Desactívalo si algo no responde.'
      or 'El menú Multijugador lo dibuja el mod, como en versiones anteriores.'},
   }
@@ -128,9 +141,9 @@ function M.rows(state)
    {action='One',label='Al separarse',value=tr(separationModes[sep.mode or 0]),note=modeNotes[sep.mode or 0]},
    {action='Two',label='Tolerancia',value=tr('%d s',sep.tolerance or 10),disabled=off,adjust=true,
     note=off and locked or 'Segundos fuera de cámara antes de actuar. Izquierda y derecha para ajustar.'},
-   {action='Three',label='Aviso en pantalla',value=yes(sep.notice),disabled=off,
+   {action='Three',label='Aviso en pantalla',toggle=not not sep.notice,disabled=off,
     note=off and locked or 'Muestra una cuenta atrás antes de actuar.'},
-   {action='Four',label='Efecto de TV',value=yes(sep.tv),disabled=sep.mode~=2,
+   {action='Four',label='Efecto de TV',toggle=not not sep.tv,disabled=sep.mode~=2,
     note=sep.mode~=2 and 'Solo al reagrupar.' or 'Interferencia y sonido de televisor al reagrupar.'},
   }
  elseif page=='gamepad' then
@@ -159,7 +172,7 @@ function M.rows(state)
  elseif page=='teleport' then
   local tp=state.tp
   local rows=bindingRows(tp.controls,function(key)return tr(Bindings.pretty(key))end)
-  rows[#rows+1]={action='Three',label='Efectos de interferencia',value=yes(tp.effects),note=tp.controls.hint}
+  rows[#rows+1]={action='Three',label='Efectos de interferencia',toggle=not not tp.effects,note=tp.controls.hint}
   return rows
  elseif page=='controls' then
   local pad=state.controlsPad and state.padControls
@@ -170,11 +183,18 @@ function M.rows(state)
  end
  local padOwner=state.gamepad and state.gamepad.owner or 1
  local p2Pad=state.gamepad and state.gamepad.p2Slot and state.gamepad:p2Slot()
+ local mode=state.cameraMode or 1
+ local coop={action='One',label='Cooperativo',toggle=state.enabled==true,
+  note=state.enabled and state.status or 'Confirma para invitar al jugador 2.'}
+ -- Con el modo en línea hay más de una modalidad: esa fila lleva a su página.
+ if state.online then coop={action='One',label='Modalidad de juego',note=state.status} end
  return {
-  {action='One',label='Modalidad de juego',note=state.status},
-  {action='Two',label='Cámara',opens=true,value=tr(state.cameraOriginal and 'Encuadre original' or cameraModes[state.cameraMode or 1]),note=state.status},
+  coop,
+  {action='Two',label='Cámara',opens=true,adjust=true,value=tr(state.cameraOriginal and 'Encuadre original' or cameraModes[mode]),
+   choices=not state.cameraOriginal and {tr(cameraModes[1]),tr(cameraModes[4]),tr(cameraModes[5])} or nil,
+   index=mode==1 and 1 or mode==5 and 3 or 2,note='Izquierda y derecha para cambiarla. Confirma para ver todas las opciones.'},
   {action='Three',label=state.playAsSix and 'Personalizar a Dark Six' or 'Sombrero del jugador 2',note=state.status},
-  {action='Four',label='Extras',note=state.status},
+  {action='Four',label='Extras',note='Ayudas, idioma y compatibilidad.'},
   {action='Five',label='Controles del jugador 2',opens=true,value=tr(p2Pad and 'Mando' or 'Teclado'),note=state.status},
   {action='Six',label='Opciones de teletransporte',note=state.status},
   {action='Seven',label='Mandos',opens=true,value=padOwner==3 and tr('Dos mandos') or tr('Jugador %d',padOwner),note=state.status},
@@ -192,8 +212,10 @@ function M.title(page) return titles[page] or 'Multijugador' end
 -- Avisos fijos de una página, ya traducidos: van debajo de la nota de la fila elegida.
 function M.extra(state)
  local page=state.menuPage or 'home'
- if page=='camera' and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) then
+ if page=='camera' and not state.cameraOriginal and (state.cameraMode or 1)>=3 then
   return {Locale.notice(state.language,'La distancia entre jugadores no se vigila en pantalla dividida.')}
+ elseif page=='extras' then
+  return {M.name..' '..M.version} -- para que cada captura de un fallo diga cuál era
  elseif page=='teleport' then
   local message=state.tp.notice
   return {Locale.notice(state.language,message and message~='' and message or 'Para reunirse, ambos deben estar libres y en suelo firme.')}

@@ -4,7 +4,7 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 ## Versión
 
-- La versión pasa a **1.0.0-beta.1** y se ve arriba a la derecha del menú Multijugador. También es la primera línea que el mod escribe en `UE4SS.log`, así que cada reporte dice qué versión era.
+- La versión pasa a **1.0.0-beta.1** y se ve en **Multijugador → 4 · Extras**. También es la primera línea que el mod escribe en `UE4SS.log`, así que cada reporte dice qué versión era.
 - La versión vive en un solo archivo, `coop_version.lua`. `tools/empaquetar.py` la lee de ahí, comprueba que `package.json` y `docs/compatibilidad.json` dicen lo mismo y, al terminar, abre el ZIP para confirmar que trae todo.
 
 ## Opciones
@@ -70,11 +70,48 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 - El adaptador nativo ya no pide a Windows comprobar la memoria de la pila del juego, y recuerda las zonas comprobadas por bloque (1024 entradas en lugar de 8, que en la Escuela se pisaban entre sí). Las comprobaciones bajan a unas 60 por segundo.
 - El adaptador nativo se compila ahora con MinGW (instrucciones en `tools/native-build/README.md`).
 
+## Cámaras
+
+Las tres se rehicieron a partir de las de Another Me, el mod de Little Nightmares. Se eligen en la primera página, con izquierda y derecha en **Cámara**, o en **Multijugador → 2**.
+
+- **Compartida.** La cámara del propio juego sigue el punto medio entre los dos, en lugar de seguir a P1, y conserva sus raíles, sus topes y su suavidad. Antes el mod empujaba la imagen ya calculada, y por eso se salía del escenario, se movía aunque la cámara hubiera llegado a su tope y subía y bajaba con los saltos. El punto no sale de la zona del plano en el que está P1.
+- La lente se abre poco a poco según lo lejos que estén, de 2,5 a 14 metros, y ya no da tirones cuando alguien roza el borde. A más de 22 metros vuelve con P1. Sustituye a «Compartida estable» y a «Encuadre compartido». El registro anota dónde queda cada uno en la pantalla (línea «Cámara compartida»).
+- **Dividida**, lado a lado o arriba y abajo. Los personajes conservan casi el mismo tamaño que a pantalla completa, cada mitad gira un poco hacia su jugador si se acerca al borde. Nunca hay barras negras, así que la opción «Llenar pantalla» desaparece.
+- **Dinámica.** Los dos comparten la cámara mientras caben en ella. Cuando uno se sale del cuadro la pantalla se divide sola, en vertical o en horizontal según hacia dónde se separaron, y se vuelve a unir cuando se reúnen. Cada jugador queda en el lado donde estaba.
+- **La mitad de P2 ya no sale en negro.** El mod la hacía entrar con un fundido del motor que la cámara de este juego no hace avanzar, y se quedaba en negro. Ahora se ve desde el primer momento. El registro dice a qué distancia queda la cámara de P2.
+- **La dinámica se divide a tiempo.** Usaba el mismo encuadre que la compartida, que se estira hasta tener a los dos lejísimos, y casi nunca llegaba a dividirse. Ahora solo los sigue juntos mientras están cerca, y se une cuando los dos caben de verdad en la pantalla completa.
+- **La dinámica ya no se apaga al dividirse.** En el primer instante la mitad que entra es una rendija, el adaptador nativo rechazaba esa lente y el error dejaba la cámara compartida hasta reiniciar el juego.
+- **La línea de la dinámica ahora sí entra y sale animada.** El mod no reconocía la pantalla dividida de este motor, que tiene más formas de repartir la pantalla de las que esperaba, y cortaba de golpe. Si no la reconoce, el registro dice qué encontró.
+- **Cada mitad tiene su propia cámara.** Las dos vistas usan las mismas cámaras del nivel, y el juego guarda dentro de ellas hacia dónde va cada una: el movimiento de un jugador podía tirar de la vista del otro. El adaptador compara cada cámara antes y después de cada vista y guarda por separado para cada jugador los números que cambian. Nunca toca punteros ni listas.
+- **La mitad de P2 entra ya en su sitio.** Empezaba donde se quedó la última vez y viajaba hasta P2 a la vista de todos. La línea y la lente avanzan ahora juntas en cada fotograma. Al volver a pantalla completa, el registro anota si las vistas temblaron o saltaron (línea «Pantalla dividida: … fotogramas»).
+- Los movimientos de la cámara se suavizan en cada fotograma. Antes seguían el ritmo del mod y a muchos fps se notaban a saltos.
+- En pausa las vistas no se mueven, y en escenas, muertes y cargas se vuelve a pantalla completa.
+- La primera persona de P2 sigue disponible en las dos divididas.
+- El adaptador nativo pasa a ser `ln2_native_33.dll`.
+
+## Menús
+
+- **El menú Multijugador se ve como los del juego.** El título y su raya, y los iconos de Confirmar y Atrás de abajo a la derecha, son los del propio juego (los iconos cambian solos entre teclado y mando). Ya no oscurece el fondo ni escribe ayudas en las esquinas. Si alguna pieza no se puede usar, el mod pone la suya y lo anota en el registro.
+- **Los valores se ven uno al lado del otro**, con el elegido en blanco: Sí No, Compartida Dividida Dinámica. Izquierda y derecha los cambian.
+- El cooperativo se enciende y se apaga en la primera fila, sin entrar en otra página.
+- **El botón Multijugador del menú principal y de la pausa** copia el de Ajustes: letra, sombra, márgenes, y crece y se aclara igual al elegirlo.
+- **Ese botón sale a la vez que los demás.** Se añade cuando el juego abre el menú, antes de dibujarlo. Antes el mod esperaba a que el menú estuviera a la vista y se veía aparecer tarde.
+
+## Choque entre jugadores
+
+- **Los dos Monos ya no se atraviesan.** Chocan entre sí, como Mono y Six. El juego cambia el perfil de choque de cada Mono al andar, saltar o agarrarse, y con eso borraba el choque que ponía el mod: ahora se repone en cada paso y, si aun así se meten uno en otro, el que se mueve se aparta.
+- En escaleras, cornisas, escenas, rescates e impulsos no chocan. Después de saltar juntos se separan con suavidad en lugar de quedarse encajados.
+- Se apaga en **Multijugador → 4 → 8 · Choque entre jugadores** (`players.collision` en `preferences.ini`), por ejemplo si se estorban en un paso estrecho.
+
 ## Puntos de control
 
 - **Aparición rápida de P2.** Al volver a un punto de control, P2 aparece junto a P1 en cuanto P1 está en la partida y se levanta a la vez que él, sin tener que pulsar nada (con una tecla suya puede levantarse antes). Antes P2 esperaba suelo libre, que casi siempre llegaba cuando P1 ya se estaba incorporando, y luego había que pulsar una tecla: entre 5,5 y 8 segundos en los registros. Si el suelo todavía no está, P2 espera sujeto al lado de P1 y no se levanta hasta pisarlo.
 - Se apaga en **Multijugador → 4 → 7 · Aparición rápida de P2** (`spawn.quick` en `preferences.ini`). Al llegar a otra zona, en una partida nueva y con Jugar como Six la espera es la de antes.
 - Cuando P2 no encuentra sitio, el registro dice qué ve en cada lado de P1 (línea «Aparicion de P2, por que espera»).
+- **La muerte de P2 ya no corta a negro de golpe.** El cuerpo de P2 se queda donde murió, se ve su animación y las dos vistas se oscurecen a la vez, con la duración del fundido del propio juego, antes de volver al punto de control. En pantalla dividida la división se mantiene hasta el negro. Si el juego recarga por su cuenta o P1 muere mientras tanto, el mod no pide otra recarga. Reiniciar por distancia entre jugadores usa el mismo fundido.
+- **P2 ya no desaparece cuando muere P1.** Se queda donde estaba, sin control, hasta que el juego vuelve al punto de control. En pantalla dividida se conservan las dos mitades y la de P2 se oscurece. Con Jugar como Six se limpia al momento, como antes.
+- El registro dice cómo terminó cada muerte y cuánto tardó (líneas «Muerte de P1» y «Muerte de P2»).
+- Corregido: P2 no llegaba a soltar el objeto al morir, porque su cuerpo ya se había retirado cuando el mod lo buscaba.
 - Si alguien muere mientras P2 lleva un objeto, P2 lo suelta antes de volver al punto de control. Antes el objeto quedaba enganchado al cuerpo retirado de P2: no se podía volver a coger y un jugador quedaba en T-pose.
 - Las copias de objetos que usa P2 se borran en cada muerte y se vuelven a crear, para que ninguna quede enganchada tras el punto de control. El registro dice qué llevaba P2 al morir.
 

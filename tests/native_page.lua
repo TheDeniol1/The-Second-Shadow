@@ -16,16 +16,27 @@ local address=1000
 local function game(fadeTime,drawn)
  local w={t=0,keys={},was={},logs={},stack={},pops=0,actions={}}
  local focused
+ local function brushes(normal,alpha)
+  local style={}
+  for _,name in ipairs({'Normal','Hovered','Pressed','Disabled'})do
+   style[name]={DrawAs=normal,TintColor={SpecifiedColor={R=1,G=1,B=1,A=alpha}}}
+  end
+  return style
+ end
  local function object(class)
   address=address+1
   local mine=address
-  local self={class=class,visibility=0,children={},nav={},alive=true}
+  local self={class=class,visibility=0,children={},nav={},alive=true,WidgetStyle=brushes(2,1)}
   function self:GetAddress() return mine end
   function self:GetFName() return 'Widget'..mine end
   function self:SetVisibility(v) self.visibility=v end
   function self:SetText(v) self.text=v end
   function self:SetFont(v) self.font=v end
   function self:SetOpacity(v) self.opacity=v end
+  function self:SetBackgroundColor(v) self.BackgroundColor=v end
+  function self:GetParent() return self.parent end
+  function self:RemoveFromParent() self.parent=nil end
+  function self:GetChildrenCount() return self.count or #self.children end
   function self:SetContent(v) self.content=v end
   function self:SetNavigationRuleExplicit(d,to) self.nav[d]=to end
   function self:SetNavigationRuleBase(d,rule) self.nav[d]=rule end
@@ -35,6 +46,7 @@ local function game(fadeTime,drawn)
   function self:IsPressed() return w.pressed==self end
   local function add(parent,child)
    parent.children[#parent.children+1]=child
+   child.parent=parent
    return setmetatable({},{__index=function(slot,key)
     return key:match('^Set') and function(_,v) rawset(slot,key:sub(4),v) end or nil
    end})
@@ -80,12 +92,26 @@ local function game(fadeTime,drawn)
  w.manager,w.menus=manager,{}
  local shield,host=menu(),menu()
  host.mFadeTime,host.mShowMouseCursor,host.ButtonSettings=fadeTime or .25,true,object('settings')
- host.ButtonSettings.mMaxScale=1.2
+ host.ButtonSettings.mMaxScale,host.ButtonSettings.WidgetStyle=1.2,brushes(0,0)
+ host.ButtonSettings.BackgroundColor={R=1,G=1,B=1,A=0}
  w.menus={host,shield}
  if drawn then w.stack={host,shield};shield.fade=2 else w.stack={host};host.fade=2 end
  StaticFindObject=function(path)
+  if w.bare and path:find('WDG_',1,true) then return nil end
   if path=='/Script/UMG.Default__WidgetBlueprintLibrary' then
-   return {Create=function() w.page=menu();w.menus[#w.menus+1]=w.page;return w.page end}
+   return {Create=function(_,_,class)
+    if class:find('WDG_ConfirmPrompt',1,true) then
+     w.headline=object('Headline');w.headline.parent=object('VerticalBox')
+     local title=object('TitleText');title.parent=w.headline
+     w.headline.GetDesiredSize=function() return {X=500,Y=w.tall or 0} end
+     return {TitleText=title}
+    elseif class:find('WDG_InputIcons',1,true) then
+     w.icons=object('icons')
+     w.icons.LTR_HorizontalBox,w.icons.RTL_HorizontalBox=object('ltr'),object('rtl')
+     w.icons.LTR_HorizontalBox.count=w.noIcons and 0 or 2
+     return w.icons
+    end
+    w.page=menu();w.menus[#w.menus+1]=w.page;return w.page end}
   end
   return path
  end
@@ -104,10 +130,10 @@ local function game(fadeTime,drawn)
  local s=w.state
  local function config() return s.menuPage=='controls' and (s.controlsPad and pad or controls) or s.menuPage=='teleport' and tp or nil end
  w.config=config
- local pages={home={One='play',Two='camera',Three='hatsGame',Four='extras',Five='controls',Six='teleport',Seven='gamepad',Eight='separation',Nine='achievements'},
-  camera={Seven='firstPerson'},extras={Four='compat'}}
+ local pages={home={Two='camera',Three='hatsGame',Four='extras',Five='controls',Six='teleport',Seven='gamepad',Eight='separation',Nine='achievements'},
+  camera={Six='firstPerson'},extras={Four='compat'}}
  local doers={
-  One=function() s.showStatus=not s.showStatus end,
+  One=function() if s.menuPage=='home' then s.enabled=not s.enabled else s.showStatus=not s.showStatus end end,
   Two=function() if s.menuPage=='compat' then s.nativeMenu=not s.nativeMenu else s.airRescue=not s.airRescue end end,
   Three=function() s.tp.effects=not s.tp.effects end,
   Five=function() s.playAsSix=not s.playAsSix end,
@@ -129,10 +155,10 @@ local function game(fadeTime,drawn)
  w.menu=function() local m=menu();w.menus[#w.menus+1]=m;return m end
  w.adjusted={}
  w.native=Page.new({kit=kit,extra=Menu.extra,help=Menu.help,parent=Menu.parentPage,
-  adjust=function(turn) w.adjusted[#w.adjusted+1]=turn;s.separation.tolerance=s.separation.tolerance+turn end,
+  adjust=function(turn,_,action) w.adjusted[#w.adjusted+1]=turn;w.adjustedRow=action;s.separation.tolerance=s.separation.tolerance+turn end,
   capturing=function() return (controls.capture or tp.capture or pad.capture)~=nil end,
   pad=function(name) return w.pad2==name end,state=s,live=live,log=function(m) w.logs[#w.logs+1]=m end,rows=Menu.rows,title=Menu.title,
-  version='v',clock=function() return w.t end,down=function(_,key) return w.keys[key]==true end,
+  clock=function() return w.t end,down=function(_,key) return w.keys[key]==true end,
   focused=function() return w.away~=true end,choose=choose})
  s.native=w.native
  w.kit,w.host,w.shield=kit,host,shield
@@ -183,23 +209,31 @@ do -- Multijugador se abre ya con botones del juego, sin pasar por la página di
  local s=w.native.screen
  assert(w.page.ButtonPanel==s.list and w.page.mFadeTime==.25 and w.page.mShowMouseCursor==true,'it behaves like the menu it came from')
  assert(s.rows[1].button.class=='/Script/Helios.HeliosButton' and s.rows[1].button.mMaxScale==1.2,"rows are the game's own buttons")
- assert(s.rows[1].label.font.Size==42 and s.title.font.Size==66,"in the game's font")
- assert(s.title.text=='Multijugador' and s.rows[1].plain.text=='Modalidad de juego' and s.rows[2].value.text=='Dividida vertical','the first page has the same rows as the drawn one')
+ assert(s.rows[1].button.WidgetStyle.Normal.DrawAs==0 and s.rows[1].button.BackgroundColor.A==0,'drawn like them too')
+ assert(s.rows[1].label.font.Size==42 and s.title==w.headline.children[1] or s.title.class=='TitleText',"in the game's font")
+ assert(w.headline.parent==w.page.WidgetTree.RootWidget and w.icons.parent==w.headline.parent and w.icons.visibility==3,
+  "under the game's own headline and with its own prompt icons")
+ assert(s.hint.visibility==1,'so the mod writes no prompts')
+ assert(s.title.text=='Multijugador' and s.rows[1].label.text=='Cooperativo' and s.rows[2].label.text=='Cámara','the first page has the same rows as the drawn one')
+ local r=s.rows[2]
+ assert(r.options[1].text=='Compartida' and r.options[2].text=='Dividida' and r.options[3].text=='Dinámica' and r.value.visibility==1
+  and r.options[2].opacity==1 and r.options[1].opacity<.5,'the choices are side by side, with the current one lit')
+ assert(s.rows[1].options[3].visibility==1 and s.rows[1].options[1].opacity==1,'yes and no as well')
  assert(s.rows[9].on and not s.rows[10].on and s.note.text=='Cooperativo activo','nine of them, with the status as a note')
- assert(s.help.text:find('mover / escaleras',1,true) and s.help.text:find('F7',1,true),'and the P2 keys in the corner')
  assert(w.focused()==w.button(1) and w.page.mInitialFocusedItem==w.button(1):GetFName(),'the first row starts with the focus')
  w.state.menuPage='extras';w.step()
- assert(#w.stack==2 and s.title.text=='Extras' and s.rows[2].label.text=='Rescate aéreo' and s.rows[2].value.text=='Sí','another page only changes the texts')
+ assert(#w.stack==2 and s.title.text=='Extras' and s.rows[2].label.text=='Rescate aéreo' and s.rows[2].options[1].opacity==1,'another page only changes the texts')
  assert(s.rows[4].plain.text=='Compatibilidad' and s.rows[4].right.visibility==1,'a row without value is a single centered text')
- assert(s.rows[7].button.visibility==0 and s.rows[8].button.visibility==1 and s.help.text=='','spare rows and texts stay hidden')
- assert(w.button(1).nav[2]==w.button('back') and w.button(7).nav[3]==w.button('back') and w.button('back').nav[3]==w.button(1),
+ assert(s.rows[8].button.visibility==0 and s.rows[9].button.visibility==1,'spare rows and texts stay hidden')
+ assert(w.button(1).nav[2]==w.button('back') and w.button(8).nav[3]==w.button('back') and w.button('back').nav[3]==w.button(1),
   'up and down go round the list, Back included')
  assert(w.button(1).nav[0]==3 and w.button(1).nav[1]==3,'left and right never move the focus')
  -- Todas las páginas, con su contenido y sin salir de la pantalla del juego.
- for page,row in pairs({play='Local',camera='Compartida estable',firstPerson='Activar',compat='Eventos de P2',sixStyle='Aspecto',separation='Al separarse',
+ for page,row in pairs({play='Local',camera='Compartida',firstPerson='Activar',compat='Eventos de P2',sixStyle='Aspecto',separation='Al separarse',
    gamepad='Jugador 1',hats='Usar el mismo sombrero que el jugador 1',teleport='Jugador 2 hacia jugador 1',controls='Avanzar / subir'})do
   w.state.menuPage=page;w.step(.1)
   local r=s.rows[1]
+  assert((s.note.text:find('saltar',1,true)~=nil)==(page=='gamepad'),'the pad buttons are listed only where they are chosen')
   assert(s.title.text==Menu.title(page) and (r.kind=='pair' and r.label or r.plain).text:find(row,1,true)==1,page..' is native')
  end
  assert(w.native.phase=='open' and #w.stack==2,'in one single screen')
@@ -221,14 +255,14 @@ end
 do -- Al entrar en una página, el foco va a lo que está puesto; al volver, a la fila de antes.
  local w=game()
  w.step(1);w.click(2)
- assert(w.state.menuPage=='camera' and w.focused()==w.button(4),'camera starts on the current mode')
+ assert(w.state.menuPage=='camera' and w.focused()==w.button(2),'camera starts on the current mode')
  assert(w.native.screen.note.text:find('\nLa distancia entre jugadores',1,true),'with its extra note below')
  w.tap('Escape');w.step(.3)
  assert(w.state.menuPage=='home' and w.focused()==w.button(2),'and Back returns to the row it came from')
- w.click(1);w.tap('Escape');w.step(.3);w.click(2)
- assert(w.focused()==w.button(4),'entering again does not remember the last row')
+ w.click(4);w.tap('Escape');w.step(.3);w.click(2)
+ assert(w.focused()==w.button(2),'entering again does not remember the last row')
  w.state.cameraOriginal=true;w.tap('Escape');w.step(.3);w.click(2)
- assert(w.focused()==w.button(6),'rows that are switched off are skipped')
+ assert(w.focused()==w.button(5),'rows that are switched off are skipped')
 end
 
 do -- Sombreros y logros del juego: se abren encima y la página espera debajo.
@@ -240,8 +274,8 @@ do -- Sombreros y logros del juego: se abren encima y la página espera debajo.
   assert(w.over.fade==2 and w.page.fade==0 and w.native.phase=='parked','as long as the other screen is open')
   w.keys.Escape=true;w.step(.3);w.state.menuPage='home';w.step(.3);w.keys.Escape=nil;w.step(1)
   assert(w.native.phase=='open' and w.state.menu and #w.stack==2 and w.pops==1 and w.focused()==w.button(row),'then comes back on the same row')
-  w.click(1)
-  assert(w.state.menuPage=='play','and works as before')
+  w.click(4)
+  assert(w.state.menuPage=='extras','and works as before')
  end
  -- El menú se cierra mientras tanto: la página se quita en cuanto vuelve.
  local w=game()
@@ -341,7 +375,9 @@ do -- Valores que se ajustan, y filas que llevan a otra página.
  assert(#w.adjusted==3,'unless the row is switched off')
  local before=#w.actions
  w.enter('home');w.button(2):SetKeyboardFocus();w.step();w.tap('Right')
- assert(w.state.menuPage=='home' and #w.actions==before,'they do not enter a page')
+ assert(w.state.menuPage=='home' and #w.actions==before and w.adjustedRow=='Two','they change the camera without entering its page')
+ w.button(5):SetKeyboardFocus();w.step();w.tap('Right')
+ assert(w.state.menuPage=='home' and #w.actions==before,'and never enter a page')
  w.enter('teleport');w.button(3):SetKeyboardFocus();w.step();w.tap('Right')
  assert(not w.state.tp.effects,'but they do switch the interference effects')
  w.enter('hats')
@@ -355,7 +391,6 @@ do -- Una pantalla baja: la lista tiene menos sitio, nunca menos filas.
  w.enter('controls');local tall=w.native.screen.room
  w.native.height=720;w.step()
  assert(w.native.screen.room<tall and w.native.screen.rows[16].on,'the list shrinks to fit')
- w.enter('home');assert(w.native.screen.room<tall,'and leaves room for the keys in the corner')
 end
 
 do -- Clics, valores y nota.
@@ -363,17 +398,19 @@ do -- Clics, valores y nota.
  w.enter()
  local s=w.native.screen
  w.click(2)
- assert(w.state.airRescue==false and s.rows[2].value.text=='No' and #w.actions==1,'a click acts once and the row shows it')
+ assert(w.state.airRescue==false and s.rows[2].options[2].opacity==1 and s.rows[2].options[1].opacity<.5 and #w.actions==1,'a click acts once and the row shows it')
  w.click(2)
  assert(w.state.airRescue==true and #w.actions==2,'and once again')
  w.button(2):SetKeyboardFocus();w.step()
- assert(s.note.text=='Permite atrapar al compañero mientras cae.','the note explains the focused row')
+ assert(s.note.text=='Permite atrapar al compañero mientras cae.\nThe Second Shadow '..Menu.version,'the note explains the focused row')
  w.hover=w.button(7);w.step()
  assert(s.note.text:find('Al volver al punto de control',1,true),'or the row under the mouse')
  w.hover=nil
  w.button(2):SetKeyboardFocus();w.step()
  w.tap('Right')
  assert(w.state.airRescue==false,'left and right change the focused value')
+ w.tap('Right')
+ assert(w.state.airRescue==false,'but do not go round')
  w.tap('Gamepad_DPad_Left')
  assert(w.state.airRescue==true,'with the D-pad too')
  w.click(6)
@@ -382,6 +419,23 @@ do -- Clics, valores y nota.
  local before=#w.actions
  w.click(5)
  assert(#w.actions==before and s.rows[5].label.opacity==.35 and s.note.text~=nil,'a locked row is dimmed and does nothing')
+end
+
+do -- Sin las piezas del juego, la página pone las suyas.
+ local w=game()
+ w.bare=true;w.enter('home')
+ local s=w.native.screen
+ assert(w.native.phase=='open' and s.title.text=='Multijugador' and s.title.font.Size==66 and s.hint.visibility==0 and s.hint.text:find('Esc',1,true),
+  'the page still opens, with its own title and prompts')
+ assert(find(w,'sin título del juego') and find(w,'sin iconos del juego'),'and says so in the log')
+ w=game()
+ w.enter('controls');local room=w.native.screen.room
+ w=game()
+ w.tall=200;w.enter('controls')
+ assert(w.native.screen.top>.28 and w.native.screen.room<room,'a taller title pushes the list down')
+ w=game()
+ w.noIcons=true;w.enter('home')
+ assert(w.native.screen.hint.visibility==0 and find(w,'llegó vacía'),'an empty prompt bar is replaced by the text')
 end
 
 do -- El Enter que abrió la página no activa la primera fila.
