@@ -899,9 +899,6 @@ typedef void (*CameraUpdate)(void*,float);
 static void *volatile *camera_update_slot;
 static uintptr_t first_view,second_view,dollhouse_class,zoom_tracks[2];
 static float zoom_request,zoom_eased,zoom_applied,original_fov,applied_fov,applied_time;
-/* Shared framing: world offset added to P1's displayed POV location (0x1a20) on follow cameras. */
-static float offset_request[3],offset_eased[3],offset_original[3],offset_applied[3],offset_time;
-static int offset_active;
 static int camera_mode;
 static int fill_split_view;
 static float fill_aspect;
@@ -1218,6 +1215,102 @@ static int follows_players(uintptr_t actor){
  return extent_x>=20 || extent_y>=20;
 }
 
+/* Shared focus, the way Another Me does it: while the game computes P1's view, P1 seems to be
+   between both players. The game's camera does the rest, with its own rails, limits and
+   smoothing. Only the root's ComponentToWorld translation (0x1d0, between the rotation 0x1c0 and
+   the scale 0x1e0) changes, and only during that call. */
+static float focus_weight,focus_limit,focus_first[3],focus_second[3],focus_delta[3];
+static float focus_saved[3],focus_fed[3];
+static uintptr_t focus_root;
+static DWORD focus_stamp;
+static float length3(const float *v){return sqrtf(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);}
+static void clear_focus(void){focus_delta[0]=focus_delta[1]=focus_delta[2]=0;}
+static void rotate3(const float *q,const float *v,float *out,int back){
+ float x=back?-q[0]:q[0],y=back?-q[1]:q[1],z=back?-q[2]:q[2],w=q[3];
+ float tx=2*(y*v[2]-z*v[1]),ty=2*(z*v[0]-x*v[2]),tz=2*(x*v[1]-y*v[0]);
+ out[0]=v[0]+w*tx+y*tz-z*ty;
+ out[1]=v[1]+w*ty+z*tx-x*tz;
+ out[2]=v[2]+w*tz+x*ty-y*tx;
+}
+/* Part of `move` that stays inside the player volume of one camera. P1 may already be outside:
+   then the focus may stay there, but never goes further out. */
+static int inside_shot(uintptr_t actor,const float *first,const float *move,float *kept){
+ if(!readable(actor,0x2c0))return 0;
+ uintptr_t type=*(uintptr_t*)(actor+0x10);
+ /* Follow cameras and blend volumes share CameraActorBase (UStruct::SuperStruct 0x40). */
+ if(type!=dollhouse_class && (!readable(type,0x48) || !readable(dollhouse_class,0x48) ||
+    *(uintptr_t*)(type+0x40)!=*(uintptr_t*)(dollhouse_class+0x40)))return 0;
+ uintptr_t volume=*(uintptr_t*)(actor+0x220);
+ if(!volume)volume=*(uintptr_t*)(actor+0x218);
+ if(!readable(volume,0x404))return 0;
+ const float *rotation=(float*)(volume+0x1c0),*center=(float*)(volume+0x1d0);
+ const float *scale=(float*)(volume+0x1e0),*box=(float*)(volume+0x3f8);
+ float from[3],start[3],step[3];
+ for(int i=0;i<3;i++)from[i]=first[i]-center[i];
+ rotate3(rotation,from,start,1);
+ rotate3(rotation,move,step,1);
+ for(int i=0;i<3;i++){
+  float extent=fabsf(box[i]*scale[i]);
+  if(!(extent<1e6f))return 0;
+  float low=start[i]<-extent?start[i]:-extent,high=start[i]>extent?start[i]:extent;
+  float end=start[i]+step[i];
+  end=end<low?low:end>high?high:end;
+  step[i]=end-start[i];
+ }
+ rotate3(rotation,step,kept,0);
+ return 1;
+}
+/* Where the focus should be, measured from P1: towards P2 without leaving the current shot. */
+static void focus_goal(unsigned char *view,const float *first,float *goal){
+ goal[0]=goal[1]=goal[2]=0;
+ if(!(focus_weight>0) || GetTickCount()-focus_stamp>300)return;
+ int count=*(int*)(view+0x26e0);
+ uintptr_t list=*(uintptr_t*)(view+0x26d8);
+ if(count<1 || count>16 || !readable(list,count*8))return;
+ float move[3],best=0;
+ for(int i=0;i<3;i++)move[i]=(focus_second[i]-focus_first[i])*focus_weight;
+ float size=length3(move);
+ if(!(size>0 && size<1e5f))return;
+ if(size>focus_limit)for(int i=0;i<3;i++)move[i]*=focus_limit/size;
+ for(int i=0;i<count;i++){
+  float kept[3];
+  if(!inside_shot(resolve_camera_actor((uint64_t*)(list+i*8)),first,move,kept))continue;
+  float reach=length3(kept);
+  if(reach>best){best=reach;memcpy(goal,kept,sizeof(kept));}
+ }
+}
+static void feed_focus(unsigned char *view,float delta){
+ focus_root=0;
+ if(camera_mode!=1 || !owns_second() || !gameplay_view(view) || (view[0x26a1]&4) || view[0x1a54] ||
+    !readable(primary_pawn,0x138)){clear_focus();return;}
+ uintptr_t root=*(uintptr_t*)(primary_pawn+0x130);
+ if(!readable(root,0x1f0)){clear_focus();return;}
+ float *location=(float*)(root+0x1d0),apart[3],goal[3];
+ /* Lua gives P1's position too: anywhere else means this is not the value the camera reads. */
+ for(int i=0;i<3;i++)apart[i]=location[i]-focus_first[i];
+ if(!(length3(apart)<400)){clear_focus();return;}
+ focus_goal(view,location,goal);
+ float share=ease_share(delta);
+ for(int i=0;i<3;i++)focus_delta[i]+=(goal[i]-focus_delta[i])*share;
+ if(length3(focus_delta)<.05f){
+  if(length3(goal)==0)clear_focus();
+  return;
+ }
+ for(int i=0;i<3;i++){
+  focus_saved[i]=location[i];
+  location[i]+=focus_delta[i];
+  focus_fed[i]=location[i];
+ }
+ focus_root=root;
+}
+static void take_back_focus(void){
+ if(!focus_root)return;
+ float *location=(float*)(focus_root+0x1d0);
+ /* If the game moved P1 meanwhile, keep that movement. */
+ for(int i=0;i<3;i++)location[i]=location[i]==focus_fed[i]?focus_saved[i]:location[i]-focus_delta[i];
+ focus_root=0;
+}
+
 static int camera_tracks(unsigned char *view,uintptr_t tracks[2]){
  if(!gameplay_view(view) || (view[0x26a1]&4) || view[0x1a54])return 0;
  int count=*(int*)(view+0x26e0);
@@ -1239,16 +1332,6 @@ static void restore_fov(void){
    *(float*)(view+0x1a38)=original_fov;
  }
  zoom_applied=0;
-}
-
-static void restore_offset(void){
- if(offset_active && readable(first_view,0x1a3c)){
-  float *location=(float*)(first_view+0x1a20);
-  if(*(uintptr_t*)(first_view+0x218)==primary && *(float*)(first_view+0x1a10)==offset_time &&
-     location[0]==offset_applied[0] && location[1]==offset_applied[1] && location[2]==offset_applied[2])
-   for(int i=0;i<3;i++)location[i]=offset_original[i];
- }
- offset_active=0;
 }
 
 static void camera_update(void *camera,float delta){
@@ -1274,10 +1357,11 @@ static void camera_update(void *camera,float delta){
   update(camera,delta);return;
  }
  restore_fov();
- restore_offset();
  restore_split_aim(0);
  restore_aspect(&aspect_overrides[0]);
+ feed_focus(view,delta);
  update(camera,delta);
+ take_back_focus();
  apply_aspect(view,0);
  if(first_person_on[0] && camera_mode==2){apply_first_person(view,0);return;}
  ease_split_aim(0,delta);
@@ -1285,30 +1369,13 @@ static void camera_update(void *camera,float delta){
  float share=ease_share(delta);
  zoom_eased+=(zoom_request-zoom_eased)*share;
  if(zoom_request<=0 && zoom_eased<.0005f)zoom_eased=0;
- int shift=0;
- for(int i=0;i<3;i++){
-  offset_eased[i]+=(offset_request[i]-offset_eased[i])*share;
-  if(offset_request[i]==0 && fabsf(offset_eased[i])<.05f)offset_eased[i]=0;
-  if(offset_eased[i]!=0)shift=1;
- }
- if((zoom_eased<=0 && !shift) || !owns_second())return;
+ if(zoom_eased<=0 || !owns_second())return;
  uintptr_t tracks[2];
  int count=camera_tracks(view,tracks);
  int continuous=0;
  for(int i=0;i<count;i++)
   if(tracks[i]==zoom_tracks[0] || tracks[i]==zoom_tracks[1])continuous=1;
  if(!continuous)return;
- if(shift){
-  float *location=(float*)(view+0x1a20);
-  for(int i=0;i<3;i++){
-   offset_original[i]=location[i];
-   location[i]+=offset_eased[i];
-   offset_applied[i]=location[i];
-  }
-  offset_time=*(float*)(view+0x1a10);
-  offset_active=1;
- }
- if(zoom_eased<=0)return;
  float fov=*(float*)(view+0x1a38);
  if(!(fov>20 && fov<80))return;
  const double half_rad=0.008726646259971648;
@@ -1359,11 +1426,9 @@ static int shared_camera(lua_State *L){
   restore_split_aim(0);restore_split_aim(1);
   restore_aspect(&aspect_overrides[0]);restore_aspect(&aspect_overrides[1]);
   restore_fov();
-  restore_offset();
+  focus_weight=0;clear_focus();
   first_view=second_view=dollhouse_class=zoom_tracks[0]=zoom_tracks[1]=0;
   zoom_request=zoom_eased=0;
-  offset_request[0]=offset_request[1]=offset_request[2]=0;
-  offset_eased[0]=offset_eased[1]=offset_eased[2]=0;
   camera_mode=0;
   clear_split_actors();
   if(camera_update_slot && replace_camera_update(camera_update_slot,(void*)camera_update,game+0x52a750))
@@ -1424,24 +1489,28 @@ static int camera_zoom(lua_State *L){
  /* No track: a cut or a scene. The game's own view comes back at once, nothing to ease. */
  if(!track){
   zoom_eased=0;restore_fov();
-  for(int i=0;i<3;i++)offset_request[i]=offset_eased[i]=0;
-  restore_offset();
  }
  return 0;
 }
 
-/* Offset (world units) for the shared framing; applies on the tracks last given to camera_zoom. */
-static int camera_offset(lua_State *L){
- float value[3];
- for(int i=0;i<3;i++){
+/* camera_focus(weight, limit, x1,y1,z1, x2,y2,z2): how far from P1 towards P2 the game's camera
+   looks (0 = P1, 0.5 = the middle), at most `limit` cm. Lua renews it every tick. Returns the
+   cm the focus is really away from P1. */
+static int camera_focus(lua_State *L){
+ float value[8];
+ for(int i=0;i<8;i++){
   int valid=0;double v=tonum(L,i+1,&valid);
-  if(!valid || !(v>-1000 && v<1000))return luaerr(L,"Invalid shared camera offset");
+  if(!valid || !(v>-1e7 && v<1e7))return luaerr(L,"Invalid shared camera focus");
   value[i]=(float)v;
  }
+ if(!(value[0]>=0 && value[0]<=.5f && value[1]>=0))return luaerr(L,"Invalid shared camera weight");
  if(GetCurrentThreadId()!=game_thread)return 0;
- if(!zoom_tracks[0])value[0]=value[1]=value[2]=0;
- for(int i=0;i<3;i++)offset_request[i]=value[i];
- return 0;
+ focus_weight=value[0];focus_limit=value[1];
+ memcpy(focus_first,value+2,sizeof(focus_first));
+ memcpy(focus_second,value+5,sizeof(focus_second));
+ focus_stamp=GetTickCount();
+ pushint(L,(long long)(length3(focus_delta)+.5f));
+ return 1;
 }
 
 static int use_item(lua_State *L){
@@ -1649,7 +1718,7 @@ __declspec(dllexport) int luaopen_ln2_native(lua_State *L){
  field(L,"camera_tracks",camera_track);
  field(L,"split_camera_scan",split_camera_scan);
  field(L,"camera_zoom",camera_zoom);
- field(L,"camera_offset",camera_offset);
+ field(L,"camera_focus",camera_focus);
  field(L,"camera_fill",camera_fill);
  field(L,"first_person",first_person);
  field(L,"split_aim",split_aim);

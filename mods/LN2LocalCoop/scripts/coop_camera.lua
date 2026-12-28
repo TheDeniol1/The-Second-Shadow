@@ -1,26 +1,26 @@
--- Cámara compartida, como la de Another Me (el mod de Little Nightmares): mira al punto medio
--- entre los dos y se abre poco a poco según lo lejos que estén. Trabaja encima de la cámara de
--- seguimiento del juego; en los planos fijos y en las escenas manda el juego.
+-- Cámara compartida, como la de Another Me (el mod de Little Nightmares): la cámara del juego
+-- sigue el punto medio entre los dos en lugar de seguir a P1, con sus propios raíles, límites y
+-- suavidad, y la lente se abre poco a poco según lo lejos que estén. El punto no sale de la zona
+-- del plano en el que está P1. En las escenas manda el juego.
 -- También es el interruptor nativo de la pantalla dividida (syncSplit); las mitades las coloca
 -- coop_screen.
 local C={};C.__index=C
 C.config={
+ weight=.5, -- 0,5 = el punto medio exacto
  near=250,far=1400, -- distancia entre los dos (cm) a la que empieza y termina de abrirse
- open=.35, -- cuánto se abre solo por la distancia (0,35 = un 35 % más de escena)
- edgeFrom=.6,edgeTo=.95, -- cerca del borde se abre del todo aunque estén a poca distancia
- rate=4, -- suavidad de los movimientos: más alto, más rápido
- shift=600, -- lo más que se aparta de la cámara del juego (cm)
- reach=2200, -- más lejos que esto ya no caben juntos: vuelve con P1
+ open=.35, -- cuánto se abre (0,35 = un 35 % más de escena)
+ release=2200, -- más lejos que esto ya no caben juntos: vuelve con P1
+ rate=4, -- suavidad: más alto, más rápido
+ limit=1100, -- lo más que se aparta el punto de P1 (cm)
 }
 -- Dinámica: solo sigue juntos a los dos mientras están cerca. Al alejarse, el encuadre deja de
 -- estirarse, uno llega al borde y la pantalla se divide (coop_screen).
-C.dynamicConfig=setmetatable({far=900,open=.15,edgeOpen=.15,shift=250},{__index=C.config})
--- Lente más abierta que admite el juego sin deformar: de 60 a 80 grados.
-C.maxZoom=math.tan(math.rad(40))/math.tan(math.rad(30))-1
+C.dynamicConfig=setmetatable({far=900,open=.15,limit=250},{__index=C.config})
+C.reportEvery,C.reports=20,6 -- medidas para el registro
 function C:settings() return self.dynamic and C.dynamicConfig or C.config end
 
 function C.new(api,live,log)
- return setmetatable({api=api,live=live,log=log,amount=0},C)
+ return setmetatable({api=api,live=live,log=log,amount=0,weight=0},C)
 end
 
 function C:start(split)
@@ -34,21 +34,17 @@ function C:start(split)
  if not ok then self.log('Cámara compartida: '..tostring(err)) end
 end
 
-function C:clear()
- if self.amount>0 or self.shifted then
-  self.api.camera_zoom(0,0,0)
-  if self.api.camera_offset then self.api.camera_offset(0,0,0) end
- end
- self.amount,self.last=0,nil
- self.shiftRight,self.shiftUp,self.shifted=0,0,false
+-- Un plano fijo, un corte o una escena: la lente del juego, ya.
+function C:clearZoom()
+ if self.amount>0 then self.api.camera_zoom(0,0,0) end
+ self.amount=0
 end
 
 function C:stop()
  if self.api and self.api.camera_fill then self.api.camera_fill(0) end
- self.shiftRight,self.shiftUp,self.shifted=0,0,false
  if self.active then self.api.shared_camera(0) end
  self.active,self.track,self.blend=nil,nil,nil
- self.amount,self.last=0,nil
+ self.amount,self.weight,self.last,self.sent=0,0,nil,nil
  self.split,self.splitScanAt,self.splitReady=nil,nil,nil
 end
 
@@ -68,87 +64,70 @@ function C:syncSplit(now,pc)
  end
 end
 
--- Ejes derecha y arriba de la vista que se está mostrando.
-function C:axes(pc)
- local camera=pc and pc.PlayerCameraManager
- if not self.live(camera) then return end
- self.mathLib=self.mathLib or StaticFindObject('/Script/Engine.Default__KismetMathLibrary')
- if not self.live(self.mathLib) then self.mathLib=nil;return end
- local rotation=camera:GetCameraRotation()
- return self.mathLib:GetRightVector(rotation),self.mathLib:GetUpVector(rotation)
+-- Cuánto abrir la lente para esa distancia (cm).
+function C.zoomTarget(distance,cfg)
+ return cfg.open*math.max(0,math.min(1,(distance-cfg.near)/(cfg.far-cfg.near)))
 end
-
--- Del centro de la vista (P1) al punto medio entre los dos, en el plano de la cámara.
-function C:shiftTarget(view,pc)
- local right,up=self:axes(pc)
- if not right then return 0,0 end
- local limit=self:settings().shift
- local a,b=view.firstLocation,view.secondLocation
- local half={X=(b.X-a.X)/2,Y=(b.Y-a.Y)/2,Z=(b.Z-a.Z)/2}
- local function along(axis)
-  local v=half.X*axis.X+half.Y*axis.Y+half.Z*axis.Z
-  return math.max(-limit,math.min(limit,v))
- end
- return along(right),along(up),right,up
-end
-
-local function smooth(t) t=math.max(0,math.min(1,t));return t*t*(3-2*t) end
--- Cuánto abrir la lente para esa distancia (cm) y ese punto de la pantalla (1 = borde).
-function C.zoomTarget(distance,edge,cfg)
- cfg=cfg or C.config
- return math.max(cfg.open*smooth((distance-cfg.near)/(cfg.far-cfg.near)),
-  (cfg.edgeOpen or C.maxZoom)*smooth((edge-cfg.edgeFrom)/(cfg.edgeTo-cfg.edgeFrom)))
-end
-
-function C:frame(now,view,pc)
+function C:frame(now,view)
  local cfg=self:settings()
- local track,applied,blend=self.api.camera_tracks()
- -- Un plano fijo o una escena: la cámara es la del juego.
- if not track then self:clear();return end
- -- Un corte a otra cámara de seguimiento empieza de cero; entre cámaras vecinas se conserva.
- if track~=self.track or blend~=self.blend then
-  local function known(address) return address~=nil and (address==self.track or address==self.blend) end
-  if not (known(track) or known(blend)) then self:clear() end
-  self.track,self.blend=track,blend
- end
  local dt=self.last and math.max(0,math.min(.1,now-self.last)) or 0
  self.last=now
- local zoom,goalRight,goalUp,right,up=0,0,0
- if view and view.edge then
-  local a,b=view.firstLocation,view.secondLocation
-  local distance=math.sqrt((b.X-a.X)^2+(b.Y-a.Y)^2+(b.Z-a.Z)^2)
-  if distance<=cfg.reach then
-   -- El borde se mide como si la lente no estuviera abierta: abrirla no puede cerrarla.
-   zoom=C.zoomTarget(distance,view.edge*(1+applied/10000),cfg)
-   if self.api.camera_offset then goalRight,goalUp,right,up=self:shiftTarget(view,pc) end
-  end
- end
+ local a,b,zoom,weight=view and view.firstLocation,view and view.secondLocation,0,0
+ local distance=a and b and math.sqrt((b.X-a.X)^2+(b.Y-a.Y)^2+(b.Z-a.Z)^2)
+ if distance and distance<=cfg.release then zoom,weight=C.zoomTarget(distance,cfg),cfg.weight end
  local share=1-math.exp(-dt*cfg.rate)
  local function ease(value,goal,still)
   value=value+(goal-value)*share
-  return goal==0 and math.abs(value)<still and 0 or value
+  return goal==0 and value<still and 0 or value
+ end
+ -- Sin P2 a la vista, el punto vuelve a P1 desde el último sitio conocido.
+ self.weight=ease(self.weight,weight,.002)
+ if distance then self.sent={a.X,a.Y,a.Z,b.X,b.Y,b.Z} end
+ if self.sent then self.fed=self.api.camera_focus(self.weight,cfg.limit,table.unpack(self.sent)) end
+ if not distance and self.weight==0 then self.sent=nil end
+ local track,_,blend=self.api.camera_tracks()
+ if not track then self:clearZoom();return end
+ -- Un corte a otra cámara de seguimiento empieza de cero; entre cámaras vecinas se conserva.
+ if track~=self.track or blend~=self.blend then
+  local function known(address) return address~=nil and (address==self.track or address==self.blend) end
+  if not (known(track) or known(blend)) then self:clearZoom() end
+  self.track,self.blend=track,blend
  end
  local amount=ease(self.amount,zoom,.002)
- self.shiftRight,self.shiftUp=ease(self.shiftRight or 0,goalRight,.5),ease(self.shiftUp or 0,goalUp,.5)
- if (self.shiftRight~=0 or self.shiftUp~=0) and not right then right,up=self:axes(pc) end
- local moved=right~=nil and (self.shiftRight~=0 or self.shiftUp~=0)
- if amount==0 and self.amount==0 and not moved and not self.shifted then return end
- self.api.camera_zoom(amount,track,blend or 0)
+ if amount~=0 or self.amount~=0 then self.api.camera_zoom(amount,track,blend or 0) end
  self.amount=amount
- if moved then
-  local r,u=self.shiftRight,self.shiftUp
-  self.world={right.X*r+up.X*u,right.Y*r+up.Y*u,right.Z*r+up.Z*u}
-  self.api.camera_offset(self.world[1],self.world[2],self.world[3])
- elseif self.shifted then self.api.camera_offset(0,0,0) end
- self.shifted=moved
+ return distance
 end
 
-function C:update(now,view,pc)
+-- Para el registro: dónde queda cada uno en la pantalla cuando el encuadre ya se ha asentado.
+function C:report(now,view,pc,distance)
+ if not (distance and distance>300 and self.weight>.45 and self.screen and pc) then self.steady=nil;return end
+ self.steady=self.steady or now
+ self.reported=self.reported or 0
+ if now-self.steady<1.5 or self.reported>=C.reports or (self.reportAt and now-self.reportAt<C.reportEvery) then return end
+ self.reported,self.reportAt=self.reported+1,now
+ local function at(location)
+  local point=self.screen:project(pc.PlayerCameraManager,{K2_GetActorLocation=function()return location end},16/9)
+  return point and string.format('%.2f, %.2f',point.x,point.y) or 'detrás'
+ end
+ self.log(string.format('Cámara compartida: separados %.0f cm, el foco va %s cm hacia P2, lente +%.0f %%; en pantalla P1 (%s) y P2 (%s)',
+  distance,tostring(self.fed),self.amount*100,at(view.firstLocation),at(view.secondLocation)))
+end
+
+-- frozen: en pausa o con el menú abierto el encuadre se queda como estaba.
+function C:update(now,view,pc,frozen)
  if not self.active or self.split or self.failed then return end
- local ok,err=pcall(self.frame,self,now,view,pc)
+ local ok,err=pcall(function()
+  if frozen then
+   self.last=nil
+   if self.sent then self.api.camera_focus(self.weight,self:settings().limit,table.unpack(self.sent)) end
+   return
+  end
+  self:report(now,view,pc,self:frame(now,view))
+ end)
  if not ok then
-  self:clear()
   self.failed=true
+  pcall(self.stop,self)
   self.log('Cámara compartida: '..tostring(err))
  end
 end

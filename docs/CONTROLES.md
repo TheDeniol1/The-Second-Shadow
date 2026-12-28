@@ -54,7 +54,7 @@ En algunas escenas el juego mueve a Six por su cuenta; P2 recupera el control al
 
 ### Modos de cámara
 
-- **Multijugador → 2 → 1 · Compartida.** Mira al punto medio entre los dos y se abre poco a poco según lo lejos que estén, hasta 80°. En los planos fijos manda el juego.
+- **Multijugador → 2 → 1 · Compartida.** La cámara del juego sigue el punto medio entre los dos, sin salirse del plano en el que está P1, y se abre poco a poco según lo lejos que estén. En las escenas manda el juego.
 - **Multijugador → 2 → 2 · Dividida.** P1 a la izquierda y P2 a la derecha. Cada mitad sigue a su jugador, sin barras negras, y el audio sale de la cámara de P1.
 - **Multijugador → 2 → 3 · Dividida horizontal.** Lo mismo, con P1 arriba y P2 abajo.
 - **Multijugador → 2 → 4 · Dinámica.** Juntos comparten la cámara; cuando uno se sale del cuadro la pantalla se divide sola (en vertical o en horizontal, según hacia dónde se separaron) y se une al reunirse. No usa la primera persona.

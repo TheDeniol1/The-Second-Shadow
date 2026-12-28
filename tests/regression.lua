@@ -372,8 +372,8 @@ local camera=Camera.new({
 },live,function(err)error(err)end)
 local oldFindAll=FindAllOf
 FindAllOf=function()return {}end
-local offset={0,0,0}
-camera.api.camera_offset=function(x,y,z)offset={x,y,z} end
+local focus={}
+camera.api.camera_focus=function(...)focus={...};return 120 end
 local cameraMath={valid=true,IsValid=function()return true end,HasAnyInternalFlags=function()return false end,
  GetRightVector=function()return {X=1,Y=0,Z=0}end,GetUpVector=function()return {X=0,Y=0,Z=1}end}
 StaticFindObject=function(path)
@@ -385,43 +385,50 @@ local follow=object(41)
 follow.PlayerCameraManager=object(47)
 follow.PlayerCameraManager.GetCameraRotation=function()return {}end
 do
- -- Two players in the shared camera: it looks between them and opens with their distance.
+ -- Two players in the shared camera: the game follows the midpoint and the lens opens with their distance.
  local clock,view=0,{edge=.3,firstLocation={X=0,Y=0,Z=0},secondLocation={X=200,Y=0,Z=20}}
+ local said,frozen={},false
+ local realLog=camera.log
+ camera.log=function(text)said[#said+1]=text end
+ camera.screen={project=function(_,_,pawn)return {x=pawn:K2_GetActorLocation().X/1000,y=0}end}
  local function run(seconds)
-  for _=1,math.floor(seconds/.02+.5) do clock=clock+.02;camera:update(clock,view,follow) end
+  for _=1,math.floor(seconds/.02+.5) do clock=clock+.02;camera:update(clock,view,follow,frozen) end
  end
- camera:start();run(3)
- check(math.abs(offset[1]-100)<1 and offset[2]==0 and math.abs(offset[3]-10)<.2,'the view centres between both players')
- check(lastZoom==0,'and keeps the original lens while they are together')
+ camera:start();run(.1)
+ check(focus[1]>0 and focus[1]<.3,'the focus travels little by little')
+ run(3)
+ check(math.abs(focus[1]-.5)<.001 and focus[2]==Camera.config.limit and focus[3]==0 and focus[6]==200 and focus[8]==20,'to the midpoint between both')
+ check(lastZoom==0 and #said==0,'and keeps the original lens while they are together')
  view.secondLocation={X=800,Y=0,Z=0}
  local last,widest=lastZoom,0
  for _=1,150 do run(.02);widest=math.max(widest,lastZoom-last);check(lastZoom>=last,'the lens never goes back');last=lastZoom end
  check(lastZoom>.1 and lastZoom<.25 and widest<.02,'it opens little by little as they part')
- check(math.abs(offset[1]-400)<2,'following the point between them')
+ check(#said==1 and said[1]:find('separados 800 cm, el foco va 120 cm',1,true) and said[1]:find('P2 (0.80, 0.00)',1,true),'the log measures the framing once settled: '..tostring(said[1]))
+ view.edge=1.3;run(1)
+ check(math.abs(lastZoom-last)<.001,'a jump near the border does not pump the lens')
  view.secondLocation.X=1500;run(3)
- check(math.abs(lastZoom-Camera.config.open)<.001 and offset[1]==Camera.config.shift or math.abs(offset[1]-Camera.config.shift)<1,'up to a limit')
- view.edge=1.04;run(3)
- check(math.abs(math.deg(2*math.atan(math.tan(math.rad(30))*(1+lastZoom)))-80)<.01,'at the edge it opens to 80 degrees from the normal 60')
- view.edge=1.04/(1+lastZoom);run(1)
- check(math.abs(lastZoom-Camera.maxZoom)<.01,'the opened lens cannot close itself')
+ check(math.abs(lastZoom-Camera.config.open)<.001,'up to a limit')
+ frozen=true;local zoomBefore=lastZoom;focus={};run(2);check(focus[1]==.5 or math.abs(focus[1]-.5)<.001,'a pause keeps the framing alive')
+ check(lastZoom==zoomBefore,'and still');frozen=false
  view.secondLocation.X=2500;run(.1)
- check(lastZoom>.1 and offset[1]>0,'too far apart, it eases back to P1')
+ check(lastZoom>.1 and focus[1]>.2,'too far apart, it eases back to P1')
  run(4)
- check(lastZoom==0 and offset[1]==0 and not camera.shifted,'all the way')
- view.edge,view.secondLocation.X=.3,1500;camera.dynamic=true;run(3)
- check(math.abs(offset[1]-Camera.dynamicConfig.shift)<1 and math.abs(lastZoom-Camera.dynamicConfig.open)<.001,'dynamic barely stretches the shared view')
- view.edge=1.04;run(3);check(math.abs(lastZoom-Camera.dynamicConfig.open)<.001,'so the one who leaves reaches the edge and it splits')
+ check(lastZoom==0 and focus[1]==0,'all the way')
+ view.secondLocation.X=1500;camera.dynamic=true;run(3)
+ check(focus[2]==Camera.dynamicConfig.limit and math.abs(lastZoom-Camera.dynamicConfig.open)<.001,'dynamic barely stretches the shared view, so the one who leaves reaches the edge and it splits')
  camera.dynamic=nil
- view.edge,view.secondLocation.X=.3,800;run(3)
+ view.secondLocation.X=800;run(3)
  blend=42;run(.02);check(lastZoom>.1,'adding a follow camera keeps the framing')
  track,blend=42,nil;run(.02);check(lastZoom>.1,'and so does the adjacent camera taking over')
  track=43;run(.02);check(lastZoom<.02,'a cut to an unrelated camera starts again')
- run(3);local edge=view.edge
- view.edge=nil;run(.1);check(lastZoom>.05,'a hidden player eases the view back instead of snapping')
- view.edge=edge;run(3)
+ run(3);local kept=view
+ view=nil;run(.1);check(lastZoom>.05 and focus[1]>.2 and focus[1]<.45 and focus[6]==800,'a hidden player eases the view back instead of snapping')
+ run(4);check(focus[1]==0 and not camera.sent,'and lets go of the last known place')
+ view=kept;run(3)
  track=nil;run(.02)
- check(lastZoom==0 and offset[1]==0 and offset[3]==0,'a fixed shot is the original view at once')
+ check(lastZoom==0,'a fixed shot has the original lens at once')
  track=41;run(1)
+ camera.log=realLog
 end
 camera:stop()
 check(table.concat(cameraModes,',')=='1,0','shared camera is enabled and restored with the mod lifecycle')

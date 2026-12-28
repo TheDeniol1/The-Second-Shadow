@@ -1358,7 +1358,7 @@ LoopInGameThreadWithDelay(16,safe(function()
  end
  state.sixLocked=menuControl:sixLocked(pc)
  local view,lost,side=ui:sync(pc,state,controls.bindings,first,second)
- camera:update(now,view,pc)
+ camera:update(now,view,pc,state.menu or (pc and UE.GetGameplayStatics():IsGamePaused(pc)))
  if not(separation.enabled and view and fg and playing and not musicBox:protectsSeparation()
    and not towerAxe:protectsSeparation() and not cinematics:protectsSeparation()
    and not television:protectsSeparation() and not storyTV:protectsSeparation()) then view=nil end

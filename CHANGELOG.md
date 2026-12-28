@@ -74,7 +74,8 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 
 Las tres se rehicieron a partir de las de Another Me, el mod de Little Nightmares. Se eligen en la primera página, con izquierda y derecha en **Cámara**, o en **Multijugador → 2**.
 
-- **Compartida.** Mira al punto medio entre los dos y se abre poco a poco según lo lejos que estén. Sustituye a «Compartida estable» y a «Encuadre compartido». Ya no vuelve con P1 solo porque P2 entre en otra zona de la cámara: los sigue a los dos hasta unos 22 metros. En los planos fijos manda el juego.
+- **Compartida.** La cámara del propio juego sigue el punto medio entre los dos, en lugar de seguir a P1, y conserva sus raíles, sus topes y su suavidad. Antes el mod empujaba la imagen ya calculada, y por eso se salía del escenario, se movía aunque la cámara hubiera llegado a su tope y subía y bajaba con los saltos. El punto no sale de la zona del plano en el que está P1.
+- La lente se abre poco a poco según lo lejos que estén, de 2,5 a 14 metros, y ya no da tirones cuando alguien roza el borde. A más de 22 metros vuelve con P1. Sustituye a «Compartida estable» y a «Encuadre compartido». El registro anota dónde queda cada uno en la pantalla (línea «Cámara compartida»).
 - **Dividida**, lado a lado o arriba y abajo. Los personajes conservan casi el mismo tamaño que a pantalla completa, cada mitad gira un poco hacia su jugador si se acerca al borde. Nunca hay barras negras, así que la opción «Llenar pantalla» desaparece.
 - **Dinámica.** Los dos comparten la cámara mientras caben en ella. Cuando uno se sale del cuadro la pantalla se divide sola, en vertical o en horizontal según hacia dónde se separaron, y se vuelve a unir cuando se reúnen. Cada jugador queda en el lado donde estaba.
 - **La mitad de P2 ya no sale en negro.** El mod la hacía entrar con un fundido del motor que la cámara de este juego no hace avanzar, y se quedaba en negro. Ahora se ve desde el primer momento. El registro dice a qué distancia queda la cámara de P2.
@@ -84,7 +85,7 @@ Las tres se rehicieron a partir de las de Another Me, el mod de Little Nightmare
 - Los movimientos de la cámara se suavizan en cada fotograma. Antes seguían el ritmo del mod y a muchos fps se notaban a saltos.
 - En pausa las vistas no se mueven, y en escenas, muertes y cargas se vuelve a pantalla completa.
 - La primera persona de P2 sigue disponible en las dos divididas.
-- El adaptador nativo pasa a ser `ln2_native_31.dll`.
+- El adaptador nativo pasa a ser `ln2_native_32.dll`.
 
 ## Menús
 

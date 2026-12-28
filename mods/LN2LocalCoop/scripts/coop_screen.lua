@@ -137,9 +137,10 @@ function S:viewAspect(pc,rect)
  local size=self.api.size(pc)
  return size.X*rect[1]/(size.Y*rect[2])
 end
--- Al dividir, la mitad de P1 empieza justo donde estaba la cámara compartida.
+-- Al dividir, la mitad de P1 empieza con la lente de la compartida; la cámara del juego vuelve
+-- sola del punto medio a P1.
 function S:open(camera,pc2)
- self.carry={zoom=camera.amount or 0,offset=camera.shifted and camera.world or nil,left=1}
+ self.carry={zoom=camera.amount or 0,left=1}
  self.aim,self.applied={0,0},nil
  self.opened=true
  -- Sin fundido de entrada: la cámara de Helios no hace avanzar los del motor, y la mitad de P2
@@ -193,15 +194,11 @@ function S:apply(now,pc,pc2,first,second)
   end
   local turn=self.aim[index]*self.p
   local factor=S.factor(self.vertical,rect[1],self.p)
-  local x,y,z=0,0,0
-  if index==1 then
-   factor=factor*(1+carry.zoom*ease)
-   if carry.offset then x,y,z=carry.offset[1]*ease,carry.offset[2]*ease,carry.offset[3]*ease end
-  end
+  if index==1 then factor=factor*(1+carry.zoom*ease) end
   -- Al entrar o salir la línea, la media pantalla es una rendija de un 2 %: el adaptador no
   -- admite lentes tan cerradas y su error apagaba la dinámica entera.
   factor=math.max(S.minFactor,math.min(S.maxFactor,factor))
-  native.split_aim(index-1,factor,self.vertical and 0 or -turn,self.vertical and turn or 0,x,y,z)
+  native.split_aim(index-1,factor,self.vertical and 0 or -turn,self.vertical and turn or 0,0,0,0)
  end
 end
 -- Lo que usa el bucle principal. Un error aquí apaga solo esta parte: la dinámica se queda
