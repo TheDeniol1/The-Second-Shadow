@@ -384,6 +384,11 @@ assert(not view.eventRedirect and view.jumpAssist,'switching P2 events off survi
 assert(not view.quickSpawn,'switching quick respawn off survives restart')
 clock=clock+1;keys.F6();keys.FOUR();keys.SEVEN();loop()
 assert(view.quickSpawn and saved:find('spawn.quick=1',1,true),'and back on')
+assert(view.collision,'player collision is on by default')
+clock=clock+1;keys.EIGHT();loop()
+assert(not view.collision and saved:find('players.collision=0',1,true),'Extras 8 switches player collision off and saves it')
+clock=clock+1;keys.EIGHT();loop()
+assert(view.collision and saved:find('players.collision=1',1,true),'and back on')
 -- Native menus: on by default, switched off in Compatibility, and in charge of the input while open.
 assert(view.nativeMenu and view.native and not view.native:covers(),'native menus are on, and wait for the game menu')
 clock=clock+1;keys.FOUR();loop();keys.TWO();loop()

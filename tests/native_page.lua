@@ -191,8 +191,8 @@ do -- Multijugador se abre ya con botones del juego, sin pasar por la página di
  w.state.menuPage='extras';w.step()
  assert(#w.stack==2 and s.title.text=='Extras' and s.rows[2].label.text=='Rescate aéreo' and s.rows[2].value.text=='Sí','another page only changes the texts')
  assert(s.rows[4].plain.text=='Compatibilidad' and s.rows[4].right.visibility==1,'a row without value is a single centered text')
- assert(s.rows[7].button.visibility==0 and s.rows[8].button.visibility==1 and s.help.text=='','spare rows and texts stay hidden')
- assert(w.button(1).nav[2]==w.button('back') and w.button(7).nav[3]==w.button('back') and w.button('back').nav[3]==w.button(1),
+ assert(s.rows[8].button.visibility==0 and s.rows[9].button.visibility==1 and s.help.text=='','spare rows and texts stay hidden')
+ assert(w.button(1).nav[2]==w.button('back') and w.button(8).nav[3]==w.button('back') and w.button('back').nav[3]==w.button(1),
   'up and down go round the list, Back included')
  assert(w.button(1).nav[0]==3 and w.button(1).nav[1]==3,'left and right never move the focus')
  -- Todas las páginas, con su contenido y sin salir de la pantalla del juego.

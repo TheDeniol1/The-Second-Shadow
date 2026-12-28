@@ -93,6 +93,8 @@ function M.rows(state)
    {action='Seven',label='Aparición rápida de P2',value=yes(state.quickSpawn),
     note=state.quickSpawn and 'Al volver al punto de control, P2 aparece y se levanta a la vez que P1.'
      or 'P2 espera suelo libre junto a P1 y se levanta cuando pulsa una de sus teclas.'},
+   {action='Eight',label='Choque entre jugadores',value=yes(state.collision),
+    note=state.collision and 'Los dos Monos no pueden ocupar el mismo sitio, como Mono y Six.' or 'Los dos Monos se atraviesan.'},
   }
  elseif page=='sixStyle' then
   -- Personalizar a Dark Six: P2 vestida de Six cuando la Six de la historia no está.

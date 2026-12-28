@@ -200,6 +200,7 @@ do
  state.prefsMigrated=savedPreferences~='' and tonumber(current or '0')<2
  state.airRescue=saved:match('\nrescue%.air=0\r?\n')==nil
  state.quickSpawn=saved:match('\nspawn%.quick=0\r?\n')==nil
+ state.collision=saved:match('\nplayers%.collision=0\r?\n')==nil
  state.nativeMenu=saved:match('\nmenu%.native=0\r?\n')==nil
  state.jumpAssist=state.prefsMigrated or saved:match('\nrescue%.jump=0\r?\n')==nil
  state.eventRedirect=state.prefsMigrated or saved:match('\nevents%.redirect=0\r?\n')==nil
@@ -319,6 +320,7 @@ local function save()
   f:write('rescue.jump='..(state.jumpAssist and '1' or '0')..'\n')
   f:write('events.redirect='..(state.eventRedirect and '1' or '0')..'\n')
   f:write('spawn.quick='..(state.quickSpawn and '1' or '0')..'\n')
+  f:write('players.collision='..(state.collision and '1' or '0')..'\n')
   f:write('menu.native='..(state.nativeMenu and '1' or '0')..'\n')
   f:write('coop.enabled='..(state.coopWanted==false and '0' or '1')..'\n')
   f:write('prefs.version=2\n')
@@ -558,15 +560,17 @@ local function storySixRetired(six,first)
   log('Jugar como Six: la historia retiro a Six; P2 vuelve junto a P1')
  end
 end
+local DeathFade=require('death_fade').new(live)
 local death=Death.new({live=live,same=same,sameWorld=world,
  alive=function(pawn)return pawn:IsAlive()end,
  begin=function(who,_,lost)
   state.deaths=(state.deaths or 0)+1 -- logros: cuenta cada muerte o pérdida fuera de cámara
   clearSeparation()
   state.menu=false;state.menuPage='home';controls.capture=nil
-  local pc=p1();spawn:invalidate(pc and pc.Pawn)
+  -- Antes de invalidar la aparición, que ya retira el cuerpo de P2.
   driver:stop()
   dropHeld(driver.pawn,'P2')
+  local pc=p1();spawn:invalidate(pc and pc.Pawn)
   driver:remove()
   -- El punto de control devuelve las armas del nivel. Las copias de P2 se
   -- retiran aquí: si no, la que P2 llevaba se quedaba enganchada a su cuerpo
@@ -579,7 +583,28 @@ local death=Death.new({live=live,same=same,sameWorld=world,
   assert(live(lib),'No se encontro el sistema de reaparicion')
   lib:RespawnPlayer(pc)
   log('Reinicio compartido solicitado para '..who)
- end})
+ end,
+ clock=function(pc)return UE.GetGameplayStatics():GetTimeSeconds(pc)end,
+ real=os.clock,
+ -- P2 se queda donde murió, con la animación del juego, hasta que la pantalla está en negro.
+ hold=function(who,lost)
+  clearSeparation()
+  hoist:reset()
+  if ledgeRescue then ledgeRescue:reset() end
+  driver:stop()
+  if not lost then dropHeld(driver.pawn,'P2') end
+  log(who..(lost and ' se perdio fuera de camara' or ' murio')..'; fundido antes del punto de control ('..DeathFade.describe(driver.pc)..')')
+ end,
+ confirmed=function(first)spawn:confirmReload(first)end,
+ ended=function(reason,seconds)
+  log(string.format('Muerte de P2: %s tras %.1f s',reason=='juego' and 'el juego recargo solo'
+   or reason=='P1' and 'P1 murio tambien; sigue la muerte del juego' or 'fundido completo, recarga pedida por el mod',seconds))
+ end,
+ fadeTime=DeathFade.seconds,fadeGrace=DeathFade.grace,
+ fade=function(amount)DeathFade.set(amount,p1(),driver.pc)end,
+ unfadeSecond=function()DeathFade.clear(driver.pc)end,
+ unfade=function()DeathFade.clear(p1());DeathFade.clear(driver.pc)end})
+local collision=require('coop_collision').new({live=live,same=same,log=log})
 tpNative=TPNative.new({UE=UE,live=live,same=same,world=world,p1=p1,driver=driver,
  state=state,spawn=spawn,death=death,log=log,input=function() return p2Input(p1()) end,
  playpal=function()return sixControl:actor(),sixControl.ai~=nil end,
@@ -871,7 +896,7 @@ local function disable(reason)
  sixControl:restore()
  finalBridge:reset()
  finale:reset()
- state.enabled=false; setSplit(p1(),false); clearSeparation();gamepad:restore(); death:reset();spawn:disable(); driver:stop(); if live(driver.pawn) then dropHeld(driver.pawn,'P2') end; driver:remove(); status(reason or 'Desactivado')
+ state.enabled=false; setSplit(p1(),false); clearSeparation();gamepad:restore(); death:reset();collision:reset();spawn:disable(); driver:stop(); if live(driver.pawn) then dropHeld(driver.pawn,'P2') end; driver:remove(); status(reason or 'Desactivado')
 end
 local function retireDarkSix(pc,lastHit)
  local okSecret,secretError=pcall(secretEnding.darkSixRetired,secretEnding,state.playAsSix)
@@ -923,6 +948,8 @@ local function safe(fn)
    pcall(storyTV.reset,storyTV)
    pcall(hoist.reset,hoist)
    pcall(function() sixControl:restore() end)
+   pcall(death.reset,death)
+   collision:reset()
    state.enabled=false; pcall(function() spawn:disable();driver:stop(); driver:remove() end)
    pcall(subjects.setEnabled,subjects,false)
    status('No se pudo activar el cooperativo'); log(tostring(err))
@@ -942,7 +969,8 @@ RegisterHook('/Script/Helios.SpawningSystemsLibrary:RespawnPlayer',safe(function
   television:reset()
   storyTV:reset()
   sixAppearance:resetWardrobe()
-  clearSeparation();spawn:invalidate(pc.Pawn)
+  clearSeparation()
+  if not death:reloading() then spawn:invalidate(pc.Pawn) end
  end
 end))
 local keys,recent,held={},{},{}
@@ -1099,6 +1127,7 @@ LoopInGameThreadWithDelay(16,safe(function()
   local okSecret,secretError=pcall(secretEnding.observe,secretEnding,pc.Pawn,driver.pawn,true,state.playAsSix)
   if not okSecret then log('Final oculto: '..tostring(secretError)) end
  end
+ if death.veil then death:updateVeil(playable and pc.Pawn:IsAlive()) end
  local soloFinale,lastHit=spawnNative:sixFinale(pc,playing)
  if soloFinale and state.enabled then retireDarkSix(pc,lastHit) end
  if secretEnding.armed then
@@ -1265,15 +1294,16 @@ LoopInGameThreadWithDelay(16,safe(function()
  tpNative:update(now)
  state.tp.notice=teleport.notice
  state.rescueNotice=ledgeRescue:noticeText() or lift:noticeText() or sixControl:noticeText()
- local split=not cameraBlocked and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) and state.enabled and spawn.phase=='active' and not spawn.pending and not death.pending
+ -- La muerte de P2 se ve en su mitad: la pantalla sigue dividida hasta el fundido a negro.
+ local split=not cameraBlocked and not state.cameraOriginal and (state.cameraMode==3 or state.cameraMode==4) and state.enabled and spawn.phase=='active' and not spawn.pending and (not death.pending or death:holding())
   and pc and world(pc,driver.pc) and world(pc.Pawn,driver.pawn) and same(driver.pc.Pawn,driver.pawn)
   and live(pc.PlayerCameraManager) and live(driver.pc.PlayerCameraManager)
-  and pc.Pawn:IsAlive() and driver.pawn:IsAlive() and (waitingForBoarding or not pc:IsMoveInputIgnored())
+  and pc.Pawn:IsAlive() and (waitingForBoarding or death:holding() or not pc:IsMoveInputIgnored())
  if setSplit(pc,not not split) then clearSeparation() end
  if state.split then camera:syncSplit(now,pc,state.fillScreen,state.cameraMode==3)
  elseif camera.split then camera:stop() end
  -- Primera persona experimental: solo P2 con su Mono y la pantalla dividida en juego.
- local fpInput=state.split and camera.firstPerson.enabled and not cinematicBlocked and p2Input(pc) or nil
+ local fpInput=state.split and camera.firstPerson.enabled and not cinematicBlocked and not death:holding() and driver.pawn:IsAlive() and p2Input(pc) or nil
  local fpYaw=camera.firstPerson:update(now,fpInput~=nil and not state.playAsSix and not nativeSix,driver.pawn,
   fpInput and fpInput.aimX,fpInput and fpInput.aimY,driver.pc)
  local first,second
@@ -1282,6 +1312,11 @@ LoopInGameThreadWithDelay(16,safe(function()
   and not UE.GetGameplayStatics():IsGamePaused(pc) and not pc:IsMoveInputIgnored()
   and pc.Pawn:IsAlive() and driver.pawn:IsAlive() then
   first,second=pc.Pawn,nativeSix or driver.pawn
+ end
+ if not state.menu and not (pc and UE.GetGameplayStatics():IsGamePaused(pc)) then
+  local solid=first and state.collision and not nativeSix and not ledgeRescue.control.active
+   and not hoist:ownsPawn(first) and not hoist:ownsPawn(second)
+  collision:tick(solid and first or nil,solid and second or nil,now)
  end
  local pendingCall,rescueCall
  if fg then pendingCall,rescueCall=call:observe(first,second) else call:observe(nil,nil) end

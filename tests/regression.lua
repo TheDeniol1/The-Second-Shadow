@@ -499,21 +499,44 @@ end
 FindAllOf=oldFindAll
 StaticFindObject=originalFind
 print('PASS: shared camera gates, opening cap, edge hysteresis and cleanup.')
+local function pawn(alive,world)return {valid=true,alive=alive,world=world or 1}end
+local death
+do
 local Death=require('coop_death')
 local reloads,events=0,{}
-local function pawn(alive,world)return {valid=true,alive=alive,world=world or 1}end
-local death=Death.new({live=live,same=function(a,b)return a==b end,
+local gameTime,realTime,shade,holds,cleared=0,0,nil,0,0
+death=Death.new({live=live,same=function(a,b)return a==b end,
  sameWorld=function(a,b)return a.world==b.world end,alive=function(p)return p.alive end,
  begin=function(who)events[#events+1]=who end,
- restart=function()check(#events>0,'cleanup precedes checkpoint request');reloads=reloads+1 end})
+ restart=function()check(#events>0,'cleanup precedes checkpoint request');reloads=reloads+1 end,
+ clock=function()return gameTime end,real=function()return realTime end,
+ hold=function()holds=holds+1 end,fadeTime=function()return 1 end,fadeGrace=function()return 2 end,
+ fade=function(amount)shade=amount end,unfadeSecond=function()end,unfade=function()shade=nil;cleared=cleared+1 end})
+-- Runs P2's death until its body may go; returns the darkest view seen before the cleanup.
+local function finish(first,second)
+ local before=#events
+ for i=1,300 do
+  gameTime=gameTime+.016
+  check(not death:update({},first,second),'P2 death keeps control blocked')
+  if #events>before then return i*.016 end
+ end
+end
 local d1,d2=pawn(true),pawn(false)
-check(not death:update({},d1,d2) and reloads==1 and events[1]=='P2','P2 death restarts the shared checkpoint')
+check(not death:update({},d1,d2) and reloads==0 and #events==0 and holds==1 and death:holding() and shade==0,'P2 death stays on screen first')
+gameTime=gameTime+1;death:update({},d1,d2)
+check(shade==0 and #events==0,'the view is clear while the death plays')
+gameTime=gameTime+.7;death:update({},d1,d2)
+check(shade>.3 and shade<.7 and reloads==0,'the screen darkens before anything is removed')
+for i=1,20 do death:update({},d1,d2) end
+check(shade>.3 and shade<.7 and reloads==0,'a paused game holds the fade')
+gameTime=gameTime+.6
+check(not death:update({},d1,d2) and shade==1 and reloads==1 and events[1]=='P2' and not death:holding(),'in full black P2 death restarts the shared checkpoint')
 for i=1,100 do check(not death:update({},d1,nil),'wait for native reload, even while P1 still alive') end
 check(reloads==1,'pending death never repeatedly requests checkpoint')
 check(not death:update({},nil,nil),'missing pawn while loading keeps the latch')
 d1.alive=false;check(not death:update({},d1,nil),'wait while native primary death runs')
 d1.alive=true;check(death:update({},d1,nil),'same primary pawn may revive after death')
-d2=pawn(false);check(not death:update({},d1,d2) and reloads==2,'a later death can reload again')
+d2=pawn(false);check(finish(d1,d2) and reloads==2,'a later death can reload again')
 d1=pawn(true);check(death:update({},d1,nil),'replacement primary pawn completes reload')
 d1.alive=false;d2.alive=false
 check(not death:update({},d1,d2) and events[#events]=='P1' and reloads==2,'simultaneous deaths use only native P1 restart')
@@ -523,9 +546,90 @@ check(death:update({},d1,pawn(false,2)) and reloads==2,'old-world P2 never resta
 d1.alive=false;check(not death:update({},d1,nil) and reloads==2,'P1 death does not duplicate native restart')
 death:reset();d1.alive=true
 check(death:update({},d1,pawn(true)),'disable clears pending death state')
-check(death:lose({},d1,'P1') and events[#events]=='P1' and reloads==3,'offscreen P1 uses the shared checkpoint')
+check(death:lose({},d1,'P1') and reloads==2 and finish(d1,nil)<1.1 and events[#events]=='P1' and reloads==3,'offscreen P1 fades at once and uses the shared checkpoint')
 check(not death:lose({},d1,'P2') and not death:update({},d1,nil) and reloads==3,'offscreen loss latches a single reload')
+do
+ local function start()
+  death:reset();gameTime,realTime,shade=0,0,nil
+  local first=pawn(true);death:update({},first,pawn(false))
+  return first,#events,reloads
+ end
+ local first,count,asked=start()
+ check(death:reloading() and #events==count,'a reload by the game never cleans up inside its own call')
+ death:update({},first,nil)
+ check(#events==count+1 and reloads==asked and not death:reloading(),'a reload by the game is not requested twice')
+ check(death:update({},pawn(true),nil),'and ends with the new pawn')
+ first,count,asked=start()
+ death:update({},pawn(true),nil);check(#events==count+1 and reloads==asked,'a new P1 pawn means the game reloaded')
+ first,count,asked=start();death:confirmReload(first);death:update({},first,nil)
+ check(reloads==asked and death:update({},first,nil),'a confirmed checkpoint with the same pawn also ends it')
+ first,count,asked=start();first.alive=false;death:update({},first,nil)
+ check(#events==count+1 and reloads==asked,'P1 dying meanwhile leaves the reload to the game')
+ first.alive=true;check(death:update({},first,nil),'and finishes when P1 is back')
+ -- The black screen always ends.
+ first=start();finish(first,nil);check(shade==1,'black while the checkpoint loads')
+ death:updateVeil(false);realTime=5;death:updateVeil(false);check(shade==1,'still loading')
+ first=pawn(true);death:update({},first,nil);death:updateVeil(true);realTime=6;death:updateVeil(true)
+ check(shade==1,'the game gets time to clear the view itself');realTime=7.1;death:updateVeil(true)
+ check(shade==nil and not death.veil,'then the fade is removed')
+ first=start();finish(first,nil);death:updateVeil(false);realTime=15.1;death:updateVeil(false)
+ check(shade==nil,'a reload that never ends cannot keep the screen black')
+ first=start();death:updateVeil(false);realTime=5.1;death:updateVeil(false)
+ check(shade==nil and not death.pending,'leaving to the main menu clears an unfinished death')
+ first=start();death:reset();check(shade==nil,'turning co-op off clears the fade')
+end
+do
+ local calls={}
+ local function camera()return {valid=true,SetManualCameraFade=function(_,a)calls[#calls+1]=a end,StopCameraFade=function()calls[#calls+1]='stop' end}end
+ local fade=require('death_fade').new(live)
+ local a,b={valid=true,PlayerCameraManager=camera()},{valid=true,PlayerCameraManager=camera()}
+ local find=StaticFindObject
+ StaticFindObject=function()return {mDeathAndRespawnFadeTime=.8,mPostRespawnDelayBeforeFadeToGame=.5}end
+ check(fade.seconds()==.8 and math.abs(fade.grace()-1.8)<1e-6,'the fade lasts as long as the native one')
+ StaticFindObject=function()return nil end
+ check(fade.seconds()==1,'and has a safe default')
+ StaticFindObject=find
+ fade.set(.5,a,b);check(#calls==2 and calls[2]==.5,'both views darken together')
+ fade.set(.5,nil,a);check(#calls==3,'a missing player does not stop the other view')
+ b.valid=false;fade.clear(b);fade.clear(a);check(#calls==4 and calls[4]=='stop','only live cameras are cleared')
+end
+print('PASS: P2 death stays on screen, both views fade and the game never reloads twice.')
+do
+ local C=require('coop_collision')
+ local logs=0
+ local function mono(x)
+  local capsule={valid=true,response=1,r=20,h=45,changes=0}
+  capsule.GetCollisionObjectType=function()return 14 end
+  capsule.GetCollisionResponseToChannel=function(self,channel)check(channel==14,'the other Mono sets the channel');return self.response end
+  capsule.SetCollisionResponseToChannel=function(self,channel,value)self.response=value;self.changes=self.changes+1 end
+  capsule.GetScaledCapsuleRadius=function(self)return self.r end
+  capsule.GetScaledCapsuleHalfHeight=function(self)return self.h end
+  return {valid=true,CapsuleComponent=capsule,at={X=x,Y=0,Z=0},K2_GetActorLocation=function(self)return self.at end}
+ end
+ local a,b=mono(0),mono(10)
+ local solid=C.new({live=live,same=rawequal,log=function()logs=logs+1 end})
+ local function both(value)return a.CapsuleComponent.response==value and b.CapsuleComponent.response==value end
+ solid:tick(a,b,0);check(both(1),'players placed together are not locked')
+ b.at.X=43;solid:tick(a,b,.1);check(both(1),'and need a real gap')
+ b.at.X=47;solid:tick(a,b,.2);check(both(2) and logs==1,'separated players block each other')
+ b.at.X=39;solid:tick(a,b,.3);check(both(2) and a.CapsuleComponent.changes==1,'touching keeps blocking without repeated calls')
+ b.at.X=30;solid:tick(a,b,.4);check(both(1),'a deep overlap releases them')
+ b.at.X=60;solid:tick(a,b,.5);check(both(2),'and they block again once apart')
+ b.at.X=400;solid:tick(a,b,.6);check(both(1),'a teleport stops the collision')
+ solid:tick(a,b,1.5);check(both(1),'for a moment');solid:tick(a,b,1.7);check(both(2),'then it returns')
+ b.at={X=0,Y=0,Z=100};solid:tick(a,b,3);solid:tick(a,b,4.1);check(both(2),'one player may stand over the other')
+ solid:tick(nil,nil,5);check(both(1),'scenes, deaths and rescues restore the game response')
+ solid:tick(a,b,6);check(both(2),'it resumes afterwards')
+ b.valid=false;b.CapsuleComponent.valid=false;solid:tick(a,b,7)
+ check(a.CapsuleComponent.response==1,'losing P2 restores P1');b=mono(200)
+ solid:tick(a,b,.1);check(both(2),'a new body works after the clock restarts')
+ a.CapsuleComponent.response=1;solid:reset();check(both(1),'reset leaves the game as it was')
+ a.K2_GetActorLocation=function()error('boom')end
+ solid:tick(a,b,9);solid:tick(a,b,9.1);check(solid.failed and logs==2,'an error turns it off once')
+end
+print('PASS: both Monos block each other and never lock when placed together.')
 print('PASS: shared death, single restart, simultaneous death, loading and subsequent respawn.')
+end
 
 local separation=require('coop_separation').new(false)
 local now=0

@@ -70,11 +70,19 @@ Sucede a la v0.9.0 Alpha. Es la primera beta del camino a la 1.0: toda la campa�
 - El adaptador nativo ya no pide a Windows comprobar la memoria de la pila del juego, y recuerda las zonas comprobadas por bloque (1024 entradas en lugar de 8, que en la Escuela se pisaban entre sí). Las comprobaciones bajan a unas 60 por segundo.
 - El adaptador nativo se compila ahora con MinGW (instrucciones en `tools/native-build/README.md`).
 
+## Choque entre jugadores
+
+- **Los dos Monos ya no se atraviesan.** Chocan entre sí, como Mono y Six. Si el juego o el teletransporte los coloca en el mismo sitio, no se quedan encajados: vuelven a chocar cuando se separan. En las escenas, los rescates y los impulsos no chocan.
+- Se apaga en **Multijugador → 4 → 8 · Choque entre jugadores** (`players.collision` en `preferences.ini`), por ejemplo si se estorban en un paso estrecho.
+
 ## Puntos de control
 
 - **Aparición rápida de P2.** Al volver a un punto de control, P2 aparece junto a P1 en cuanto P1 está en la partida y se levanta a la vez que él, sin tener que pulsar nada (con una tecla suya puede levantarse antes). Antes P2 esperaba suelo libre, que casi siempre llegaba cuando P1 ya se estaba incorporando, y luego había que pulsar una tecla: entre 5,5 y 8 segundos en los registros. Si el suelo todavía no está, P2 espera sujeto al lado de P1 y no se levanta hasta pisarlo.
 - Se apaga en **Multijugador → 4 → 7 · Aparición rápida de P2** (`spawn.quick` en `preferences.ini`). Al llegar a otra zona, en una partida nueva y con Jugar como Six la espera es la de antes.
 - Cuando P2 no encuentra sitio, el registro dice qué ve en cada lado de P1 (línea «Aparicion de P2, por que espera»).
+- **La muerte de P2 ya no corta a negro de golpe.** El cuerpo de P2 se queda donde murió, se ve su animación y las dos vistas se oscurecen a la vez, con la duración del fundido del propio juego, antes de volver al punto de control. En pantalla dividida la división se mantiene hasta el negro. Si el juego recarga por su cuenta o P1 muere mientras tanto, el mod no pide otra recarga. Reiniciar por distancia entre jugadores usa el mismo fundido.
+- El registro dice cómo terminó cada muerte de P2 y cuánto tardó (línea «Muerte de P2»).
+- Corregido: P2 no llegaba a soltar el objeto al morir, porque su cuerpo ya se había retirado cuando el mod lo buscaba.
 - Si alguien muere mientras P2 lleva un objeto, P2 lo suelta antes de volver al punto de control. Antes el objeto quedaba enganchado al cuerpo retirado de P2: no se podía volver a coger y un jugador quedaba en T-pose.
 - Las copias de objetos que usa P2 se borran en cada muerte y se vuelven a crear, para que ninguna quede enganchada tras el punto de control. El registro dice qué llevaba P2 al morir.
 

@@ -152,7 +152,7 @@ local pages={
    self.state.language=self.state.language=='en' and 'es' or 'en'
    self.save()
   end,
-  Seven=flip('quickSpawn')},
+  Seven=flip('quickSpawn'),Eight=flip('collision')},
  compat={One=flip('eventRedirect'),
   Two=function(self)
    if self.state.native then self.state.native.failed=nil end
